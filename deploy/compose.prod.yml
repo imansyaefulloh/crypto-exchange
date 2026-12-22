@@ -1,0 +1,167 @@
+# The public server. docs/runbook.md explains how to use this file.
+#
+# Every service starts with its settings from compose.yml, and only the
+# differences are written here. "make lint-deploy" checks the result: nothing
+# from local development may be left over.
+name: crypto-exchange
+
+# "!reset" removes a setting of compose.yml. The images come from GitHub, so the
+# server never compiles anything. Nothing is published unless it says so here.
+x-ours: &ours
+  build: !reset null
+  ports: !reset []
+  restart: unless-stopped
+  # A program that never writes files or changes its user doesn't need to.
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-not-ours: &not-ours
+  profiles: !reset []
+  ports: !reset []
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *not-ours
+    extends: { file: compose.yml, service: postgres }
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      # The database chooses its settings when it starts for the first time.
+      # Without these, it would plan with the memory of the whole server.
+      TS_TUNE_MEMORY: 512MB
+      TS_TUNE_NUM_CPUS: 2
+    mem_limit: 768m
+
+  redis:
+    <<: *not-ours
+    extends: { file: compose.yml, service: redis }
+    mem_limit: 128m
+
+  kafka:
+    <<: *not-ours
+    extends: { file: compose.yml, service: kafka }
+    environment:
+      # Without the third listener of compose.yml, which is for programs outside Docker.
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+    mem_limit: 1024m
+
+  migrate:
+    <<: *ours
+    extends: { file: compose.yml, service: migrate }
+    image: ${IMAGE_PREFIX:?}-migrate:${VERSION:?}
+    restart: on-failure:3
+    environment:
+      GOOSE_DBSTRING: &owner-url postgres://exchange:${POSTGRES_PASSWORD:?}@postgres:5432/exchange?sslmode=disable
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?}
+
+  api:
+    <<: *ours
+    extends: { file: compose.yml, service: api }
+    image: ${IMAGE_PREFIX:?}-api:${VERSION:?}
+    environment:
+      DATABASE_URL: &database-url postgres://exchange_app:${APP_DATABASE_PASSWORD:?}@postgres:5432/exchange?sslmode=disable
+      SERVICE_TOKEN: &service-token ${SERVICE_TOKEN:?}
+      PUBLIC_URL: &public-url https://${DOMAIN:?}
+      TRACE_URL: &trace-url http://alloy:4318/v1/traces
+      TRACE_PERCENT: 10
+      RATE_LIMIT_SCALE: 1
+      # Go cleans up more often when it comes close to this.
+      GOMEMLIMIT: 220MiB
+    mem_limit: 256m
+
+  engine:
+    <<: *ours
+    extends: { file: compose.yml, service: engine }
+    image: ${IMAGE_PREFIX:?}-engine:${VERSION:?}
+    environment:
+      SERVICE_TOKEN: *service-token
+      TRACE_URL: *trace-url
+      FUNDING_MINUTES: 480
+      GOMEMLIMIT: 220MiB
+    mem_limit: 256m
+
+  worker:
+    <<: *ours
+    extends: { file: compose.yml, service: worker }
+    image: ${IMAGE_PREFIX:?}-worker:${VERSION:?}
+    environment:
+      DATABASE_URL: *database-url
+      SERVICE_TOKEN: *service-token
+      PUBLIC_URL: *public-url
+      TRACE_URL: *trace-url
+      SMTP_ADDR: ${SMTP_ADDR:?}
+      SMTP_USERNAME: ${SMTP_USERNAME:?}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?}
+      EMAIL_FROM: ${EMAIL_FROM:?}
+      GOMEMLIMIT: 110MiB
+    depends_on: !override
+      migrate: { condition: service_completed_successfully }
+      engine: { condition: service_healthy }
+    mem_limit: 128m
+
+  simulator:
+    <<: *ours
+    extends: { file: compose.yml, service: simulator }
+    image: ${IMAGE_PREFIX:?}-simulator:${VERSION:?}
+    environment:
+      SERVICE_TOKEN: *service-token
+      TRACE_URL: *trace-url
+      GOMEMLIMIT: 110MiB
+    mem_limit: 128m
+
+  # docker compose -f deploy/compose.prod.yml run --rm admin ana@example.com
+  admin:
+    <<: *ours
+    extends: { file: compose.yml, service: admin }
+    image: ${IMAGE_PREFIX:?}-admin:${VERSION:?}
+    restart: "no"
+    environment:
+      OWNER_DATABASE_URL: *owner-url
+    mem_limit: 64m
+
+  web:
+    <<: *ours
+    extends: { file: compose.yml, service: web }
+    image: ${IMAGE_PREFIX:?}-web:${VERSION:?}
+    # The only way in. It passes requests on to the API, and the Nginx of the
+    # server stands in front of it.
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
+    tmpfs: [/tmp, "/var/cache/nginx:uid=101,gid=101"]
+    mem_limit: 32m
+
+  prometheus:
+    <<: *not-ours
+    extends: { file: compose.yml, service: prometheus }
+
+  loki:
+    <<: *not-ours
+    extends: { file: compose.yml, service: loki }
+
+  tempo:
+    <<: *not-ours
+    extends: { file: compose.yml, service: tempo }
+
+  alloy:
+    <<: *not-ours
+    extends: { file: compose.yml, service: alloy }
+
+  # Not published. The runbook shows how to open it through an SSH tunnel.
+  grafana:
+    <<: *not-ours
+    extends: { file: compose.yml, service: grafana }
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+
+volumes:
+  engine-data:
+  kafka-data:
+  postgres-data:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  alloy-data:
+  grafana-data:

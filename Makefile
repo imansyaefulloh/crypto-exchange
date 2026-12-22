@@ -18,7 +18,7 @@ DATABASE_URL ?= postgres://exchange_app:local-only@127.0.0.1:5432/exchange?sslmo
 COMPOSE := docker compose -f deploy/compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-coverage test-million test-crash test-e2e load bench lint lint-code lint-vulns lint-web build
+.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-coverage test-million test-crash test-e2e load bench lint lint-code lint-vulns lint-web lint-deploy build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -80,7 +80,7 @@ load: ## Send orders to a running exchange: make load RATE=100 DURATION=5m
 bench: ## Measure how fast the engine is
 	go test ./internal/engine -run "^$$" -bench . -benchtime 2s
 
-lint: lint-code lint-vulns lint-web ## Check code style and known vulnerabilities
+lint: lint-code lint-vulns lint-web lint-deploy ## Check code style and known vulnerabilities
 
 lint-code:
 	$(GOLANGCI_LINT) run ./...
@@ -90,6 +90,9 @@ lint-vulns:
 
 lint-web:
 	npm --prefix web run lint
+
+lint-deploy:
+	scripts/check-prod.sh
 
 build: ## Build the programs and the website
 	go build -o bin/ ./cmd/...

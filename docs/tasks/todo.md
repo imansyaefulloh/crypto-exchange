@@ -1242,10 +1242,10 @@ Module: `delivery` · Tag: `slice-20-launch`
 
 Set memory limits, log limits, restart rules, SMTP settings, and an Nginx example.
 
-- [ ] **T83 done**
-  - [ ] Memory limits match spec section 9
-  - [ ] Only the web and API ports are published, and only on localhost
-  - [ ] The runbook covers deploy, rollback, admin access, and the Grafana tunnel
+- [x] **T83 done**
+  - [x] Memory limits match spec section 9
+  - [x] Only the web and API ports are published, and only on localhost
+  - [x] The runbook covers deploy, rollback, admin access, and the Grafana tunnel
 - **Verify:** `docker compose -f deploy/compose.prod.yml config`; then run it locally with test settings
 - **Depends on:** T79, T82
 - **Size:** M

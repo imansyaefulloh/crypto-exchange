@@ -1,0 +1,45 @@
+# For the Nginx that already runs on the server. Replace exchange.example.com
+# and the port 3000 if you changed WEB_PORT. docs/runbook.md has the steps.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name exchange.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name exchange.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/exchange.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/exchange.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # For the next year, browsers use HTTPS even when a link says http.
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # Nothing we accept is larger than a few hundred bytes.
+    client_max_body_size 64k;
+
+    proxy_set_header Host $host;
+    # This replaces whatever the visitor sent. Otherwise, anyone could pretend
+    # to have another address and escape the rate limits.
+    proxy_set_header X-Forwarded-For $remote_addr;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+    }
+
+    # Live prices use one connection that stays open.
+    location = /ws {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 1h;
+    }
+}

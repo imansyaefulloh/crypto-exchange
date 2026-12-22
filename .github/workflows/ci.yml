@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: make lint-code lint-vulns
+      - run: make lint-code lint-vulns lint-deploy
       # Fails when someone forgot to run "make generate".
       - run: make generate && git diff --exit-code gen
       # This runs every Go test, and fails when too little code is covered.
