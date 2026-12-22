@@ -661,9 +661,9 @@ Add ledger checks 2 and 3 now that positions exist.
 
 ## Checkpoint 3: Trading works
 
-- [ ] Two accounts can trade, reduce, flip, and close in both markets
-- [ ] All four ledger checks pass after a manual trading session
-- [ ] `make test-crash` also passes with orders and fills
+- [x] Two accounts can trade, reduce, flip, and close in both markets
+- [x] All four ledger checks pass after a manual trading session
+- [x] `make test-crash` also passes with orders and fills
 - [ ] The owner has read slices 7 to 9 and can explain one trade's ledger entries
 
 ## Slice 10: Live trading screen
@@ -771,7 +771,7 @@ Use TradingView Lightweight Charts with volume and its required attribution.
 
 ## Checkpoint 4: The market is live
 
-- [ ] The trading screen updates in two browsers at once
+- [x] The trading screen updates in two browsers at once
 - [ ] Restarting the API reconnects both browsers automatically
 - [ ] The owner has read slices 10 and 11 and can explain goroutines and channels in the WebSocket hub
 
@@ -926,7 +926,7 @@ Add scenario buttons and simulator status.
 ## Checkpoint 5: The market runs itself
 
 - [ ] The local exchange runs for 30 minutes with moving charts and two-sided books
-- [ ] An admin can crash the price, and the market maker keeps quoting
+- [x] An admin can crash the price, and the market maker keeps quoting
 - [ ] All four ledger checks still pass
 
 ## Slice 15: Liquidation
@@ -1060,9 +1060,9 @@ Automate the most important promise in the spec.
 
 ## Checkpoint 6: Risk works
 
-- [ ] A new user can register and see a liquidation during a crash
-- [ ] Stop-loss and take-profit work for longs and shorts
-- [ ] All ledger checks and `make test-crash` pass
+- [x] A new user can register and see a liquidation during a crash
+- [x] Stop-loss and take-profit work for longs and shorts
+- [x] All ledger checks and `make test-crash` pass
 - [ ] The owner has read slices 12 to 16 and can work out a liquidation price by hand
 
 ## Slice 17: Funding payments
