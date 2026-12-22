@@ -1,10 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { logIn, newEmail, registerAndVerify } from './helpers'
+import { signUp } from './helpers'
 
 test('a deposit travels through every service into the wallet', async ({ page }) => {
-  const email = newEmail()
-  await registerAndVerify(page, email, 'a long password')
-  await logIn(page, email, 'a long password')
+  await signUp(page)
   await page.getByRole('link', { name: 'Wallet' }).click()
   await expect(page.getByText('No activity yet.')).toBeVisible()
 

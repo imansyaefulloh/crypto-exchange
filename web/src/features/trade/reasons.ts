@@ -1,0 +1,11 @@
+// What the engine's reasons mean, and what the user can do about them.
+const REASONS: Record<string, string> = {
+  insufficient_margin: "You don't have enough available balance. Deposit more or choose a smaller quantity.",
+  price_band: 'The price is more than 1% worse than the mark price. Choose a price closer to it.',
+  price_too_far: 'The price is more than 50% away from the mark price. Choose a price closer to it.',
+  too_many_orders: 'You already have 100 open orders in this market. Cancel some of them first.',
+  invalid_quantity: 'The quantity is too small or too large for this market.',
+  invalid_price: 'This price is not valid in this market.',
+}
+
+export const explainReason = (reason: string) => REASONS[reason] ?? 'The exchange refused this order.'

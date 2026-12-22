@@ -1,4 +1,4 @@
-import { Link, Outlet, Route, Routes } from 'react-router'
+import { Link, Navigate, Outlet, Route, Routes } from 'react-router'
 import { FormPage } from './components/form'
 import { AccountPage } from './features/auth/AccountPage'
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
@@ -8,6 +8,7 @@ import { RequireLogin } from './features/auth/RequireLogin'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { useLogout, useSession } from './features/auth/useSession'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
+import { TradePage } from './features/trade/TradePage'
 import { WalletPage } from './features/wallet/WalletPage'
 import { HomePage } from './HomePage'
 
@@ -16,6 +17,8 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="trade" element={<Navigate to="/trade/BTCUSDT-PERP" replace />} />
+        <Route path="trade/:symbol" element={<TradePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
@@ -38,9 +41,12 @@ function Layout() {
         Prices and money here are simulated. Nothing on this site is real.
       </p>
       <header className="flex items-center justify-between border-b border-line bg-panel px-4 py-3">
-        <Link to="/" className="font-semibold">
-          Crypto Exchange Simulation
-        </Link>
+        <div className="flex items-center gap-6">
+          <Link to="/" className="font-semibold">
+            Crypto Exchange Simulation
+          </Link>
+          <Link to="/trade">Trade</Link>
+        </div>
         <Navigation />
       </header>
       <main className="px-4 pb-10">

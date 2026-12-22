@@ -40,3 +40,20 @@ export async function logIn(page: Page, email: string, password: string) {
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Log in' }).click()
 }
+
+export async function deposit(page: Page, amount: string) {
+  await page.goto('/wallet')
+  await page.getByLabel('Amount in USDT').fill(amount)
+  await page.getByRole('button', { name: 'Deposit' }).click()
+  await expect(page.getByLabel('History').getByText(/^\+/).first()).toBeVisible()
+}
+
+/** Creates a verified user, logs in, and returns the email. */
+export async function signUp(page: Page): Promise<string> {
+  const email = newEmail()
+  await registerAndVerify(page, email, 'a long password')
+  await logIn(page, email, 'a long password')
+  // Leaving the page earlier would interrupt the login.
+  await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
+  return email
+}

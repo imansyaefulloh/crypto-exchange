@@ -508,10 +508,10 @@ Add `GetMarkets` and `GetBook`, with their REST endpoints.
 
 Create the first trading screen. It refreshes by polling until WebSockets arrive.
 
-- [ ] **T35 done**
-  - [ ] The form shows the cost and fee before sending
-  - [ ] An order moves from pending to open, then disappears after cancellation
-  - [ ] Buy and sell have labels as well as colors
+- [x] **T35 done**
+  - [x] The form shows the cost and fee before sending
+  - [x] An order moves from pending to open, then disappears after cancellation
+  - [x] Buy and sell have labels as well as colors
 - **Verify:** `npm --prefix web test -- --run`; then place and cancel an order in each market
 - **Depends on:** T33, T34, T24
 - **Size:** M

@@ -32,6 +32,9 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 
 // writeInternalError logs err and tells the client only that we failed.
 func writeInternalError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
+	if r.Context().Err() != nil {
+		return // The visitor left before we were done. That isn't a failure.
+	}
 	log.ErrorContext(r.Context(), "request failed", "error", err)
 	writeError(w, r, http.StatusInternalServerError, "internal", "Something went wrong on our side.")
 }
