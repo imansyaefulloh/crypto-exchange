@@ -169,6 +169,7 @@ type accountNews struct {
 	Fill        *liveFillBody    `json:"fill,omitempty"`
 	Liquidation *liquidationBody `json:"liquidation,omitempty"`
 	Trigger     *triggerBody     `json:"trigger,omitempty"`
+	Funding     *fundingBody     `json:"funding,omitempty"`
 }
 
 type liveFillBody struct {
@@ -221,6 +222,13 @@ func (f *Feed) handle(ctx context.Context, events *exchangev1.Events) {
 		case *exchangev1.Event_TriggerChanged:
 			f.watch(kind.TriggerChanged.GetUserId()) // The position shows its triggers.
 			f.sendTrigger(markets[kind.TriggerChanged.GetSymbol()], kind.TriggerChanged, at)
+		case *exchangev1.Event_FundingPaid:
+			if p := kind.FundingPaid; f.hub.Watching(p.GetUserId()) {
+				body := newFundingBody(markets[p.GetSymbol()], db.FundingPayment{
+					Symbol: p.GetSymbol(), Amount: p.GetAmount(), Size: p.GetSize(), Rate: p.GetRate(), MarkPrice: p.GetMarkPrice(), CreatedAt: at,
+				})
+				f.hub.PublishAccount(p.GetUserId(), accountNews{Type: "funding", Funding: &body})
+			}
 		case *exchangev1.Event_AccountChanged:
 			f.watch(kind.AccountChanged.GetUserId())
 		case *exchangev1.Event_PositionChanged:

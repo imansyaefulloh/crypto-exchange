@@ -138,6 +138,24 @@ type Fill struct {
 	CreatedAt   time.Time
 }
 
+type FundingPayment struct {
+	ID        int64
+	UserID    uuid.UUID
+	Symbol    string
+	Amount    int64
+	Size      int64
+	Rate      int64
+	MarkPrice int64
+	CreatedAt time.Time
+}
+
+type FundingRate struct {
+	Symbol    string
+	SettledAt time.Time
+	Rate      int64
+	MarkPrice int64
+}
+
 type LedgerAccount struct {
 	ID      int64
 	Name    string

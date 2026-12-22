@@ -70,6 +70,7 @@ func NewHandler(d Deps) http.Handler {
 
 		r.Get("/markets", orders.markets)
 		r.Get("/markets/{symbol}/book", orders.book)
+		r.Get("/markets/{symbol}/funding", orders.fundingRates)
 		r.Get("/markets/{symbol}/trades", candles.trades)
 		r.Get("/markets/{symbol}/candles", candles.candles)
 
@@ -83,6 +84,7 @@ func NewHandler(d Deps) http.Handler {
 			r.Get("/fills", orders.fills)
 			r.Get("/liquidations", orders.liquidations)
 			r.Get("/triggers", orders.triggers)
+			r.Get("/funding", orders.funding)
 			r.Put("/positions/{symbol}/triggers", orders.setTriggers)
 			r.Delete("/positions/{symbol}/triggers", orders.removeTriggers)
 			r.Delete("/orders", orders.cancelAll)

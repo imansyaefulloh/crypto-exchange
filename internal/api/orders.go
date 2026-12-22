@@ -25,6 +25,8 @@ type tradingService interface {
 	Fills(ctx context.Context, userID uuid.UUID, symbol string, before int64) ([]db.Fill, error)
 	SetTriggers(ctx context.Context, userID uuid.UUID, symbol, takeProfit, stopLoss string) error
 	Triggers(ctx context.Context, userID uuid.UUID, symbol string, before uuid.UUID) ([]db.Trigger, error)
+	FundingRates(ctx context.Context, symbol string) (*exchangev1.Market, []db.FundingRate, error)
+	FundingPayments(ctx context.Context, userID uuid.UUID, symbol string, before int64) ([]db.FundingPayment, error)
 	Liquidations(ctx context.Context, userID uuid.UUID, symbol string, before uuid.UUID) ([]db.Liquidation, error)
 	Markets(ctx context.Context) ([]*exchangev1.Market, error)
 	Settings(ctx context.Context) (map[string]*exchangev1.Market, error)

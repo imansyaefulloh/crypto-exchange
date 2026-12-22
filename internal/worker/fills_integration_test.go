@@ -24,6 +24,7 @@ import (
 
 // exchange is a real engine whose events go straight into the database.
 type exchange struct {
+	now    int64 // in milliseconds
 	t      *testing.T
 	pool   *pgxpool.Pool
 	saver  *EventSaver
@@ -34,12 +35,12 @@ type exchange struct {
 func newExchange(t *testing.T) *exchange {
 	t.Helper()
 	pool := testkit.Postgres(t)
-	return &exchange{t: t, pool: pool, saver: newSaver(pool, "", platform.Topics{}), engine: engine.New(markets.Default())}
+	return &exchange{t: t, pool: pool, saver: newSaver(pool, "", platform.Topics{}), engine: engine.New(markets.Default()), now: 1000}
 }
 
 func (x *exchange) apply(cmd *exchangev1.Command) {
 	x.t.Helper()
-	events := x.engine.Apply(cmd, x.offset, 1000)
+	events := x.engine.Apply(cmd, x.offset, x.now)
 	if err := x.saver.save(x.t.Context(), []*kgo.Record{eventRecord(x.t, x.offset, events)}); err != nil {
 		x.t.Fatal(err)
 	}

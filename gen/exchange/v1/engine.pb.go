@@ -596,7 +596,12 @@ type Market struct {
 	IndexPrice      int64                  `protobuf:"varint,11,opt,name=index_price,json=indexPrice,proto3" json:"index_price,omitempty"`
 	MarkPrice       int64                  `protobuf:"varint,12,opt,name=mark_price,json=markPrice,proto3" json:"mark_price,omitempty"`
 	// Zero before the first trade.
-	LastPrice     int64 `protobuf:"varint,13,opt,name=last_price,json=lastPrice,proto3" json:"last_price,omitempty"`
+	LastPrice int64 `protobuf:"varint,13,opt,name=last_price,json=lastPrice,proto3" json:"last_price,omitempty"`
+	// The estimate for the next settlement, in millionths. Longs pay when it is
+	// positive.
+	FundingRate int64 `protobuf:"varint,14,opt,name=funding_rate,json=fundingRate,proto3" json:"funding_rate,omitempty"`
+	// Zero when no settlement is planned.
+	NextFundingMs int64 `protobuf:"varint,15,opt,name=next_funding_ms,json=nextFundingMs,proto3" json:"next_funding_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -718,6 +723,20 @@ func (x *Market) GetMarkPrice() int64 {
 func (x *Market) GetLastPrice() int64 {
 	if x != nil {
 		return x.LastPrice
+	}
+	return 0
+}
+
+func (x *Market) GetFundingRate() int64 {
+	if x != nil {
+		return x.FundingRate
+	}
+	return 0
+}
+
+func (x *Market) GetNextFundingMs() int64 {
+	if x != nil {
+		return x.NextFundingMs
 	}
 	return 0
 }
@@ -934,7 +953,7 @@ const file_exchange_v1_engine_proto_rawDesc = "" +
 	"\x0eunrealized_pnl\x18\x04 \x01(\x03R\runrealizedPnl\"\x13\n" +
 	"\x11GetMarketsRequest\"C\n" +
 	"\x12GetMarketsResponse\x12-\n" +
-	"\amarkets\x18\x01 \x03(\v2\x13.exchange.v1.MarketR\amarkets\"\xb5\x03\n" +
+	"\amarkets\x18\x01 \x03(\v2\x13.exchange.v1.MarketR\amarkets\"\x80\x04\n" +
 	"\x06Market\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12%\n" +
 	"\x0eprice_decimals\x18\x02 \x01(\x05R\rpriceDecimals\x12!\n" +
@@ -952,7 +971,9 @@ const file_exchange_v1_engine_proto_rawDesc = "" +
 	"\n" +
 	"mark_price\x18\f \x01(\x03R\tmarkPrice\x12\x1d\n" +
 	"\n" +
-	"last_price\x18\r \x01(\x03R\tlastPrice\">\n" +
+	"last_price\x18\r \x01(\x03R\tlastPrice\x12!\n" +
+	"\ffunding_rate\x18\x0e \x01(\x03R\vfundingRate\x12&\n" +
+	"\x0fnext_funding_ms\x18\x0f \x01(\x03R\rnextFundingMs\">\n" +
 	"\x0eGetBookRequest\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x14\n" +
 	"\x05depth\x18\x02 \x01(\x05R\x05depth\"\x90\x01\n" +

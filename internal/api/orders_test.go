@@ -43,11 +43,22 @@ func (f fakeTrading) Triggers(context.Context, uuid.UUID, string, uuid.UUID) ([]
 	}}, f.err
 }
 
+func (f fakeTrading) FundingRates(context.Context, string) (*exchangev1.Market, []db.FundingRate, error) {
+	return fakeMarket, []db.FundingRate{{Symbol: "BTC", SettledAt: time.Unix(0, 0).UTC(), Rate: 5000, MarkPrice: 600_005}}, f.err
+}
+
+func (f fakeTrading) FundingPayments(_ context.Context, _ uuid.UUID, _ string, before int64) ([]db.FundingPayment, error) {
+	return []db.FundingPayment{{
+		ID: min(before, 9) - 1, Symbol: "BTC", Amount: -600_001, Size: -100, Rate: -125, MarkPrice: 600_005, CreatedAt: time.Unix(0, 0).UTC(),
+	}}, f.err
+}
+
 func (f fakeTrading) SetLeverage(context.Context, uuid.UUID, string, int64) error { return f.err }
 
 var fakeMarket = &exchangev1.Market{
 	Symbol: "BTC", PriceDecimals: 1, QtyDecimals: 3, MaxQty: 10_000, MaxLeverage: 50, DefaultLeverage: 10,
 	Maintenance: 5000, MakerFee: 200, TakerFee: 500, IndexPrice: 600_000, MarkPrice: 600_005,
+	FundingRate: -125, NextFundingMs: 28_800_000,
 }
 
 func (f fakeTrading) Markets(context.Context) ([]*exchangev1.Market, error) {
@@ -196,8 +207,9 @@ func TestOrders_List(t *testing.T) {
 func TestMarkets_ArePublic(t *testing.T) {
 	t.Parallel()
 	for path, want := range map[string]string{
-		"/markets":          `"mark_price":"60000.5"`,
-		"/markets/BTC/book": `"bids":[["60000.0","1.500"]],"asks":[]`,
+		"/markets":             `"mark_price":"60000.5"`,
+		"/markets/BTC/funding": `{"funding_rate":"-0.000125","next_funding_at":"1970-01-01T08:00:00Z","past":[{"rate":"0.005000","mark_price":"60000.5","settled_at":"1970-01-01T00:00:00Z"}]}`,
+		"/markets/BTC/book":    `"bids":[["60000.0","1.500"]],"asks":[]`,
 	} {
 		rec := send("GET", "/api/v1"+path, "", nil)
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {

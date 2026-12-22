@@ -98,6 +98,11 @@ message Market {
   int64 mark_price = 12;
   // Zero before the first trade.
   int64 last_price = 13;
+  // The estimate for the next settlement, in millionths. Longs pay when it is
+  // positive.
+  int64 funding_rate = 14;
+  // Zero when no settlement is planned.
+  int64 next_funding_ms = 15;
 }
 
 message GetBookRequest {

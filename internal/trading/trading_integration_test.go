@@ -242,3 +242,23 @@ func TestPlace_ChecksTriggers(t *testing.T) {
 		}
 	}
 }
+
+func TestFundingRates_NewestFirst(t *testing.T) {
+	t.Parallel()
+	pool := testkit.Postgres(t)
+	if _, err := pool.Exec(t.Context(), `INSERT INTO funding_rates (symbol, settled_at, rate, mark_price)
+		SELECT CASE WHEN i % 2 = 0 THEN 'BTC' ELSE 'ETH' END, to_timestamp(i), i, 600000 FROM generate_series(1, 200) i`); err != nil {
+		t.Fatal(err)
+	}
+	s := New(pool, nil, nil, fakeEngine{})
+	m, rates, err := s.FundingRates(t.Context(), "BTC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.GetSymbol() != "BTC" || len(rates) != PageSize || rates[0].Rate != 200 || rates[1].Rate != 198 {
+		t.Errorf("market %v with %d rates, first %+v", m, len(rates), rates[0])
+	}
+	if _, _, err := s.FundingRates(t.Context(), "DOGE"); !errors.Is(err, ErrMarket) {
+		t.Errorf("unknown market: %v", err)
+	}
+}

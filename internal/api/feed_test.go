@@ -154,7 +154,7 @@ func TestFeed_AsksTheEngineOnlyAfterAChange(t *testing.T) {
 	f, r, engine := newTestFeed(t)
 	f.flush(t.Context()) // After a start, everything is unknown.
 	first := strings.Join(r.take(), "\n")
-	if !strings.Contains(first, `book:BTC {"bids":[["60000.0","1.500"]],"asks":[]}`) || !strings.Contains(first, `ticker:BTC {"index_price":"60000.0","mark_price":"60000.5"`) {
+	if !strings.Contains(first, `book:BTC {"bids":[["60000.0","1.500"]],"asks":[]}`) || !strings.Contains(first, `ticker:BTC {"index_price":"60000.0","mark_price":"60000.5","last_price":null,"funding_rate":"-0.000125","next_funding_at":"1970-01-01T08:00:00Z"}`) {
 		t.Errorf("first flush sent %s", first)
 	}
 	*engine.books, *engine.markets, *engine.accounts = 0, 0, 0

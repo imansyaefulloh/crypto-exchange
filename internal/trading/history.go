@@ -3,9 +3,11 @@ package trading
 import (
 	"context"
 	"fmt"
+	"slices"
 	"uuid"
 
 	"crypto-exchange/gen/db"
+	exchangev1 "crypto-exchange/gen/exchange/v1"
 )
 
 // PageSize is the number of rows in one page of history.
@@ -62,4 +64,32 @@ func (s *Service) Fills(ctx context.Context, userID uuid.UUID, symbol string, be
 		return nil, fmt.Errorf("list fills: %w", err)
 	}
 	return fills, nil
+}
+
+// FundingRates returns a market with its newest rates, newest first.
+func (s *Service) FundingRates(ctx context.Context, symbol string) (*exchangev1.Market, []db.FundingRate, error) {
+	// The estimate changes with every price, so saved settings are too old.
+	markets, err := s.Markets(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	i := slices.IndexFunc(markets, func(m *exchangev1.Market) bool { return m.GetSymbol() == symbol })
+	if i < 0 {
+		return nil, nil, ErrMarket
+	}
+	rates, err := db.New(s.db).ListFundingRates(ctx, db.ListFundingRatesParams{Symbol: symbol, PageSize: PageSize})
+	if err != nil {
+		return nil, nil, fmt.Errorf("list funding rates: %w", err)
+	}
+	return markets[i], rates, nil
+}
+
+// FundingPayments returns a page of what the user paid and received, newest
+// first.
+func (s *Service) FundingPayments(ctx context.Context, userID uuid.UUID, symbol string, before int64) ([]db.FundingPayment, error) {
+	rows, err := db.New(s.db).ListFundingPayments(ctx, db.ListFundingPaymentsParams{UserID: userID, Symbol: symbol, Before: before, PageSize: PageSize})
+	if err != nil {
+		return nil, fmt.Errorf("list funding payments: %w", err)
+	}
+	return rows, nil
 }

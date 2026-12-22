@@ -1101,10 +1101,10 @@ Move funding between longs and shorts at each settlement time.
 
 Record rates and payments, and add the current estimate to the ticker.
 
-- [ ] **T74 done**
-  - [ ] Past rates and the user's payments are available over REST
-  - [ ] Ledger entries balance, including rounding
-  - [ ] The estimate and next settlement time are sent live
+- [x] **T74 done**
+  - [x] Past rates and the user's payments are available over REST
+  - [x] Ledger entries balance, including rounding
+  - [x] The estimate and next settlement time are sent live
 - **Verify:** `go test -tags=integration ./internal/worker/... ./internal/ledger/... ./internal/api/...`
 - **Depends on:** T73, T38, T47
 - **Size:** M

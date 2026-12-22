@@ -28,10 +28,14 @@ type tickerBody struct {
 	MarkPrice  string `json:"mark_price"`
 	// LastPrice is null before the first trade.
 	LastPrice *string `json:"last_price"`
+	fundingEstimate
 }
 
 func newTickerBody(m *exchangev1.Market) tickerBody {
-	return tickerBody{IndexPrice: priceText(m, m.GetIndexPrice()), MarkPrice: priceText(m, m.GetMarkPrice()), LastPrice: optionalPrice(m, m.GetLastPrice())}
+	return tickerBody{
+		IndexPrice: priceText(m, m.GetIndexPrice()), MarkPrice: priceText(m, m.GetMarkPrice()), LastPrice: optionalPrice(m, m.GetLastPrice()),
+		fundingEstimate: newFundingEstimate(m),
+	}
 }
 
 // optionalPrice returns nil for a price that doesn't exist.
