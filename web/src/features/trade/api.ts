@@ -31,6 +31,8 @@ export interface Order {
   status: 'pending' | 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected'
   reason: string
   reduce_only: boolean
+  take_profit: string | null
+  stop_loss: string | null
   /** Higher for a newer state of the same order. */
   version: number
   created_at: string
@@ -121,6 +123,8 @@ export interface NewOrder {
   price?: string
   quantity: string
   reduce_only: boolean
+  take_profit?: string
+  stop_loss?: string
 }
 
 export type PlacedOrder = NewOrder & { id: string }
@@ -155,6 +159,18 @@ export function useSetLeverage(symbol: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (leverage: number) => request(`/markets/${symbol}/leverage`, { method: 'PUT', body: { leverage } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['account'] }),
+  })
+}
+
+/** Replaces both triggers of a position. null removes them. */
+export function useSetTriggers(symbol: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (triggers: { take_profit: string; stop_loss: string } | null) =>
+      triggers
+        ? request(`/positions/${symbol}/triggers`, { method: 'PUT', body: triggers })
+        : request(`/positions/${symbol}/triggers`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['account'] }),
   })
 }

@@ -35,6 +35,17 @@ export interface Liquidation {
   created_at: string
 }
 
+export interface Trigger {
+  id: string
+  symbol: string
+  kind: 'take_profit' | 'stop_loss'
+  price: string
+  status: 'active' | 'triggered' | 'cancelled'
+  reason: string
+  created_at: string
+  updated_at: string
+}
+
 function usePages<T>(name: string) {
   return useInfiniteQuery({
     queryKey: ['history', name],
@@ -47,4 +58,5 @@ function usePages<T>(name: string) {
 
 export const useOrderHistory = () => usePages<Order>('orders')
 export const useLiquidationHistory = () => usePages<Liquidation>('liquidations')
+export const useTriggerHistory = () => usePages<Trigger>('triggers')
 export const useFillHistory = () => usePages<Fill>('fills')

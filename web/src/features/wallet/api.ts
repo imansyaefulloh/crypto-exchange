@@ -1,9 +1,11 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '../../lib/api'
 
+export type PositionSide = 'long' | 'short'
+
 export interface Position {
   symbol: string
-  side: 'long' | 'short'
+  side: PositionSide
   quantity: string
   entry_price: string
   mark_price: string
@@ -11,6 +13,10 @@ export interface Position {
   unrealized_pnl: string
   liquidation_price: string | null
   leverage: number
+  take_profit: string | null
+  stop_loss: string | null
+  /** The exchange is closing it now, after a trigger or a liquidation. */
+  closing: boolean
 }
 
 export interface Balance {

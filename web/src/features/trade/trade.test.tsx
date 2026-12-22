@@ -104,7 +104,7 @@ test('visitors can look at the market, and use a price from the book after loggi
 test('positions show the side, the values, and the liquidation price', async () => {
   const position = {
     symbol: 'BTCUSDT-PERP', side: 'long', quantity: '0.100', entry_price: '60000.0', mark_price: '59000.0', margin: '600.000000',
-    unrealized_pnl: '-100.000000', liquidation_price: '54271.3', leverage: 10,
+    unrealized_pnl: '-100.000000', liquidation_price: '54271.3', leverage: 10, take_profit: null, stop_loss: null, closing: false,
   }
   const short = { ...position, symbol: 'ETHUSDT-PERP', side: 'short', unrealized_pnl: '5.000000', liquidation_price: null }
   fakeApi({
@@ -114,8 +114,8 @@ test('positions show the side, the values, and the liquidation price', async () 
   renderAt('/trade/BTCUSDT-PERP')
 
   const rows = within(await screen.findByRole('region', { name: 'Positions' }))
-  expect((await rows.findByText('Long 10x')).closest('tr')).toHaveTextContent('60,000.059,000.054,271.3600.00 USDT5%-100.00 USDTClose')
-  expect(rows.getByText('Short 10x').closest('tr')).toHaveTextContent('None600.00 USDT4%+5.00 USDTClose')
+  expect((await rows.findByText('Long 10x')).closest('tr')).toHaveTextContent('60,000.059,000.054,271.3600.00 USDT5%-100.00 USDTNoneSetClose')
+  expect(rows.getByText('Short 10x').closest('tr')).toHaveTextContent('None600.00 USDT4%+5.00 USDTNoneSetClose')
 })
 
 test('a market order shows its worst cost and what happened', async () => {

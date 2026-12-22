@@ -2,10 +2,11 @@ import { NavLink, Navigate, useParams } from 'react-router'
 import { PagedTable, Pnl, SideLabel } from '../../components/table'
 import { formatDecimal, formatTime, formatUsdt } from '../../lib/format'
 import { explainReason } from '../trade/reasons'
-import { useFillHistory, useLiquidationHistory, useOrderHistory } from './api'
+import { useFillHistory, useLiquidationHistory, useOrderHistory, useTriggerHistory } from './api'
 
 const LISTS = {
   orders: { title: 'Orders', List: Orders },
+  triggers: { title: 'Take-profit and stop-loss', List: Triggers },
   fills: { title: 'Fills', List: Fills },
   liquidations: { title: 'Liquidations', List: Liquidations },
 }
@@ -65,6 +66,13 @@ function Orders() {
           <td>{formatDecimal(o.filled, 0)}</td>
           <td className="whitespace-normal">
             {STATUS[o.status]}
+            {(o.take_profit || o.stop_loss) && (
+              <span className="text-muted">
+                {' '}
+                · Take-profit {o.take_profit ? formatDecimal(o.take_profit, 1) : 'none'}, stop-loss{' '}
+                {o.stop_loss ? formatDecimal(o.stop_loss, 1) : 'none'}
+              </span>
+            )}
             {o.reduce_only && <span className="text-muted"> · Reduce only</span>}
             {o.reason && <p className="text-xs text-muted">{explainReason(o.reason)}</p>}
           </td>
@@ -127,6 +135,42 @@ function Liquidations() {
           <td>{formatUsdt(l.insured)}</td>
           <td>{formatUsdt(l.fee)}</td>
           <td>{formatUsdt(l.returned)}</td>
+        </tr>
+      ))}
+    />
+  )
+}
+
+const TRIGGER_STATUS = { active: 'Active', triggered: 'Triggered', cancelled: 'Cancelled' }
+
+// Why a trigger ended without closing the position.
+const TRIGGER_REASONS: Record<string, string> = {
+  cancelled_by_user: 'You removed it.',
+  replaced: 'You replaced it with another price.',
+  other_triggered: 'The other trigger closed the position.',
+  position_closed: 'The position was closed before.',
+  liquidation: 'The position was liquidated before.',
+}
+
+function Triggers() {
+  const query = useTriggerHistory()
+  const triggers = query.data?.pages.flatMap((page) => page.items) ?? []
+  return (
+    <PagedTable
+      query={query}
+      empty="You haven't set a take-profit or stop-loss yet."
+      columns={['Set at', 'Market', 'Type', 'Price', 'Status', 'Last change']}
+      rows={triggers.map((t) => (
+        <tr key={t.id}>
+          <td>{formatTime(t.created_at)}</td>
+          <td>{t.symbol}</td>
+          <td>{t.kind === 'take_profit' ? 'Take-profit' : 'Stop-loss'}</td>
+          <td>{formatDecimal(t.price, 1)}</td>
+          <td className="whitespace-normal">
+            {TRIGGER_STATUS[t.status]}
+            {t.reason && <p className="text-xs text-muted">{TRIGGER_REASONS[t.reason] ?? t.reason}</p>}
+          </td>
+          <td>{formatTime(t.updated_at)}</td>
         </tr>
       ))}
     />

@@ -33,7 +33,7 @@ export function useLiveMarket(symbol: string) {
   })
 }
 
-type AccountNews = { type: 'account'; account: Balance } | { type: 'order'; order: Order } | { type: 'fill' } | { type: 'liquidation'; liquidation: Liquidation }
+type AccountNews = { type: 'account'; account: Balance } | { type: 'order'; order: Order } | { type: 'fill' | 'trigger' } | { type: 'liquidation'; liquidation: Liquidation }
 
 /** Keeps the balances, positions, and orders of the logged-in user fresh. */
 export function LiveAccount() {
@@ -46,7 +46,7 @@ export function LiveAccount() {
       queryClient.setQueryData<LiveOrders>(['orders', 'live'], (old = {}) => addOrder(old, news.order))
     }
     if (news.type === 'liquidation') queryClient.setQueryData(['liquidation', 'latest'], news.liquidation)
-    if (news.type === 'fill' || news.type === 'liquidation') void queryClient.invalidateQueries({ queryKey: ['history'] })
+    if (news.type !== 'account' && news.type !== 'order') void queryClient.invalidateQueries({ queryKey: ['history'] })
   })
   // We may have missed the end of an order, so what we know no longer counts.
   useEffect(
