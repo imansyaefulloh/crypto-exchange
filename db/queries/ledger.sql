@@ -18,3 +18,12 @@ FROM input JOIN changed ON changed.name = input.name CROSS JOIN tx;
 
 -- name: LedgerBalance :one
 SELECT balance FROM ledger_accounts WHERE name = @name;
+
+-- name: ListLedgerEntries :many
+SELECT e.id, a.name AS account, e.amount, t.reason, t.created_at
+FROM ledger_entries e
+JOIN ledger_accounts a ON a.id = e.account_id
+JOIN ledger_transactions t ON t.id = e.transaction_id
+WHERE a.name = ANY (@accounts::text[]) AND e.id < @before
+ORDER BY e.id DESC
+LIMIT @page_size;

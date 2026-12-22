@@ -15,6 +15,8 @@ import (
 
 type accountsService interface {
 	Deposit(ctx context.Context, userID uuid.UUID, amount fixed.USDT, key string) (db.Deposit, error)
+	Balance(ctx context.Context, userID uuid.UUID) (accounts.Balance, error)
+	Ledger(ctx context.Context, userID uuid.UUID, before int64) ([]db.ListLedgerEntriesRow, error)
 }
 
 type accountHandlers struct {

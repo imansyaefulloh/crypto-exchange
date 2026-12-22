@@ -11,6 +11,7 @@ import (
 
 	"github.com/twmb/franz-go/pkg/kgo"
 	"go.opentelemetry.io/otel/trace"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
@@ -29,11 +30,13 @@ type Runner struct {
 	topics platform.Topics
 	log    *slog.Logger
 	tracer trace.Tracer
+	// queries carries functions that want to read the engine.
+	queries chan func()
 }
 
 // New returns a runner. Nothing else may use the engine while Run is active.
 func New(e *engine.Engine, broker string, topics platform.Topics, log *slog.Logger, tp trace.TracerProvider) *Runner {
-	return &Runner{engine: e, broker: broker, topics: topics, log: log, tracer: tp.Tracer("crypto-exchange/engine")}
+	return &Runner{engine: e, broker: broker, topics: topics, log: log, tracer: tp.Tracer("crypto-exchange/engine"), queries: make(chan func())}
 }
 
 // Engine returns the engine. Use it only after Run has returned.
@@ -51,18 +54,40 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 	defer client.Close()
 
-	for {
-		fetches := client.PollFetches(ctx)
-		if ctx.Err() != nil {
-			return nil
+	batches := make(chan kgo.Fetches)
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error {
+		for {
+			fetches := client.PollFetches(ctx)
+			select {
+			case batches <- fetches:
+			case <-ctx.Done():
+				return nil
+			}
 		}
-		if err := fetches.Err(); err != nil {
-			return fmt.Errorf("read commands: %w", err)
+	})
+	// This is the only goroutine that uses the engine.
+	group.Go(func() error {
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case query := <-r.queries:
+				query()
+			case fetches := <-batches:
+				if ctx.Err() != nil {
+					return nil
+				}
+				if err := fetches.Err(); err != nil {
+					return fmt.Errorf("read commands: %w", err)
+				}
+				if err := r.applyAll(ctx, client, fetches.Records()); err != nil {
+					return err
+				}
+			}
 		}
-		if err := r.applyAll(ctx, client, fetches.Records()); err != nil {
-			return err
-		}
-	}
+	})
+	return group.Wait()
 }
 
 // applyAll applies a batch of commands and waits until Kafka has stored all the

@@ -38,12 +38,14 @@ var (
 type Service struct {
 	db      *pgxpool.Pool
 	publish func(context.Context, *exchangev1.Command) error
+	engine  exchangev1.EngineQueryServiceClient
 	now     func() time.Time
 }
 
-// New returns a service that sends commands to the engine with publish.
-func New(pool *pgxpool.Pool, publish func(context.Context, *exchangev1.Command) error) *Service {
-	return &Service{db: pool, publish: publish, now: time.Now}
+// New returns a service that sends commands to the engine with publish
+// and asks it questions through engine.
+func New(pool *pgxpool.Pool, publish func(context.Context, *exchangev1.Command) error, engine exchangev1.EngineQueryServiceClient) *Service {
+	return &Service{db: pool, publish: publish, engine: engine, now: time.Now}
 }
 
 // Deposit asks the engine to add fake money. The result is pending: only the

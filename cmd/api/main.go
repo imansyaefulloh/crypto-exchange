@@ -24,6 +24,8 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	addr := s.Settings.Addr("HTTP_ADDR")
 	databaseURL := s.Settings.Required("DATABASE_URL")
 	brokers := s.Settings.Required("KAFKA_BROKERS")
+	engineAddr := s.Settings.Addr("ENGINE_ADDR")
+	token := s.Settings.Required("SERVICE_TOKEN")
 	redisAddr := s.Settings.Addr("REDIS_ADDR")
 	publicURL := s.Settings.Origin("PUBLIC_URL")
 	trustedProxies := s.Settings.Networks("TRUSTED_PROXIES")
@@ -41,6 +43,12 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		db.Close()
 		return nil, err
 	}
+	engineConn, err := platform.DialGRPC(engineAddr, token)
+	if err != nil {
+		kafka.Close()
+		db.Close()
+		return nil, err
+	}
 	publish := func(ctx context.Context, cmd *exchangev1.Command) error {
 		ctx, cancel := context.WithTimeout(ctx, publishTimeout)
 		defer cancel()
@@ -51,11 +59,12 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		Log: s.Log, Metrics: s.Metrics, Tracer: s.Tracer,
 		PingDB:    db.Ping,
 		Identity:  identity.New(db, rdb),
-		Accounts:  accounts.New(db, publish),
+		Accounts:  accounts.New(db, publish, exchangev1.NewEngineQueryServiceClient(engineConn)),
 		PublicURL: publicURL,
 		Limiter:   ratelimit.New(rdb, limitScale), TrustedProxies: trustedProxies,
 	}))
 	return func() {
+		_ = engineConn.Close()
 		kafka.Close()
 		db.Close()
 		_ = rdb.Close()

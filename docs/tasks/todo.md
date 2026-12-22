@@ -334,10 +334,10 @@ Save deposit results, ledger entries, and the applied offset in one transaction.
 
 Let the API ask the engine for an account, and return it from `GET /account`.
 
-- [ ] **T23 done**
-  - [ ] The reply includes balances and the command offset they belong to
-  - [ ] Calls without a valid service token are refused
-  - [ ] Queries never read engine state while a command is changing it
+- [x] **T23 done**
+  - [x] The reply includes balances and the command offset they belong to
+  - [x] Calls without a valid service token are refused
+  - [x] Queries never read engine state while a command is changing it
 - **Verify:** `go test -race ./internal/engine/runner/... ./internal/api/...`
 - **Depends on:** T19, T10
 - **Size:** M

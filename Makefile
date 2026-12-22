@@ -40,7 +40,8 @@ migrate: ## Apply new database migrations to the local database
 
 run: ## Run the API on this machine
 	HTTP_ADDR=$(HTTP_ADDR) METRICS_ADDR=127.0.0.1:9100 PUBLIC_URL=http://localhost:5173 \
-	REDIS_ADDR=127.0.0.1:6379 KAFKA_BROKERS=localhost:9094 DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
+	REDIS_ADDR=127.0.0.1:6379 KAFKA_BROKERS=localhost:9094 \
+	ENGINE_ADDR=localhost:9000 SERVICE_TOKEN=local-only DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
 
 test: ## Run the unit tests, with the race detector for Go
 	go test -race ./...

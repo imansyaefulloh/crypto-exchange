@@ -56,6 +56,8 @@ func NewHandler(d Deps) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(requireUser(d.Log, d.Identity))
 			r.Get("/me", auth.me)
+			r.Get("/account", account.balance)
+			r.Get("/ledger", account.ledger)
 			r.With(requireVerified).Post("/deposits", account.deposit)
 		})
 	})

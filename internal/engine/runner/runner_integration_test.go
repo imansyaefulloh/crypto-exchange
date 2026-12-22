@@ -148,3 +148,41 @@ func TestRunner_FinishesItsWorkBeforeStopping(t *testing.T) {
 		t.Errorf("%d commands applied, but %d records published", applied, len(got))
 	}
 }
+
+func TestQuery_SeesOnlyFinishedCommands(t *testing.T) {
+	t.Parallel()
+	f := start(t)
+	const n = 300
+	for i := range n {
+		record, err := platform.NewRecord(t.Context(), f.topics.Commands, deposit(time.Duration(i).String(), 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.client.Produce(t.Context(), record, nil)
+	}
+
+	// The race detector watches while queries and commands run together.
+	server := runner.QueryServer{Runner: f.runner}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	for {
+		a, err := server.GetAccount(ctx, &exchangev1.GetAccountRequest{UserId: "ana"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.GetAvailable() != a.GetCommandOffset()+1 {
+			t.Fatalf("available %d at offset %d: they don't belong together", a.GetAvailable(), a.GetCommandOffset())
+		}
+		if a.GetAvailable() == n {
+			break
+		}
+	}
+	if err := f.stop(); err != nil {
+		t.Fatal(err)
+	}
+	stopped, cancelStopped := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancelStopped()
+	if _, err := server.GetAccount(stopped, &exchangev1.GetAccountRequest{}); err == nil {
+		t.Error("a query succeeded although the engine had stopped")
+	}
+}

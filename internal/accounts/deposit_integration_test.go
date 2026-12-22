@@ -52,7 +52,7 @@ func TestDeposit_SendsOneCommand(t *testing.T) {
 	pool, out := testkit.Postgres(t), &outbox{}
 	user := newUser(t, pool)
 
-	d, err := New(pool, out.publish).Deposit(t.Context(), user, 100*usdt, "key-1")
+	d, err := New(pool, out.publish, nil).Deposit(t.Context(), user, 100*usdt, "key-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestDeposit_ALimitHoldsForParallelRequests(t *testing.T) {
 	t.Parallel()
 	pool, out := testkit.Postgres(t), &outbox{}
 	user, other := newUser(t, pool), newUser(t, pool)
-	s := New(pool, out.publish)
+	s := New(pool, out.publish, nil)
 
 	var accepted atomic.Int32
 	var wg sync.WaitGroup
@@ -106,7 +106,7 @@ func TestDeposit_RepeatingAKeyReturnsTheFirstDeposit(t *testing.T) {
 	t.Parallel()
 	pool, out := testkit.Postgres(t), &outbox{}
 	user := newUser(t, pool)
-	s := New(pool, out.publish)
+	s := New(pool, out.publish, nil)
 
 	ids := make(chan uuid.UUID, 8)
 	var wg sync.WaitGroup
@@ -140,7 +140,7 @@ func TestDeposit_CanBeRepeatedAfterKafkaFailed(t *testing.T) {
 	t.Parallel()
 	pool, out := testkit.Postgres(t), &outbox{err: errors.New("kafka is down")}
 	user := newUser(t, pool)
-	s := New(pool, out.publish)
+	s := New(pool, out.publish, nil)
 	if _, err := s.Deposit(t.Context(), user, 5*usdt, "k"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("error = %v, want ErrUnavailable", err)
 	}
@@ -159,7 +159,7 @@ func TestDeposit_ChecksTheAmount(t *testing.T) {
 	pool, out := testkit.Postgres(t), &outbox{}
 	user := newUser(t, pool)
 	for _, amount := range []fixed.USDT{-1, 0, 10_000*usdt + 1} {
-		if _, err := New(pool, out.publish).Deposit(t.Context(), user, amount, "k"); !errors.Is(err, ErrDepositAmount) {
+		if _, err := New(pool, out.publish, nil).Deposit(t.Context(), user, amount, "k"); !errors.Is(err, ErrDepositAmount) {
 			t.Errorf("%s: error = %v, want ErrDepositAmount", amount, err)
 		}
 	}

@@ -18,6 +18,46 @@ func (f fakeAccounts) Deposit(_ context.Context, _ uuid.UUID, amount fixed.USDT,
 	return db.Deposit{Amount: int64(amount), Status: "pending"}, f.err
 }
 
+func (f fakeAccounts) Balance(context.Context, uuid.UUID) (accounts.Balance, error) {
+	return accounts.Balance{Available: 1_500_000, InOrders: 1}, f.err
+}
+
+func (f fakeAccounts) Ledger(_ context.Context, _ uuid.UUID, before int64) ([]db.ListLedgerEntriesRow, error) {
+	rows := make([]db.ListLedgerEntriesRow, accounts.PageSize)
+	for i := range rows {
+		rows[i] = db.ListLedgerEntriesRow{ID: min(before, 1000) - 1 - int64(i), Amount: -5, Reason: "deposit"}
+	}
+	if before < 1000 {
+		rows = rows[:3]
+	}
+	return rows, f.err
+}
+
+func TestAccount_ShowsMoneyAsText(t *testing.T) {
+	t.Parallel()
+	rec := send("GET", "/api/v1/account", "", withSession("good-token"))
+	if want := `{"available":"1.500000","in_orders":"0.000001"}`; strings.TrimSpace(rec.Body.String()) != want {
+		t.Errorf("got %s, want %s", rec.Body, want)
+	}
+	d := testDeps()
+	d.Accounts = fakeAccounts{err: accounts.ErrUnavailable}
+	if rec := sendTo(d, "GET", "/api/v1/account", "", withSession("good-token")); rec.Code != 503 {
+		t.Errorf("status = %d without the engine, want 503", rec.Code)
+	}
+}
+
+func TestLedger_Pages(t *testing.T) {
+	t.Parallel()
+	for query, want := range map[string]string{
+		"": `"next":"950"`, "?before=950": `"next":null`, "?before=abc": "invalid_cursor",
+	} {
+		rec := send("GET", "/api/v1/ledger"+query, "", withSession("good-token"))
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%q: got %s, want %s", query, rec.Body, want)
+		}
+	}
+}
+
 func withKey(token, key string) func(*http.Request) {
 	return func(r *http.Request) {
 		withSession(token)(r)

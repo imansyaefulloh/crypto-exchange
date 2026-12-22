@@ -21,6 +21,56 @@ func (q *Queries) LedgerBalance(ctx context.Context, name string) (int64, error)
 	return balance, err
 }
 
+const listLedgerEntries = `-- name: ListLedgerEntries :many
+SELECT e.id, a.name AS account, e.amount, t.reason, t.created_at
+FROM ledger_entries e
+JOIN ledger_accounts a ON a.id = e.account_id
+JOIN ledger_transactions t ON t.id = e.transaction_id
+WHERE a.name = ANY ($1::text[]) AND e.id < $2
+ORDER BY e.id DESC
+LIMIT $3
+`
+
+type ListLedgerEntriesParams struct {
+	Accounts []string
+	Before   int64
+	PageSize int32
+}
+
+type ListLedgerEntriesRow struct {
+	ID        int64
+	Account   string
+	Amount    int64
+	Reason    string
+	CreatedAt time.Time
+}
+
+func (q *Queries) ListLedgerEntries(ctx context.Context, arg ListLedgerEntriesParams) ([]ListLedgerEntriesRow, error) {
+	rows, err := q.db.Query(ctx, listLedgerEntries, arg.Accounts, arg.Before, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLedgerEntriesRow{}
+	for rows.Next() {
+		var i ListLedgerEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Account,
+			&i.Amount,
+			&i.Reason,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordTransaction = `-- name: RecordTransaction :exec
 WITH input AS (
     SELECT unnest($1::text[]) AS name, unnest($2::bigint[]) AS amount

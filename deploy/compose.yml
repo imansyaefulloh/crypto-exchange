@@ -94,6 +94,8 @@ services:
       DATABASE_URL: &database-url postgres://exchange_app:local-only@postgres:5432/exchange?sslmode=disable
       REDIS_ADDR: redis:6379
       KAFKA_BROKERS: kafka:9092
+      ENGINE_ADDR: engine:9000
+      SERVICE_TOKEN: &service-token local-only
       PUBLIC_URL: &public-url http://localhost:${WEB_PORT:-3000}
       # The web container passes on the visitor's address.
       TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16
@@ -123,6 +125,8 @@ services:
         SERVICE: engine
     environment:
       METRICS_ADDR: ":9100"
+      GRPC_ADDR: ":9000"
+      SERVICE_TOKEN: *service-token
       KAFKA_BROKERS: kafka:9092
     depends_on:
       kafka:
