@@ -1197,10 +1197,10 @@ Module: `delivery` · Tag: `slice-19-hardening`
 
 Run a long random test that covers every engine feature.
 
-- [ ] **T80 done**
-  - [ ] All four ledger checks hold after 1,000,000 commands
-  - [ ] A restart in the middle gives the same final state
-  - [ ] The test reports how often each feature was used, so gaps are visible
+- [x] **T80 done**
+  - [x] All four ledger checks hold after 1,000,000 commands
+  - [x] A restart in the middle gives the same final state
+  - [x] The test reports how often each feature was used, so gaps are visible
 - **Verify:** `make test-million`
 - **Depends on:** T73, T68
 - **Size:** S

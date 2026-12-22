@@ -591,7 +591,7 @@ Write the failing test first for engine, ledger, and identity code.
 
 **Correctness**
 
-- [ ] The four ledger checks hold after 1,000,000 random commands.
+- [x] The four ledger checks hold after 1,000,000 random commands.
 - [ ] Killing the engine during a load test loses no accepted command, creates no duplicate, and ends in the same state as an uninterrupted run.
 - [ ] Killing the worker during a load test leaves no missing or repeated ledger entries.
 - [ ] The examples in sections 4.6 and 4.7 exist as passing tests.

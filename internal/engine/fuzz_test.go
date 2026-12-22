@@ -3,9 +3,13 @@ package engine
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"math/rand/v2"
+	"os"
 	"slices"
+	"strconv"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -103,6 +107,11 @@ func checkRules(e *Engine, balances map[string]int64) error {
 	return nil
 }
 
+// botLife is the number of commands after which a new bot replaces the old one.
+const botLife = 10_000
+
+func botName(i int) string { return fmt.Sprint("bot", i/botLife) }
+
 // randomCommand returns any command. Most of them make sense, so that a lot
 // happens, and some don't.
 func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
@@ -112,7 +121,11 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 	id := fmt.Sprint(i)
 	switch n := r.IntN(100); {
 	case n < 5:
-		return deposit(user, "d"+id, r.Int64N(5000*usdt))
+		amount := int64(5000 * usdt)
+		if e.Account(user).Available > 5_000*usdt { // Rich users would never run out of money.
+			amount /= 1000
+		}
+		return deposit(user, "d"+id, r.Int64N(amount))
 	case n < 12:
 		return cancel(user, fmt.Sprint(max(0, i-r.IntN(30))))
 	case n < 14:
@@ -133,6 +146,19 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 			index = start
 		}
 		return indexTick(indexPrice(symbol, index+index*(r.Int64N(2*limit+1)-limit)/1000))
+	case n < 37: // Quotes around the mark price.
+		// The bot is rich and careful, and a new one joins now and then.
+		// Otherwise everyone would be in liquidation at the same time one day.
+		// Then nobody would be left to trade with.
+		size := int64(40)
+		if r.IntN(3) > 0 {
+			user, size = botName(i), 400
+		}
+		mark := int64(e.Markets[symbol].Mark)
+		step := 1 + r.Int64N(max(1, mark/500))
+		return replaceQuotes(user, symbol,
+			quote(id+"-b1", buy, mark-step, 1+r.Int64N(size)), quote(id+"-b2", buy, mark-2*step, 1+r.Int64N(size)),
+			quote(id+"-s1", sell, mark+step, 1+r.Int64N(size)), quote(id+"-s2", sell, mark+2*step, 1+r.Int64N(size)))
 	}
 	side := buy
 	if r.IntN(2) == 0 {
@@ -142,6 +168,9 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 	// Few prices and small numbers, so that orders often meet.
 	cmd := limit(user, id, symbol, side, mark+(r.Int64N(41)-20)*mark/1500, 1+r.Int64N(60))
 	p := cmd.GetPlaceOrder()
+	if r.IntN(25) == 0 {
+		p.Qty *= 50
+	}
 	if r.IntN(4) == 0 {
 		p.Type, p.Price = exchangev1.OrderType_ORDER_TYPE_MARKET, 0
 	}
@@ -156,10 +185,67 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 	return cmd
 }
 
+// usage counts how often each feature was used. A random test proves nothing
+// about a feature that it never reached.
+type usage map[string]int
+
+func (u usage) count(cmd *exchangev1.Command, events []*exchangev1.Event) {
+	msg := cmd.ProtoReflect()
+	u["command "+string(msg.WhichOneof(msg.Descriptor().Oneofs().Get(0)).Name())]++
+	for _, ev := range events {
+		switch kind := ev.GetKind().(type) {
+		case *exchangev1.Event_CommandRejected:
+			u["rejected "+kind.CommandRejected.GetReason()]++
+		case *exchangev1.Event_OrderChanged:
+			if reason := kind.OrderChanged.GetReason(); reason != "" {
+				u["order ended: "+reason]++
+			}
+		case *exchangev1.Event_Trade:
+			u["trade"]++
+		case *exchangev1.Event_LiquidationChanged:
+			l := kind.LiquidationChanged
+			if !l.GetFinished() {
+				u["liquidation in steps"]++
+				continue
+			}
+			u["liquidation"]++
+			if l.GetInsured() > 0 {
+				u["liquidation paid by the insurance fund"]++
+			}
+		case *exchangev1.Event_TriggerChanged:
+			if tr := kind.TriggerChanged; tr.GetStatus() == exchangev1.TriggerStatus_TRIGGER_STATUS_TRIGGERED {
+				u["trigger "+tr.GetKind().String()]++
+			}
+		case *exchangev1.Event_FundingPaid:
+			u["funding payment"]++
+		}
+	}
+}
+
+// check reports every feature that was used fewer than atLeast times.
+func (u usage) check(t *testing.T, atLeast int) {
+	t.Helper()
+	for _, name := range slices.Sorted(maps.Keys(u)) {
+		t.Logf("%9d  %s", u[name], name)
+	}
+	for _, name := range []string{
+		"command deposit", "command place_order", "command cancel_order", "command cancel_all_orders", "command set_leverage",
+		"command index_tick", "command replace_quotes", "command set_triggers",
+		"trade", "liquidation", "liquidation in steps", "liquidation paid by the insurance fund", "funding payment",
+		"trigger TRIGGER_KIND_TAKE_PROFIT", "trigger TRIGGER_KIND_STOP_LOSS",
+		"order ended: " + reasonUser, "order ended: " + reasonReplaced, "order ended: " + reasonSelfTrade, "order ended: " + reasonNoLiquidity,
+		"order ended: " + reasonReduceOnly, "order ended: " + reasonLiquidation, "order ended: " + reasonInsufficientMargin,
+	} {
+		if u[name] < atLeast {
+			t.Errorf("%q happened only %d times, so this test proves little about it", name, u[name])
+		}
+	}
+}
+
 // runRandom sends random commands to an engine and checks every rule after each
 // one. A second engine is restarted from a snapshot now and then, and must
 // still produce exactly the same events.
-func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated, fired, paid int) {
+func runRandom(t *testing.T, seed uint64, commands int) usage {
 	t.Helper()
 	r := rand.New(rand.NewPCG(seed, 0))
 	// A settlement every 20 commands, so that it meets every other situation.
@@ -168,11 +254,19 @@ func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated,
 		often[i].FundingEvery = 20_000
 	}
 	e, restarted := New(often), New(often)
-	balances := map[string]int64{}
+	balances, seen := map[string]int64{}, usage{}
 	for i := range commands {
 		cmd := randomCommand(r, e, i)
 		if i < 4 { // Everybody starts with some money.
 			cmd = deposit([]string{"ana", "ben", "cat", "dan"}[i], fmt.Sprint("start", i), 20_000*usdt)
+		}
+		switch i % botLife {
+		case 4:
+			cmd = deposit(botName(i), fmt.Sprint("bot", i), 1_000_000*usdt)
+		case 5:
+			cmd = setLeverage(botName(i), btc, 1)
+		case 6:
+			cmd = setLeverage(botName(i), eth, 1)
 		}
 		if r.IntN(20) == 0 {
 			restarted = restart(t, restarted)
@@ -187,19 +281,8 @@ func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated,
 			for _, entry := range ev.GetMoneyMoved().GetEntries() {
 				balances[entry.GetAccount()] += entry.GetAmount()
 			}
-			if ev.GetTrade() != nil {
-				tradesSeen++
-			}
-			if ev.GetLiquidationChanged().GetFinished() {
-				liquidated++
-			}
-			if ev.GetTriggerChanged().GetStatus() == exchangev1.TriggerStatus_TRIGGER_STATUS_TRIGGERED {
-				fired++
-			}
-			if ev.GetFundingPaid() != nil {
-				paid++
-			}
 		}
+		seen.count(cmd, events.GetEvents())
 		if err := checkRules(e, balances); err != nil {
 			t.Fatalf("seed %d, command %d (%v): %v", seed, i, cmd, err)
 		}
@@ -209,7 +292,7 @@ func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated,
 	if err1 != nil || err2 != nil || !bytes.Equal(first, second) {
 		t.Fatalf("seed %d: the final snapshots differ (%v, %v)", seed, err1, err2)
 	}
-	return tradesSeen, liquidated, fired, paid
+	return seen
 }
 
 func restart(t *testing.T, e *Engine) *Engine {
@@ -231,15 +314,29 @@ func restart(t *testing.T, e *Engine) *Engine {
 
 func TestEngine_RandomCommandsKeepEveryRule(t *testing.T) {
 	t.Parallel()
-	trades, liquidated, fired, paid := 0, 0, 0, 0
+	total := usage{}
 	for seed := range uint64(40) {
-		n, l, f, p := runRandom(t, seed, 500)
-		trades, liquidated, fired, paid = trades+n, liquidated+l, fired+f, paid+p
+		for name, n := range runRandom(t, seed, 500) {
+			total[name] += n
+		}
 	}
-	if trades < 2000 || liquidated < 50 || fired < 30 || paid < 500 {
-		t.Errorf("only %d trades, %d liquidations, %d triggers, and %d funding payments happened, so this test proves little", trades, liquidated, fired, paid)
+	total.check(t, 5)
+}
+
+// "make test-million" runs this. It takes too long for every change.
+func TestEngine_AMillionRandomCommandsKeepEveryRule(t *testing.T) {
+	t.Parallel()
+	commands, _ := strconv.Atoi(os.Getenv("RANDOM_COMMANDS"))
+	if commands == 0 {
+		t.Skip("RANDOM_COMMANDS isn't set")
 	}
-	t.Logf("%d trades, %d liquidations, %d triggers, %d funding payments", trades, liquidated, fired, paid)
+	seed := uint64(time.Now().UnixNano())
+	t.Logf("%d commands with seed %d", commands, seed)
+	seen := runRandom(t, seed, commands)
+	seen.check(t, commands/10_000)
+	if seen["trade"] < commands/10 {
+		t.Error("trading dried up, so most commands did nothing")
+	}
 }
 
 func FuzzEngine(f *testing.F) {
