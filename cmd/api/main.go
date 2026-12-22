@@ -10,6 +10,7 @@ import (
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/accounts"
 	"crypto-exchange/internal/api"
+	"crypto-exchange/internal/candles"
 	"crypto-exchange/internal/identity"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/ratelimit"
@@ -64,6 +65,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		Identity:  identity.New(db, rdb),
 		Accounts:  accounts.New(db, publish, engine),
 		Trading:   trading.New(db, rdb, publish, engine),
+		Candles:   candles.New(db),
 		PublicURL: publicURL,
 		Limiter:   ratelimit.New(rdb, limitScale), TrustedProxies: trustedProxies,
 	}

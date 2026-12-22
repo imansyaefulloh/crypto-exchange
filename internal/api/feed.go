@@ -17,6 +17,7 @@ import (
 
 	"crypto-exchange/gen/db"
 	exchangev1 "crypto-exchange/gen/exchange/v1"
+	"crypto-exchange/internal/candles"
 	"crypto-exchange/internal/fixed"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/trading"
@@ -48,6 +49,7 @@ type Feed struct {
 	hub      publisher
 	trading  tradingService
 	accounts accountsService
+	candles  candleService
 
 	mu       sync.Mutex // protects everything below
 	started  bool
@@ -56,19 +58,24 @@ type Feed struct {
 	users    map[string]bool
 	holders  map[string]bool // users with a position who are watching
 	settings map[string]*exchangev1.Market
+
+	lastCommand int64 // only used by the goroutine that handles events
 }
 
-func newFeed(log *slog.Logger, hub publisher, trading tradingService, accounts accountsService) *Feed {
+func newFeed(log *slog.Logger, hub publisher, trading tradingService, accounts accountsService, candles candleService) *Feed {
 	return &Feed{
-		log: log, hub: hub, trading: trading, accounts: accounts,
+		log: log, hub: hub, trading: trading, accounts: accounts, candles: candles, lastCommand: -1,
 		books: map[string]bool{}, tickers: true, users: map[string]bool{}, holders: map[string]bool{},
 	}
 }
 
 // Run sends news until ctx is cancelled.
 func (f *Feed) Run(ctx context.Context, brokers string, topics platform.Topics) error {
-	// Old events are of no use to anyone here, so we start at the end.
-	client, err := platform.NewKafka(brokers, kgo.ConsumeTopics(topics.Events), kgo.ConsumeResetOffset(kgo.NewOffset().AtEnd()))
+	next, ok := f.startWithRetries(ctx)
+	if !ok {
+		return nil
+	}
+	client, err := platform.NewKafka(brokers, kgo.ConsumePartitions(map[string]map[int32]kgo.Offset{topics.Events: {0: kgo.NewOffset().At(next)}}))
 	if err != nil {
 		return err
 	}
@@ -77,6 +84,37 @@ func (f *Feed) Run(ctx context.Context, brokers string, topics platform.Topics) 
 	group.Go(func() error { return f.consume(ctx, client) })
 	group.Go(func() error { return f.flushRegularly(ctx) })
 	return group.Wait()
+}
+
+// start loads the candles and returns the first record they don't include.
+func (f *Feed) start(ctx context.Context) (int64, error) {
+	markets, err := f.trading.Settings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	position, err := f.candles.Start(ctx, slices.Sorted(maps.Keys(markets)))
+	if err != nil {
+		return 0, err
+	}
+	f.lastCommand = position.Command
+	return position.Record + 1, nil
+}
+
+// startWithRetries waits until the engine and the database answer. It returns
+// false when ctx ended first.
+func (f *Feed) startWithRetries(ctx context.Context) (int64, bool) {
+	for {
+		next, err := f.start(ctx)
+		if err == nil {
+			return next, true
+		}
+		f.log.WarnContext(ctx, "the live feed can't start yet, will retry", "error", err)
+		select {
+		case <-ctx.Done():
+			return 0, false
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func (f *Feed) consume(ctx context.Context, client *kgo.Client) error {
@@ -115,14 +153,6 @@ func (f *Feed) flushRegularly(ctx context.Context) error {
 	}
 }
 
-type tradeBody struct {
-	ID       string    `json:"id"`
-	Price    string    `json:"price"`
-	Quantity string    `json:"quantity"`
-	Side     string    `json:"side"` // of the taker, who decided to trade now
-	Time     time.Time `json:"time"`
-}
-
 // accountNews is a message in the account channel. Exactly one of the pointers
 // is set.
 type accountNews struct {
@@ -151,16 +181,22 @@ func (f *Feed) handle(ctx context.Context, events *exchangev1.Events) {
 		f.log.WarnContext(ctx, "no market settings for the live feed", "error", err)
 		return
 	}
+	if events.GetCommandOffset() <= f.lastCommand {
+		return // The engine repeats events after a crash.
+	}
+	f.lastCommand = events.GetCommandOffset()
 	at := time.UnixMilli(events.GetTimeMs()).UTC()
 	for _, ev := range events.GetEvents() {
 		switch kind := ev.GetKind().(type) {
 		case *exchangev1.Event_Trade:
 			t := kind.Trade
 			m := markets[t.GetSymbol()]
-			f.hub.Publish("trades:"+t.GetSymbol(), tradeBody{
-				ID: strconv.FormatInt(t.GetTradeId(), 10), Price: priceText(m, t.GetPrice()), Quantity: qtyText(m, t.GetQty()),
-				Side: trading.SideWord(t.GetTakerSide()), Time: at,
-			})
+			f.hub.Publish("trades:"+t.GetSymbol(), newTradeBody(m, db.Trade{
+				TradeID: t.GetTradeId(), Price: t.GetPrice(), Qty: t.GetQty(), TakerSide: trading.SideWord(t.GetTakerSide()), CreatedAt: at,
+			}))
+			for _, c := range f.candles.Add(t.GetSymbol(), t.GetPrice(), t.GetQty(), at) {
+				f.sendCandle(m, c)
+			}
 			f.sendFill(m, t, t.GetMaker(), "maker", trading.OtherSideWord(t.GetTakerSide()))
 			f.sendFill(m, t, t.GetTaker(), "taker", trading.SideWord(t.GetTakerSide()))
 			f.note(func() { f.books[t.GetSymbol()], f.tickers = true, true })
@@ -251,6 +287,7 @@ func (f *Feed) flush(ctx context.Context) {
 			})
 		}
 	}
+	f.sendCandles(ctx)
 	for _, symbol := range slices.Sorted(maps.Keys(books)) {
 		book, m, err := f.trading.Book(ctx, symbol)
 		if err != nil {
@@ -262,6 +299,24 @@ func (f *Feed) flush(ctx context.Context) {
 	for _, user := range slices.Sorted(maps.Keys(users)) {
 		f.sendAccount(ctx, user)
 	}
+}
+
+func (f *Feed) sendCandles(ctx context.Context) {
+	changed := f.candles.Changed()
+	if len(changed) == 0 {
+		return
+	}
+	markets, err := f.trading.Settings(ctx)
+	if err != nil {
+		return // The next trade changes these candles again.
+	}
+	for _, c := range changed {
+		f.sendCandle(markets[c.Symbol], c)
+	}
+}
+
+func (f *Feed) sendCandle(m *exchangev1.Market, c candles.Candle) {
+	f.hub.PublishState("candles:"+c.Symbol+":"+c.Interval, newCandleBody(m, c))
 }
 
 func (f *Feed) sendAccount(ctx context.Context, user string) {
@@ -297,7 +352,13 @@ func (f *Feed) failed(ctx context.Context, err error, keep func()) {
 // isPublic reports whether everyone may subscribe to a channel.
 func (f *Feed) isPublic(channel string) bool {
 	kind, symbol, _ := strings.Cut(channel, ":")
+	ok := kind == "book" || kind == "trades" || kind == "ticker"
+	if kind == "candles" {
+		var interval string
+		symbol, interval, _ = strings.Cut(symbol, ":")
+		_, ok = candles.ParseInterval(interval)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return (kind == "book" || kind == "trades" || kind == "ticker") && f.settings[symbol] != nil
+	return ok && f.settings[symbol] != nil
 }

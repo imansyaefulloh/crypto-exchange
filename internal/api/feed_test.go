@@ -12,6 +12,7 @@ import (
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/accounts"
+	"crypto-exchange/internal/candles"
 	"crypto-exchange/internal/trading"
 )
 
@@ -86,7 +87,7 @@ func newTestFeed(t *testing.T) (*Feed, *recorder, countingEngine) {
 	t.Helper()
 	r := &recorder{watching: ana.String()}
 	engine := countingEngine{books: new(int), markets: new(int), accounts: new(int), err: new(error)}
-	f := newFeed(slog.New(slog.DiscardHandler), r, engine, countingAccounts{calls: engine.accounts})
+	f := newFeed(slog.New(slog.DiscardHandler), r, engine, countingAccounts{calls: engine.accounts}, fakeCandles{})
 	return f, r, engine
 }
 
@@ -211,11 +212,37 @@ func TestLive_KnowsItsChannels(t *testing.T) {
 	f, _, _ := newTestFeed(t)
 	f.flush(t.Context())
 	for channel, want := range map[string]bool{
-		"book:BTC": true, "trades:BTC": true, "ticker:BTC": true, "book:DOGE": false, "BTC": false, "secret:BTC": false, "account:x": false,
+		"book:BTC": true, "trades:BTC": true, "ticker:BTC": true, "candles:BTC:1m": true, "candles:BTC": false, "candles:BTC:2m": false, "candles:DOGE:1m": false, "book:BTC:1m": false, "book:DOGE": false, "BTC": false, "secret:BTC": false, "account:x": false,
 	} {
 		if got := f.isPublic(channel); got != want {
 			t.Errorf("isPublic(%q) = %v, want %v", channel, got, want)
 		}
+	}
+}
+
+func TestFeed_RepeatedEventsCountOnce(t *testing.T) {
+	t.Parallel()
+	f, r, _ := newTestFeed(t)
+	var added []int64
+	f.candles = fakeCandles{added: &added, moved: []candles.Candle{{Symbol: "BTC", Interval: "1m", Start: noon, Open: 1, High: 1, Low: 1, Close: 1, Volume: 1}}}
+	next, err := f.start(t.Context())
+	if err != nil || next != 5 {
+		t.Fatalf("start = %d, %v; want record 5", next, err)
+	}
+	// After a crash, the engine publishes some events again.
+	for _, command := range []int64{4, 5, 5, 4, 6} {
+		events := tradeEvents()
+		events.CommandOffset = command
+		f.handle(t.Context(), events)
+	}
+	if len(added) != 2 {
+		t.Errorf("%d trades were counted, want 2", len(added))
+	}
+	r.take()
+	f.flush(t.Context())
+	want := `candles:BTC:1m {"time":"2026-01-02T12:00:00Z","open":"0.1","high":"0.1","low":"0.1","close":"0.1","volume":"0.001"}`
+	if sent := strings.Join(r.take(), "\n"); !strings.Contains(sent, want) {
+		t.Errorf("sent %s\nwant %s", sent, want)
 	}
 }
 

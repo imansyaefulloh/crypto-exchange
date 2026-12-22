@@ -29,6 +29,6 @@ func NewLive(d Deps) (*ws.Hub, *Feed) {
 		},
 		Address: func(r *http.Request) string { return clientIP(r, d.TrustedProxies) },
 	})
-	feed = newFeed(d.Log, hub, d.Trading, d.Accounts)
+	feed = newFeed(d.Log, hub, d.Trading, d.Accounts, d.Candles)
 	return hub, feed
 }

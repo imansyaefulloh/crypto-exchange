@@ -46,7 +46,7 @@ func send(method, path, body string, edit func(*http.Request)) *httptest.Respons
 func testDeps() Deps {
 	return Deps{
 		Log: slog.New(slog.DiscardHandler), Metrics: prometheus.NewRegistry(), Tracer: noop.NewTracerProvider(),
-		PingDB: databaseUp, Identity: fakeIdentity{}, Accounts: fakeAccounts{}, Trading: fakeTrading{}, PublicURL: "https://exchange.test", Limiter: fakeLimiter{},
+		PingDB: databaseUp, Identity: fakeIdentity{}, Accounts: fakeAccounts{}, Trading: fakeTrading{}, Candles: fakeCandles{}, PublicURL: "https://exchange.test", Limiter: fakeLimiter{},
 		Live: http.NotFoundHandler(), SessionsChanged: func(context.Context) {},
 	}
 }

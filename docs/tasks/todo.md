@@ -747,10 +747,10 @@ Save public trades and create candles for all six intervals.
 
 Add the candle and trade endpoints and the live candle channel.
 
-- [ ] **T51 done**
-  - [ ] Requests have a maximum range and support all six intervals
-  - [ ] The live candle agrees with the stored candle after it closes
-  - [ ] After an API restart, the current candle continues with the right values
+- [x] **T51 done**
+  - [x] Requests have a maximum range and support all six intervals
+  - [x] The live candle agrees with the stored candle after it closes
+  - [x] After an API restart, the current candle continues with the right values
 - **Verify:** `go test -race ./internal/api/... && go test -tags=integration ./internal/api/...`
 - **Depends on:** T50, T47
 - **Size:** M
