@@ -1281,10 +1281,10 @@ Explain the project to a recruiter in five minutes.
 
 Put the exchange online. **Needs the owner's approval before each change on the VPS.**
 
-- [ ] **T86 done**
-  - [ ] The full journey works over HTTPS with a real email
-  - [ ] Only the site is reachable from the internet
-  - [ ] Other sites on the VPS still work
+- [x] **T86 done**
+  - [x] The full journey works over HTTPS with a real email
+  - [x] Only the site is reachable from the internet
+  - [x] Other sites on the VPS still work
 - **Verify:** Run the public smoke test in the runbook, then scan the open ports
 - **Depends on:** T84, T80, T81
 - **Size:** M

@@ -608,7 +608,7 @@ Write the failing test first for engine, ledger, and identity code.
 
 - [ ] On a clean machine with Docker, `make dev` starts a working local exchange.
 - [x] One order can be followed through API, Kafka, engine, and worker in a single Grafana trace, with matching logs.
-- [ ] The public site runs over HTTPS behind the existing Nginx, and only the site itself is reachable from the internet.
+- [x] The public site runs over HTTPS behind the existing Nginx, and only the site itself is reachable from the internet.
 
 **Learning**
 
