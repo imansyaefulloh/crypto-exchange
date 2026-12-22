@@ -159,8 +159,15 @@ func (r *Runner) applyAll(ctx context.Context, client *kgo.Client, records []*kg
 }
 
 func (r *Runner) apply(ctx context.Context, client *kgo.Client, record *kgo.Record, done func(*kgo.Record, error)) error {
-	ctx, span := r.tracer.Start(platform.RecordContext(ctx, record), "engine.apply")
-	defer span.End()
+	ctx = platform.RecordContext(ctx, record)
+	// After a restart, everyone has already seen the first results. A replay
+	// must not show up in old traces either.
+	replayed := record.Offset <= r.published
+	if !replayed {
+		var span trace.Span
+		ctx, span = r.tracer.Start(ctx, "engine.apply", trace.WithSpanKind(trace.SpanKindConsumer))
+		defer span.End()
+	}
 
 	var cmd exchangev1.Command
 	if err := proto.Unmarshal(record.Value, &cmd); err != nil {
@@ -170,16 +177,9 @@ func (r *Runner) apply(ctx context.Context, client *kgo.Client, record *kgo.Reco
 		cmd.Reset()
 	}
 	events := r.engine.Apply(&cmd, record.Offset, record.Timestamp.UnixMilli())
-	if events == nil || record.Offset <= r.published {
-		// Replayed. Everyone has already seen the result.
+	if events == nil || replayed {
 		done(record, nil)
 		return nil
 	}
-	out, err := platform.NewRecord(ctx, r.cfg.Topics.Events, events)
-	if err != nil {
-		done(record, err)
-		return err
-	}
-	client.Produce(ctx, out, done)
-	return nil
+	return platform.Produce(ctx, client, r.cfg.Topics.Events, events, done)
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -69,13 +70,32 @@ func EnsureTopics(ctx context.Context, client *kgo.Client, topics Topics) error 
 // Publish stores one message and waits until Kafka has confirmed it. The
 // current trace travels along in the headers.
 func Publish(ctx context.Context, client *kgo.Client, topic string, msg proto.Message) error {
-	record, err := NewRecord(ctx, topic, msg)
-	if err != nil {
+	var stored kgo.FirstErrPromise
+	if err := Produce(ctx, client, topic, msg, stored.Promise()); err != nil {
 		return err
 	}
-	if err := client.ProduceSync(ctx, record).FirstErr(); err != nil {
+	if err := stored.Err(); err != nil {
 		return fmt.Errorf("publish to %s: %w", topic, err)
 	}
+	return nil
+}
+
+// Produce is Publish without the waiting. It calls done when Kafka has answered.
+func Produce(ctx context.Context, client *kgo.Client, topic string, msg proto.Message, done func(*kgo.Record, error)) error {
+	// The new span goes where the current one goes. Without a current span,
+	// this does nothing.
+	tracer := trace.SpanFromContext(ctx).TracerProvider().Tracer(tracerName)
+	ctx, span := tracer.Start(ctx, "publish", trace.WithSpanKind(trace.SpanKindProducer))
+	record, err := NewRecord(ctx, topic, msg)
+	if err != nil {
+		span.End()
+		done(record, err)
+		return err
+	}
+	client.Produce(ctx, record, func(r *kgo.Record, err error) {
+		EndSpan(span, err)
+		done(r, err)
+	})
 	return nil
 }
 

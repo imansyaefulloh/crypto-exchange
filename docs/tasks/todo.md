@@ -1146,10 +1146,10 @@ Add Prometheus, Loki, Tempo, Alloy, and Grafana as an optional profile.
 
 Connect spans across HTTP, Kafka, gRPC, and the database.
 
-- [ ] **T77 done**
-  - [ ] One trace shows API, Kafka, engine, and worker, with links to its logs
-  - [ ] Ticks and bot quotes aren't traced, and production samples 10% of user requests
-  - [ ] A test checks that emails, tokens, and cookies never appear in telemetry
+- [x] **T77 done**
+  - [x] One trace shows API, Kafka, engine, and worker, with links to its logs
+  - [x] Ticks and bot quotes aren't traced, and production samples 10% of user requests
+  - [x] A test checks that emails, tokens, and cookies never appear in telemetry
 - **Verify:** `go test ./internal/platform/... ./internal/engine/runner/...`; then find one order's trace
 - **Depends on:** T76, T69
 - **Size:** M

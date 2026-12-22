@@ -16,6 +16,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/twmb/franz-go/pkg/kgo"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 	"google.golang.org/protobuf/proto"
 
 	"crypto-exchange/gen/db"
@@ -27,7 +32,7 @@ import (
 )
 
 func newSaver(pool *pgxpool.Pool, broker string, topics platform.Topics) *EventSaver {
-	return NewEventSaver(pool, broker, topics, slog.New(slog.DiscardHandler), prometheus.NewRegistry())
+	return NewEventSaver(pool, broker, topics, slog.New(slog.DiscardHandler), noop.NewTracerProvider(), prometheus.NewRegistry())
 }
 
 // depositRow saves a pending deposit, like the API does.
@@ -97,6 +102,36 @@ func TestSave_ReadingARecordTwiceChangesNothing(t *testing.T) {
 		if got := load(t, pool, user, id); got != (saved{"completed", 500}) {
 			t.Errorf("got %+v, want completed with 500", got)
 		}
+	}
+}
+
+func TestSave_AddsTheLastStepToATrace(t *testing.T) {
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	pool, spans := testkit.Postgres(t), tracetest.NewInMemoryExporter()
+	tracer := platform.NewTracer("worker", spans, 100)
+	s := NewEventSaver(pool, "", platform.Topics{}, slog.New(slog.DiscardHandler), tracer, prometheus.NewRegistry())
+	caller := trace.NewSpanContext(trace.SpanContextConfig{TraceID: trace.TraceID{1}, SpanID: trace.SpanID{2}, TraceFlags: trace.FlagsSampled})
+	traced, err := platform.NewRecord(trace.ContextWithSpanContext(t.Context(), caller), "", &exchangev1.Events{CommandOffset: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tick := eventRecord(t, 1, &exchangev1.Events{CommandOffset: 1})
+
+	for range 2 { // Kafka may deliver a record twice, but it is saved only once.
+		if err := s.save(t.Context(), []*kgo.Record{traced, tick}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tracer.ForceFlush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	got := spans.GetSpans()
+	if len(got) != 1 {
+		t.Fatalf("got %d spans, want 1", len(got))
+	}
+	if got[0].SpanContext.TraceID() != caller.TraceID() || got[0].Parent.SpanID() != caller.SpanID() {
+		t.Errorf("span belongs to %s, want the caller's trace", got[0].Parent.TraceID())
 	}
 }
 

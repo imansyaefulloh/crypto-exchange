@@ -109,6 +109,8 @@ services:
       METRICS_ADDR: ":9100"
       # Empty means that traces are only used for the ids in the logs.
       TRACE_URL: ${TRACE_URL:-}
+      # The share of user requests that are traced.
+      TRACE_PERCENT: ${TRACE_PERCENT:-100}
       DATABASE_URL: &database-url postgres://exchange_app:local-only@postgres:5432/exchange?sslmode=disable
       REDIS_ADDR: redis:6379
       KAFKA_BROKERS: kafka:9092

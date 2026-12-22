@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"golang.org/x/sync/errgroup"
 )
@@ -58,10 +60,14 @@ func RunService(ctx context.Context, name string, getenv func(string) string, lo
 	settings := NewSettings(getenv)
 	metricsAddr := settings.Addr("METRICS_ADDR")
 
-	tracer, err := NewTracer(ctx, name, settings.Optional("TRACE_URL"))
+	exporter, err := NewTraceExporter(ctx, settings.Optional("TRACE_URL"))
 	if err != nil {
 		return err
 	}
+	tracer := NewTracer(name, exporter, settings.OptionalInt("TRACE_PERCENT", 100))
+	// Libraries find these through OpenTelemetry's global settings.
+	otel.SetTracerProvider(tracer)
+	otel.SetTextMapPropagator(propagation.TraceContext{})
 	defer func() {
 		flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 		defer cancel()

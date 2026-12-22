@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/twmb/franz-go/pkg/kgo"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/protobuf/proto"
 
 	"crypto-exchange/gen/db"
@@ -33,17 +34,21 @@ type EventSaver struct {
 	broker     string
 	topics     platform.Topics
 	log        *slog.Logger
+	tracer     trace.Tracer
 	failed     prometheus.Counter
 	retryDelay time.Duration
 }
 
 // NewEventSaver returns a saver that reads the events topic.
-func NewEventSaver(pool *pgxpool.Pool, broker string, topics platform.Topics, log *slog.Logger, reg prometheus.Registerer) *EventSaver {
+func NewEventSaver(pool *pgxpool.Pool, broker string, topics platform.Topics, log *slog.Logger,
+	tracer trace.TracerProvider, reg prometheus.Registerer,
+) *EventSaver {
 	failed := prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "event_saves_failed_total", Help: "Failed attempts to save engine events.",
 	})
 	reg.MustRegister(failed)
-	return &EventSaver{db: pool, broker: broker, topics: topics, log: log, failed: failed, retryDelay: time.Second}
+	return &EventSaver{db: pool, broker: broker, topics: topics, log: log, failed: failed,
+		tracer: tracer.Tracer("crypto-exchange/worker"), retryDelay: time.Second}
 }
 
 // Run saves events until ctx is cancelled. When saving fails, it tries the same
@@ -124,7 +129,7 @@ func (s *EventSaver) save(ctx context.Context, records []*kgo.Record) error {
 			if events.GetCommandOffset() != p.CommandOffset+1 {
 				return fmt.Errorf("events of command %d are missing: got command %d", p.CommandOffset+1, events.GetCommandOffset())
 			}
-			if err := saveEvents(ctx, q, &events); err != nil {
+			if err := s.saveRecord(ctx, q, record, &events); err != nil {
 				return fmt.Errorf("events of command %d: %w", events.GetCommandOffset(), err)
 			}
 			p.CommandOffset = events.GetCommandOffset()
@@ -133,6 +138,14 @@ func (s *EventSaver) save(ctx context.Context, records []*kgo.Record) error {
 			Consumer: consumerName, RecordOffset: p.RecordOffset, CommandOffset: p.CommandOffset,
 		})
 	})
+}
+
+// saveRecord stores the results of one command, as the last step of its trace.
+func (s *EventSaver) saveRecord(ctx context.Context, q *db.Queries, record *kgo.Record, events *exchangev1.Events) error {
+	ctx, span := s.tracer.Start(platform.RecordContext(ctx, record), "worker.save", trace.WithSpanKind(trace.SpanKindConsumer))
+	err := saveEvents(ctx, q, events)
+	platform.EndSpan(span, err)
+	return err
 }
 
 func progress(ctx context.Context, q *db.Queries) (db.GetEventProgressRow, error) {

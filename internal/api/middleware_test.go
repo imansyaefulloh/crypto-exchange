@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"crypto-exchange/internal/platform"
 )
@@ -60,6 +62,51 @@ func TestMiddleware_LogsOneLinePerRequest(t *testing.T) {
 	// Query strings can contain email tokens.
 	if strings.Contains(log.String(), "hidden") {
 		t.Error("the log contains the query string")
+	}
+}
+
+func TestMiddleware_KeepsSecretsOutOfTelemetry(t *testing.T) {
+	t.Parallel()
+	const secret = "s3cret"
+	var log bytes.Buffer
+	spans, reg := tracetest.NewInMemoryExporter(), prometheus.NewRegistry()
+	tracer := platform.NewTracer("api", spans, 100)
+	r := newRouter(Deps{Log: platform.NewLogger(&log, "api"), Metrics: reg, Tracer: tracer})
+	r.Post("/reset/{token}", func(http.ResponseWriter, *http.Request) {})
+	r.Get("/readyz", func(http.ResponseWriter, *http.Request) {})
+	get(r, "/readyz") // Health checks aren't worth a trace.
+
+	for _, path := range []string{"/reset/", "/unknown/"} {
+		req := httptest.NewRequest(http.MethodPost, path+secret+"?token="+secret+"&email=ana@example.com",
+			strings.NewReader(`{"email":"ana@example.com","password":"`+secret+`"}`))
+		req.AddCookie(&http.Cookie{Name: "session", Value: secret})
+		req.Header.Set("Authorization", secret)
+		req.Header.Set("User-Agent", secret)
+		req.Header.Set("X-Forwarded-For", "203.0.113.7")
+		r.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if err := tracer.ForceFlush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(spans.GetSpans()) != 2 {
+		t.Fatalf("got %d spans, want one per request", len(spans.GetSpans()))
+	}
+	if name := spans.GetSpans()[0].Name; name != "POST /reset/{token}" {
+		t.Errorf("span name = %q, want the route", name)
+	}
+	for where, text := range map[string]string{
+		"logs": log.String(), "traces": fmt.Sprintf("%+v", spans.GetSpans()), "metrics": fmt.Sprint(families),
+	} {
+		for _, private := range []string{secret, "ana@example.com", "203.0.113.7"} {
+			if strings.Contains(text, private) {
+				t.Errorf("%s contain %q", where, private)
+			}
+		}
 	}
 }
 

@@ -39,7 +39,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	}
 	emails := worker.NewEmailSender(db, mail, publicURL, s.Log, s.Metrics)
 	s.Group.Go(func() error { return emails.Run(ctx) })
-	events := worker.NewEventSaver(db, brokers, topics, s.Log, s.Metrics)
+	events := worker.NewEventSaver(db, brokers, topics, s.Log, s.Tracer, s.Metrics)
 	s.Group.Go(func() error { return events.Run(ctx) })
 	checks := worker.NewReconciler(db, exchangev1.NewEngineQueryServiceClient(engineConn), s.Log, s.Metrics)
 	s.Group.Go(func() error { return checks.Run(ctx) })

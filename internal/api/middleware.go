@@ -18,9 +18,11 @@ import (
 
 // traced starts a trace for every request. WithPublicEndpointFn means a caller's
 // own trace id is only linked, so strangers can't write into our traces.
+// Docker's health checks are left out: there are many, and they say little.
 func traced(tracer trace.TracerProvider) func(http.Handler) http.Handler {
 	return otelhttp.NewMiddleware("http",
 		otelhttp.WithTracerProvider(tracer),
+		otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" && r.URL.Path != "/readyz" }),
 		otelhttp.WithPublicEndpointFn(func(*http.Request) bool { return true }),
 	)
 }
