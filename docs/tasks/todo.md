@@ -734,10 +734,10 @@ Module: `market-data` · Tag: `slice-11-chart`
 
 Save public trades and create candles for all six intervals.
 
-- [ ] **T50 done**
-  - [ ] Open, high, low, close, and volume match a known set of trades
-  - [ ] Recent trades are included before the background refresh runs
-  - [ ] Trades are kept for 30 days and candles for 1 year
+- [x] **T50 done**
+  - [x] Open, high, low, close, and volume match a known set of trades
+  - [x] Recent trades are included before the background refresh runs
+  - [x] Trades are kept for 30 days and candles for 1 year
 - **Verify:** `go test -tags=integration ./internal/worker/...`
 - **Depends on:** T38
 - **Size:** M

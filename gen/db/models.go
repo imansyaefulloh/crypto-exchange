@@ -10,6 +10,77 @@ import (
 	"uuid"
 )
 
+type Candle struct {
+	Interval string
+	Symbol   string
+	Start    interface{}
+	Open     interface{}
+	High     interface{}
+	Low      interface{}
+	Close    interface{}
+	Volume   int64
+}
+
+type Candles15m struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles1d struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles1h struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles1m struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles4h struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles5m struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
 type Deposit struct {
 	ID             uuid.UUID
 	UserID         uuid.UUID
@@ -96,6 +167,15 @@ type Order struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	ReduceOnly    bool
+}
+
+type Trade struct {
+	Symbol    string
+	TradeID   int64
+	Price     int64
+	Qty       int64
+	TakerSide string
+	CreatedAt time.Time
 }
 
 type User struct {

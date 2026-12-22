@@ -34,3 +34,14 @@ func saveFills(ctx context.Context, q *db.Queries, at time.Time, t *exchangev1.T
 	}
 	return nil
 }
+
+// saveTrade saves the public part of a trade. Candles are made from these rows.
+func saveTrade(ctx context.Context, q *db.Queries, at time.Time, t *exchangev1.Trade) error {
+	if err := q.SaveTrade(ctx, db.SaveTradeParams{
+		Symbol: t.GetSymbol(), TradeID: t.GetTradeId(), Price: t.GetPrice(), Qty: t.GetQty(),
+		TakerSide: trading.SideWord(t.GetTakerSide()), CreatedAt: at,
+	}); err != nil {
+		return fmt.Errorf("save trade: %w", err)
+	}
+	return nil
+}

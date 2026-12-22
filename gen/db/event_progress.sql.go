@@ -25,6 +25,23 @@ func (q *Queries) GetEventProgress(ctx context.Context, consumer string) (GetEve
 	return i, err
 }
 
+const lookAtEventProgress = `-- name: LookAtEventProgress :one
+SELECT record_offset, command_offset FROM event_progress WHERE consumer = $1
+`
+
+type LookAtEventProgressRow struct {
+	RecordOffset  int64
+	CommandOffset int64
+}
+
+// Like GetEventProgress, but without a lock that would stop the worker.
+func (q *Queries) LookAtEventProgress(ctx context.Context, consumer string) (LookAtEventProgressRow, error) {
+	row := q.db.QueryRow(ctx, lookAtEventProgress, consumer)
+	var i LookAtEventProgressRow
+	err := row.Scan(&i.RecordOffset, &i.CommandOffset)
+	return i, err
+}
+
 const setEventProgress = `-- name: SetEventProgress :exec
 INSERT INTO event_progress (consumer, record_offset, command_offset)
 VALUES ($1, $2, $3)
