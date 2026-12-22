@@ -1,4 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
+import { PageTitle } from './PageTitle'
 
 export function TextField({ label, hint, ...input }: { label: string; hint?: string } & ComponentProps<'input'>) {
   const id = useId()
@@ -46,7 +47,7 @@ export function ErrorMessage({ error }: { error: string | null | undefined }) {
 export function FormPage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mx-auto mt-10 max-w-sm rounded-lg border border-line bg-panel p-6">
-      <h1 className="mb-4 text-xl font-semibold">{title}</h1>
+      <PageTitle className="mb-4 text-xl font-semibold">{title}</PageTitle>
       <div className="space-y-4">{children}</div>
     </section>
   )

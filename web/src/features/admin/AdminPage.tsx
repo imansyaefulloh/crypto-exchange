@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, ErrorMessage } from '../../components/form'
+import { PageTitle } from '../../components/PageTitle'
 import { Table } from '../../components/table'
 import { useStartScenario, useStatus, type Scenario } from './api'
 
@@ -24,7 +25,7 @@ export function AdminPage() {
   }
   return (
     <div className="mx-auto mt-6 max-w-3xl space-y-4">
-      <h1 className="text-xl font-semibold">Simulation control</h1>
+      <PageTitle>Simulation control</PageTitle>
       <section aria-label="Scenarios" className={`${PANEL} space-y-4`}>
         <p className="text-sm text-muted">
           A crash moves all prices down 15% in one minute, and a pump moves them up 15%. Calm makes them almost stand

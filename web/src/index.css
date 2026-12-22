@@ -14,6 +14,12 @@ body {
   @apply bg-surface text-slate-100 antialiased;
 }
 
+/* Small targets are hard to hit with a shaking hand or on a phone. */
+button,
+summary {
+  @apply min-h-6 min-w-6;
+}
+
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-accent;
 }

@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../../components/form'
+import { PageTitle } from '../../components/PageTitle'
 import { formatTime, formatUsdt } from '../../lib/format'
 import { useBalance, useLedger } from './api'
 import { DepositForm } from './DepositForm'
@@ -9,7 +10,7 @@ export function WalletPage() {
   const balance = useBalance()
   return (
     <div className="mx-auto mt-6 max-w-3xl space-y-6">
-      <h1 className="text-xl font-semibold">Wallet</h1>
+      <PageTitle>Wallet</PageTitle>
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-label="Balance" className="rounded-lg border border-line bg-panel p-4">
           <ErrorMessage error={balance.error?.message} />

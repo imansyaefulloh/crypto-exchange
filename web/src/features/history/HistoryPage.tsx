@@ -1,4 +1,5 @@
 import { NavLink, Navigate, useParams } from 'react-router'
+import { PageTitle } from '../../components/PageTitle'
 import { PagedTable, Pnl, SideLabel } from '../../components/table'
 import { formatDecimal, formatTime, formatUsdt } from '../../lib/format'
 import { percent } from '../trade/funding'
@@ -16,10 +17,10 @@ const LISTS = {
 export function HistoryPage() {
   const { list = '' } = useParams()
   if (!Object.hasOwn(LISTS, list)) return <Navigate to="/history/orders" replace />
-  const { List } = LISTS[list as keyof typeof LISTS]
+  const { title, List } = LISTS[list as keyof typeof LISTS]
   return (
     <div className="mx-auto mt-6 max-w-5xl space-y-4">
-      <h1 className="text-xl font-semibold">History</h1>
+      <PageTitle tab={title}>History</PageTitle>
       <nav aria-label="History" className="flex gap-4">
         {Object.entries(LISTS).map(([name, { title }]) => (
           <NavLink

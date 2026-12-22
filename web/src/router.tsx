@@ -56,7 +56,7 @@ function Layout() {
       <p role="note" className="bg-accent px-4 py-1 text-center text-sm font-medium text-black">
         Prices and money here are simulated. Nothing on this site is real.
       </p>
-      <header className="flex items-center justify-between border-b border-line bg-panel px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-3">
         <div className="flex items-center gap-6">
           <Link to="/" className="font-semibold">
             Crypto Exchange Simulation
@@ -76,10 +76,10 @@ function Layout() {
 function Navigation() {
   const { data: user, isPending } = useSession()
   const logout = useLogout()
-  if (isPending) return <nav />
+  if (isPending) return null
   if (!user) {
     return (
-      <nav className="flex gap-4">
+      <nav aria-label="Your account" className="flex gap-4">
         <Link to="/login">Log in</Link>
         <Link to="/register" className="text-accent">
           Create account
@@ -88,7 +88,7 @@ function Navigation() {
     )
   }
   return (
-    <nav className="flex items-center gap-4">
+    <nav aria-label="Your account" className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {user.admin && <Link to="/admin">Admin</Link>}
       <Link to="/wallet">Wallet</Link>
       <Link to="/history">History</Link>

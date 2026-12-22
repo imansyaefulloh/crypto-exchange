@@ -21,6 +21,7 @@ export function RecentTrades({ market }: { market: Market }) {
               {trades.map((t) => (
                 <tr key={t.id}>
                   <td className={t.side === 'buy' ? 'text-buy' : 'text-sell'}>
+                    <span aria-hidden="true">{t.side === 'buy' ? '▲ ' : '▼ '}</span>
                     {formatDecimal(t.price, market.price_decimals)}
                     <span className="sr-only">{t.side === 'buy' ? ' bought' : ' sold'}</span>
                   </td>

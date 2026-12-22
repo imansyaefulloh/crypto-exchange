@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink, useParams } from 'react-router'
 import { ErrorMessage, FormPage } from '../../components/form'
+import { PageTitle } from '../../components/PageTitle'
 import { formatDecimal } from '../../lib/format'
 import { useSession } from '../auth/useSession'
 import { useMarkets, usePlacedOrder, type Market, type Order, type PlacedOrder } from './api'
@@ -58,6 +59,7 @@ function Market({ market }: { market: Market }) {
 
   return (
     <>
+      <PageTitle className="sr-only" tab={market.symbol}>{`Trade ${market.symbol}`}</PageTitle>
       {stale && (
         <p role="status" className="rounded-md border border-accent p-3 text-sm">
           Live updates are interrupted, so everything here may be old. Reconnecting…

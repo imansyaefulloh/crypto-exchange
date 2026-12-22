@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { PageTitle } from './components/PageTitle'
 import { fetchReadiness } from './lib/api'
 
 export function HomePage() {
   return (
     <section className="mx-auto mt-10 max-w-2xl">
-      <h1 className="text-2xl font-semibold">Practice futures trading without risk</h1>
+      <PageTitle className="text-2xl font-semibold">Practice futures trading without risk</PageTitle>
       <ApiStatus />
     </section>
   )
