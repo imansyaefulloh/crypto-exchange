@@ -61,8 +61,7 @@ func requireUser(log *slog.Logger, ids identityService) func(http.Handler) http.
 			case errors.Is(err, identity.ErrNoSession):
 				writeError(w, r, http.StatusUnauthorized, "not_logged_in", "Your session has ended. Log in again.")
 			case errors.Is(err, identity.ErrUnavailable):
-				log.ErrorContext(r.Context(), "sessions unavailable", "error", err)
-				writeUnavailable(w, r)
+				writeUnavailable(w, r, log, "sessions", err)
 			case err != nil:
 				writeInternalError(w, r, log, err)
 			default:

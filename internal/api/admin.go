@@ -91,8 +91,7 @@ func (h adminHandlers) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, admin.ErrScenario):
 		writeError(w, r, http.StatusUnprocessableEntity, "unknown_scenario", "The scenario must be crash, pump, or calm.")
 	case errors.Is(err, admin.ErrUnavailable):
-		h.log.ErrorContext(r.Context(), "simulator unavailable", "error", err)
-		writeUnavailable(w, r)
+		writeUnavailable(w, r, h.log, "simulator", err)
 	default:
 		writeInternalError(w, r, h.log, err)
 	}

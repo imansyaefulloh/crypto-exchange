@@ -163,8 +163,7 @@ func (h authHandlers) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, identity.ErrBadLogin):
 		writeError(w, r, http.StatusUnauthorized, "bad_login", "The email or password is wrong.")
 	case errors.Is(err, identity.ErrUnavailable):
-		h.log.ErrorContext(r.Context(), "sessions unavailable", "error", err)
-		writeUnavailable(w, r)
+		writeUnavailable(w, r, h.log, "sessions", err)
 	case errors.Is(err, identity.ErrInvalidToken):
 		writeError(w, r, http.StatusUnprocessableEntity, "invalid_link", "This link is no longer valid. Request a new one.")
 	default:

@@ -205,8 +205,7 @@ func (h tradingHandlers) fail(w http.ResponseWriter, r *http.Request, err error)
 	case errors.Is(err, trading.ErrKeyReused):
 		writeError(w, r, http.StatusUnprocessableEntity, "idempotency_key_reused", "This Idempotency-Key was used for another order.")
 	case errors.Is(err, trading.ErrUnavailable):
-		h.log.ErrorContext(r.Context(), "trading unavailable", "error", err)
-		writeUnavailable(w, r)
+		writeUnavailable(w, r, h.log, "trading", err)
 	default:
 		writeInternalError(w, r, h.log, err)
 	}

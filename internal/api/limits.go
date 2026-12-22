@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"log/slog"
 	"math"
 	"net/http"
@@ -45,8 +46,7 @@ type limits struct {
 func (l limits) check(w http.ResponseWriter, r *http.Request, rule ratelimit.Rule, key string) bool {
 	ok, wait, err := l.limiter.Allow(r.Context(), rule, key)
 	if err != nil {
-		l.log.ErrorContext(r.Context(), "rate limiter unavailable", "rule", rule.Name, "error", err)
-		writeUnavailable(w, r)
+		writeUnavailable(w, r, l.log, "rate limiter", fmt.Errorf("rule %s: %w", rule.Name, err))
 		return false
 	}
 	if !ok {

@@ -90,8 +90,7 @@ func (h accountHandlers) fail(w http.ResponseWriter, r *http.Request, err error)
 	case errors.Is(err, accounts.ErrKeyReused):
 		writeError(w, r, http.StatusUnprocessableEntity, "idempotency_key_reused", "This Idempotency-Key was used for another request.")
 	case errors.Is(err, accounts.ErrUnavailable), errors.Is(err, trading.ErrUnavailable):
-		h.log.ErrorContext(r.Context(), "engine unavailable", "error", err)
-		writeUnavailable(w, r)
+		writeUnavailable(w, r, h.log, "engine", err)
 	default:
 		writeInternalError(w, r, h.log, err)
 	}
