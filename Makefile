@@ -15,10 +15,18 @@ HTTP_ADDR ?= 127.0.0.1:8080
 OWNER_DATABASE_URL ?= postgres://exchange:local-only@127.0.0.1:5432/exchange?sslmode=disable
 DATABASE_URL ?= postgres://exchange_app:local-only@127.0.0.1:5432/exchange?sslmode=disable
 
+IMAGE_PREFIX ?= crypto-exchange
+VERSION ?= local
+SOURCE_URL ?=
+# The labels tell where an image comes from, and which ones on a server are ours.
+BUILD_IMAGE = docker build -q --label org.opencontainers.image.title=crypto-exchange \
+	--label org.opencontainers.image.revision=$(VERSION) --label org.opencontainers.image.source=$(SOURCE_URL) \
+	-t $(IMAGE_PREFIX)
+
 COMPOSE := docker compose -f deploy/compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-coverage test-million test-crash test-e2e load bench lint lint-code lint-vulns lint-web lint-deploy build
+.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-coverage test-million test-crash test-e2e load bench lint lint-code lint-vulns lint-web lint-deploy images push-images build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -93,6 +101,14 @@ lint-web:
 
 lint-deploy:
 	scripts/check-prod.sh
+
+images: ## Build all images: make images IMAGE_PREFIX=name VERSION=id
+	for s in api engine worker simulator admin; do $(BUILD_IMAGE)-$$s:$(VERSION) --target service --build-arg SERVICE=$$s -f deploy/Dockerfile . || exit 1; done
+	$(BUILD_IMAGE)-migrate:$(VERSION) --target migrate -f deploy/Dockerfile .
+	$(BUILD_IMAGE)-web:$(VERSION) web
+
+push-images: ## Publish the images of "make images". GitHub Actions does this
+	for s in api engine worker simulator admin migrate web; do docker push -q $(IMAGE_PREFIX)-$$s:$(VERSION) || exit 1; done
 
 build: ## Build the programs and the website
 	go build -o bin/ ./cmd/...

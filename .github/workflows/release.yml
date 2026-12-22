@@ -1,0 +1,38 @@
+# Publishes the images of every commit on the main branch, after all tests pass.
+# The server then only has to download them.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # The id of the commit never changes its meaning, unlike "latest". Going
+      # back to an old version only means naming it.
+      VERSION: ${{ github.sha }}
+      SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Names of images must be lowercase.
+      - run: echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - run: make images
+      # GitHub creates this token for each run, and it expires with it.
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: make push-images
+      - run: echo "Set VERSION=$VERSION to deploy these images." >> "$GITHUB_STEP_SUMMARY"

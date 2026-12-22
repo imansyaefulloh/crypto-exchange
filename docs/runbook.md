@@ -69,7 +69,7 @@ From your own computer:
 The new version starts after its database migrations. The site is away for a few seconds, and browsers connect again by themselves.
 
 ```bash
-git pull
+git switch main && git pull
 nano deploy/.env   # set VERSION to the new commit
 dc pull && dc up -d --wait
 ```
@@ -81,7 +81,7 @@ Write down the old `VERSION`. You need it to go back.
 Set `VERSION` to the old commit and start it:
 
 ```bash
-git checkout <old commit> -- deploy
+git checkout <old commit>
 nano deploy/.env
 dc up -d --wait
 ```

@@ -1,9 +1,12 @@
-# Runs the same commands as on a developer's machine, for every push.
+# Runs the same commands as on a developer's machine, for every push. On the
+# main branch, release.yml starts it.
 name: CI
 
 on:
   push:
+    branches-ignore: [main]
   pull_request:
+  workflow_call:
 
 # The workflow only reads the code.
 permissions:
