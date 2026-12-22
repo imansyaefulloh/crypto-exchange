@@ -1,0 +1,148 @@
+# The alerts in Grafana. Each one says what it means and what to check first.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: exchange
+    folder: Crypto exchange
+    interval: 30s
+    rules:
+      - uid: service-down
+        title: Service down
+        condition: B
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.job }} is down'
+          description: 'Prometheus has not reached {{ $labels.job }} for a minute.'
+          first_check: 'Run "docker compose ps" to see its state, then read its last log lines in Loki. The api needs PostgreSQL, Redis, Kafka, and the engine. The engine needs Kafka.'
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'up{job=~"api|engine|worker|simulator"}'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+
+      - uid: kafka-lag
+        title: Service is behind in Kafka
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.job }} is {{ humanizeDuration $values.A.Value }} behind'
+          description: 'It has stopped or is too slow. If it is the worker, balances are still right, but history and the ledger are old. If it is the engine, nobody can trade.'
+          first_check: 'Check first whether the service is running. If it is, search its log for "will retry". If both the engine and the worker are behind, look at the simulator and Kafka, because no new messages arrive.'
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'time() - last_over_time(kafka_position_timestamp_seconds[1d])'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+
+      - uid: ledger-mismatch
+        title: Ledger mismatch
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: 'The engine and the ledger disagree'
+          description: 'They calculate the same balances in two ways, so one of them has a bug. This must never happen.'
+          first_check: 'Search the log of the worker for "ledger mismatch". It names the account and both amounts. Do not delete any data: the ledger and the Kafka topics are needed to find the cause.'
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'increase(ledger_mismatches_total[10m])'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: insurance-negative
+        title: Negative insurance fund
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: 'The insurance fund is {{ humanize $values.A.Value }} USDT'
+          description: 'Liquidations have cost more than the fund had. The money in the exchange still adds up, but the fund owes it.'
+          first_check: 'Look at the liquidations in the business dashboard. A strong crash started by an administrator is the usual reason.'
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'insurance_fund_usdt'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [0] }
+
+      - uid: disk-full
+        title: Disk almost full
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: 'The disk is {{ humanizePercentage $values.A.Value }} full'
+          description: 'When it is completely full, PostgreSQL and Kafka stop, and the exchange with them.'
+          first_check: 'Run "docker system df" to see what takes the space. Old images are safe to remove with "docker image prune". Never prune volumes, because they contain the data.'
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: '1 - node_filesystem_avail_bytes{mountpoint="/var/lib/docker/containers"} / node_filesystem_size_bytes{mountpoint="/var/lib/docker/containers"}'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.8] }

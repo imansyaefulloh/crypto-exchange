@@ -1172,10 +1172,10 @@ Add the remaining metrics listed in spec section 9.
 
 Store the three dashboards and five alerts in the repository.
 
-- [ ] **T79 done**
-  - [ ] Dashboards load automatically on a clean start
-  - [ ] Each alert fires in a test and then clears
-  - [ ] Each alert says what it means and what to check first
+- [x] **T79 done**
+  - [x] Dashboards load automatically on a clean start
+  - [x] Each alert fires in a test and then clears
+  - [x] Each alert says what it means and what to check first
 - **Verify:** `make dev-obs`; then trigger each alert on purpose
 - **Depends on:** T78, T77
 - **Size:** M
@@ -1183,8 +1183,8 @@ Store the three dashboards and five alerts in the repository.
 
 ## Checkpoint 7: You can see everything
 
-- [ ] One order can be followed from the browser request to the database
-- [ ] Stopping the worker triggers the lag alert, and starting it clears the alert
+- [x] One order can be followed from the browser request to the database
+- [x] Stopping the worker triggers the lag alert, and starting it clears the alert
 - [ ] The owner can find a slow order in Grafana without help
 
 ## Slice 19: Prove it is ready

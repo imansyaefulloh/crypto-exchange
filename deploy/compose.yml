@@ -338,12 +338,15 @@ services:
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_LOG_LEVEL: warn
+      # Each of these would be a program of its own that we never use.
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-azure-monitor-datasource,grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,jaeger,mssql,mysql,opentsdb,stackdriver,zipkin
       GOMEMLIMIT: 210MiB
     mem_limit: 256m
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
     volumes:
       - ./observability/grafana:/etc/grafana/provisioning:ro
+      - ./observability/dashboards:/etc/dashboards:ro
       - grafana-data:/var/lib/grafana
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]

@@ -1,0 +1,10 @@
+# Grafana loads every dashboard in this folder when it starts.
+apiVersion: 1
+
+providers:
+  - name: crypto-exchange
+    folder: Crypto exchange
+    type: file
+    allowUiUpdates: false # The files in the repository are the truth.
+    options:
+      path: /etc/dashboards
