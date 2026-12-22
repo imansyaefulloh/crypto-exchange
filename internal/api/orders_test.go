@@ -65,6 +65,16 @@ func (f fakeTrading) Fills(_ context.Context, _ uuid.UUID, _ string, before int6
 	return rows, f.err
 }
 
+func (f fakeTrading) Liquidations(context.Context, uuid.UUID, string, uuid.UUID) ([]db.Liquidation, error) {
+	return []db.Liquidation{
+		{ID: uuid.MustParse("01a29d4f-fb85-7000-8000-000000000002"), Symbol: "BTC", Size: 5},
+		{
+			ID: uuid.MustParse("01a29d4f-fb85-7000-8000-000000000001"), Symbol: "BTC", Size: -100, EntryCost: 6_000_000_000, Margin: 600_000_000,
+			MarkPrice: 656_717, ClosedQty: 100, ClosedValue: 6_610_005_000, RealizedPnl: -610_005_000, Insured: 10_005_000, Finished: true,
+		},
+	}, f.err
+}
+
 func TestFills_List(t *testing.T) {
 	t.Parallel()
 	for query, want := range map[string]string{

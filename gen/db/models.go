@@ -159,6 +159,25 @@ type LedgerTransaction struct {
 	CreatedAt     time.Time
 }
 
+type Liquidation struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Symbol        string
+	Size          int64
+	EntryCost     int64
+	Margin        int64
+	MarkPrice     int64
+	ClosedQty     int64
+	ClosedValue   int64
+	RealizedPnl   int64
+	Insured       int64
+	Fee           int64
+	Returned      int64
+	Finished      bool
+	CommandOffset int64
+	CreatedAt     time.Time
+}
+
 type Order struct {
 	ID            uuid.UUID
 	UserID        uuid.UUID

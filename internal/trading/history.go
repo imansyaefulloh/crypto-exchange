@@ -35,6 +35,15 @@ func (s *Service) Orders(ctx context.Context, userID uuid.UUID, f OrderFilter) (
 	return orders, nil
 }
 
+// Liquidations returns a page of the user's liquidations, newest first.
+func (s *Service) Liquidations(ctx context.Context, userID uuid.UUID, symbol string, before uuid.UUID) ([]db.Liquidation, error) {
+	rows, err := db.New(s.db).ListLiquidations(ctx, db.ListLiquidationsParams{UserID: userID, Symbol: symbol, Before: before, PageSize: PageSize})
+	if err != nil {
+		return nil, fmt.Errorf("list liquidations: %w", err)
+	}
+	return rows, nil
+}
+
 // Fills returns a page of the user's fills, newest first: those older than the
 // fill called before.
 func (s *Service) Fills(ctx context.Context, userID uuid.UUID, symbol string, before int64) ([]db.Fill, error) {

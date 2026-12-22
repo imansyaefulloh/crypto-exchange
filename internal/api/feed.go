@@ -163,10 +163,11 @@ func (f *Feed) flushRegularly(ctx context.Context) error {
 // accountNews is a message in the account channel. Exactly one of the pointers
 // is set.
 type accountNews struct {
-	Type    string        `json:"type"`
-	Account *accountBody  `json:"account,omitempty"`
-	Order   *orderBody    `json:"order,omitempty"`
-	Fill    *liveFillBody `json:"fill,omitempty"`
+	Type        string           `json:"type"`
+	Account     *accountBody     `json:"account,omitempty"`
+	Order       *orderBody       `json:"order,omitempty"`
+	Fill        *liveFillBody    `json:"fill,omitempty"`
+	Liquidation *liquidationBody `json:"liquidation,omitempty"`
 }
 
 type liveFillBody struct {
@@ -213,6 +214,9 @@ func (f *Feed) handle(ctx context.Context, events *exchangev1.Events) {
 			o := kind.OrderChanged
 			f.note(func() { f.books[o.GetSymbol()] = true })
 			f.sendOrder(markets[o.GetSymbol()], o, events.GetCommandOffset(), at)
+		case *exchangev1.Event_LiquidationChanged:
+			l := kind.LiquidationChanged
+			f.sendLiquidation(markets[l.GetSymbol()], l, at)
 		case *exchangev1.Event_AccountChanged:
 			f.watch(kind.AccountChanged.GetUserId())
 		case *exchangev1.Event_PositionChanged:
@@ -281,6 +285,19 @@ func (f *Feed) sendOrder(m *exchangev1.Market, o *exchangev1.OrderChanged, offse
 		Reason: o.GetReason(), ReduceOnly: o.GetReduceOnly(), CommandOffset: offset, CreatedAt: at,
 	})
 	f.hub.PublishAccount(o.GetUserId(), accountNews{Type: "order", Order: &body})
+}
+
+func (f *Feed) sendLiquidation(m *exchangev1.Market, l *exchangev1.LiquidationChanged, at time.Time) {
+	id, err := uuid.Parse(l.GetLiquidationId())
+	if err != nil || !f.hub.Watching(l.GetUserId()) {
+		return
+	}
+	body := newLiquidationBody(m, db.Liquidation{
+		ID: id, Symbol: l.GetSymbol(), Size: l.GetSize(), EntryCost: l.GetEntryCost(), Margin: l.GetMargin(), MarkPrice: l.GetMarkPrice(),
+		ClosedQty: l.GetClosedQty(), ClosedValue: l.GetClosedValue(), RealizedPnl: l.GetRealizedPnl(), Insured: l.GetInsured(),
+		Fee: l.GetFee(), Returned: l.GetReturned(), Finished: l.GetFinished(), CreatedAt: at,
+	})
+	f.hub.PublishAccount(l.GetUserId(), accountNews{Type: "liquidation", Liquidation: &body})
 }
 
 // refreshPositions notes everyone who holds a position. Its profit depends on

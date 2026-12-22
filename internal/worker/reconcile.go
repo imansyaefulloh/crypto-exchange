@@ -11,6 +11,7 @@ import (
 
 	"crypto-exchange/gen/db"
 	exchangev1 "crypto-exchange/gen/exchange/v1"
+	"crypto-exchange/internal/fixed"
 	"crypto-exchange/internal/ledger"
 )
 
@@ -27,6 +28,7 @@ type Reconciler struct {
 	log        *slog.Logger
 	mismatches prometheus.Counter
 	lastRun    prometheus.Gauge
+	insurance  prometheus.Gauge
 	// patience is how long the ledger may be behind the engine.
 	patience time.Duration
 }
@@ -41,8 +43,11 @@ func NewReconciler(pool *pgxpool.Pool, engine exchangev1.EngineQueryServiceClien
 		lastRun: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "ledger_last_check_timestamp_seconds", Help: "When the last complete check finished.",
 		}),
+		insurance: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "insurance_fund_usdt", Help: "Money in the insurance fund. It can be negative.",
+		}),
 	}
-	reg.MustRegister(r.mismatches, r.lastRun)
+	reg.MustRegister(r.mismatches, r.lastRun, r.insurance)
 	return r
 }
 
@@ -83,6 +88,11 @@ func (r *Reconciler) Check(ctx context.Context) error {
 		return err
 	}
 	r.report(ctx, problems)
+	for _, b := range want.GetBalances() {
+		if b.GetAccount() == "house:insurance" {
+			r.insurance.Set(float64(b.GetAmount()) / fixed.USDTScale)
+		}
+	}
 	r.lastRun.SetToCurrentTime()
 	return nil
 }

@@ -965,10 +965,10 @@ Follow the five steps in spec section 4.6.
 
 Record each liquidation, its fee, and any insurance fund payment.
 
-- [ ] **T65 done**
-  - [ ] Entries balance both with margin left and with a shortfall
-  - [ ] A liquidation closed in several steps appears as one record
-  - [ ] A negative insurance fund is saved correctly and counted in a metric
+- [x] **T65 done**
+  - [x] Entries balance both with margin left and with a shortfall
+  - [x] A liquidation closed in several steps appears as one record
+  - [x] A negative insurance fund is saved correctly and counted in a metric
 - **Verify:** `go test -tags=integration ./internal/worker/... ./internal/ledger/...`
 - **Depends on:** T64, T38
 - **Size:** M
