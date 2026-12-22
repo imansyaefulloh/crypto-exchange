@@ -16,20 +16,20 @@ func (e *Engine) deposit(userID string, d *exchangev1.Deposit) {
 		e.reject(userID, id, reasonInvalidCommand)
 		return
 	}
-	a := e.accounts[userID]
+	a := e.Accounts[userID]
 	if a == nil {
 		a = &account{}
 	}
-	if amount <= 0 || a.available > math.MaxInt64-amount {
+	if amount <= 0 || a.Available > math.MaxInt64-amount {
 		e.reject(userID, id, reasonInvalidAmount)
 		return
 	}
-	if !e.deposits.add(id, e.now, e.now+depositMemoryMS) {
+	if !e.DepositIDs.add(id, e.Now, e.Now+depositMemoryMS) {
 		return
 	}
 
-	e.accounts[userID] = a
-	a.available += amount
+	e.Accounts[userID] = a
+	a.Available += amount
 	e.emit(&exchangev1.Event{Kind: &exchangev1.Event_DepositCompleted{DepositCompleted: &exchangev1.DepositCompleted{
 		DepositId: id, UserId: userID, Amount: int64(amount),
 	}}})

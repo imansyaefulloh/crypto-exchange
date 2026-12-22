@@ -366,10 +366,10 @@ Module: `accounts` · Tag: `slice-06-recovery`
 
 Write the complete engine state to disk every 60 seconds and at shutdown.
 
-- [ ] **T25 done**
-  - [ ] Restoring a snapshot gives identical state
-  - [ ] A crash while writing leaves the previous snapshot usable
-  - [ ] Snapshots have a version, and unknown versions are refused
+- [x] **T25 done**
+  - [x] Restoring a snapshot gives identical state
+  - [x] A crash while writing leaves the previous snapshot usable
+  - [x] Snapshots have a version, and unknown versions are refused
 - **Verify:** `go test ./internal/engine/...`
 - **Depends on:** T19
 - **Size:** S

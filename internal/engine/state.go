@@ -1,14 +1,34 @@
 package engine
 
 import (
+	"strings"
+
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/fixed"
 )
 
+// state is the memory of the engine. The fields are exported only so that the
+// json package can save them.
+type state struct {
+	LastCommand int64               `json:"last_command"` // its position in Kafka
+	Now         int64               `json:"now"`          // its time, in milliseconds since 1970
+	Accounts    map[string]*account `json:"accounts"`
+	// DepositIDs are the deposits of the last day.
+	DepositIDs recentIDs `json:"deposit_ids"`
+	// House holds the balances of the exchange's own ledger accounts.
+	House map[string]fixed.USDT `json:"house"`
+}
+
+func newState() state {
+	return state{
+		LastCommand: -1, Accounts: map[string]*account{}, DepositIDs: newRecentIDs(), House: map[string]fixed.USDT{},
+	}
+}
+
 // account is the money of one user that isn't part of a position.
 type account struct {
-	available fixed.USDT // can be used now
-	inOrders  fixed.USDT // reserved for open orders
+	Available fixed.USDT `json:"available"` // can be used now
+	InOrders  fixed.USDT `json:"in_orders"` // reserved for open orders
 }
 
 // AccountView is a copy of an account, safe to keep.
@@ -19,26 +39,37 @@ type AccountView struct {
 
 // Account returns the money of a user. Unknown users have none.
 func (e *Engine) Account(userID string) AccountView {
-	a, ok := e.accounts[userID]
+	a, ok := e.Accounts[userID]
 	if !ok {
 		return AccountView{}
 	}
-	return AccountView{Available: a.available, InOrders: a.inOrders}
+	return AccountView(*a)
 }
 
 func (e *Engine) emitAccount(userID string, a *account) {
 	e.emit(&exchangev1.Event{Kind: &exchangev1.Event_AccountChanged{AccountChanged: &exchangev1.AccountChanged{
-		UserId: userID, Available: int64(a.available), InOrders: int64(a.inOrders),
+		UserId: userID, Available: int64(a.Available), InOrders: int64(a.InOrders),
 	}}})
 }
 
 // Ledger accounts that belong to the exchange itself.
-const ledgerFaucet = "house:faucet"
+const (
+	housePrefix  = "house:"
+	ledgerFaucet = housePrefix + "faucet"
+)
 
 func ledgerWallet(userID string) string { return "user:" + userID + ":wallet" }
 
 // moveMoney records that amount went from one ledger account to another.
 func (e *Engine) moveMoney(reason, from, to string, amount fixed.USDT) {
+	for _, entry := range []struct {
+		account string
+		amount  fixed.USDT
+	}{{from, -amount}, {to, amount}} {
+		if strings.HasPrefix(entry.account, housePrefix) {
+			e.House[entry.account] += entry.amount
+		}
+	}
 	e.emit(&exchangev1.Event{Kind: &exchangev1.Event_MoneyMoved{MoneyMoved: &exchangev1.MoneyMoved{
 		Reason: reason,
 		Entries: []*exchangev1.LedgerEntry{

@@ -112,7 +112,7 @@ func TestDeposit_ForgetsOldIDs(t *testing.T) {
 	h.apply(deposit("ana", "d1", 5))
 	h.now += depositMemoryMS + 1
 	h.apply(deposit("ana", "d2", 5))
-	if n := len(h.e.deposits.until); n != 1 {
+	if n := len(h.e.DepositIDs.until); n != 1 {
 		t.Errorf("remembers %d ids, want 1: memory must not grow forever", n)
 	}
 }

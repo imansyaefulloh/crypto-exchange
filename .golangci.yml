@@ -21,12 +21,16 @@ linters:
           files: ["**/internal/engine/*.go", "!$test"]
           list-mode: strict
           allow:
+            - bytes
             - cmp
+            - encoding/json
             - errors
+            - fmt
             - maps
             - math$
             - slices
             - strconv
+            - strings
             - crypto-exchange/gen/exchange/v1
             - crypto-exchange/internal/fixed
   exclusions:
