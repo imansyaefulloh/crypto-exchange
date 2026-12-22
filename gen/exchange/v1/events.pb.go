@@ -605,6 +605,8 @@ type Event struct {
 	//	*Event_AccountChanged
 	//	*Event_MoneyMoved
 	//	*Event_OrderChanged
+	//	*Event_Trade
+	//	*Event_PositionChanged
 	Kind          isEvent_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -692,6 +694,24 @@ func (x *Event) GetOrderChanged() *OrderChanged {
 	return nil
 }
 
+func (x *Event) GetTrade() *Trade {
+	if x != nil {
+		if x, ok := x.Kind.(*Event_Trade); ok {
+			return x.Trade
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetPositionChanged() *PositionChanged {
+	if x != nil {
+		if x, ok := x.Kind.(*Event_PositionChanged); ok {
+			return x.PositionChanged
+		}
+	}
+	return nil
+}
+
 type isEvent_Kind interface {
 	isEvent_Kind()
 }
@@ -716,6 +736,14 @@ type Event_OrderChanged struct {
 	OrderChanged *OrderChanged `protobuf:"bytes,5,opt,name=order_changed,json=orderChanged,proto3,oneof"`
 }
 
+type Event_Trade struct {
+	Trade *Trade `protobuf:"bytes,6,opt,name=trade,proto3,oneof"`
+}
+
+type Event_PositionChanged struct {
+	PositionChanged *PositionChanged `protobuf:"bytes,7,opt,name=position_changed,json=positionChanged,proto3,oneof"`
+}
+
 func (*Event_CommandRejected) isEvent_Kind() {}
 
 func (*Event_DepositCompleted) isEvent_Kind() {}
@@ -725,6 +753,10 @@ func (*Event_AccountChanged) isEvent_Kind() {}
 func (*Event_MoneyMoved) isEvent_Kind() {}
 
 func (*Event_OrderChanged) isEvent_Kind() {}
+
+func (*Event_Trade) isEvent_Kind() {}
+
+func (*Event_PositionChanged) isEvent_Kind() {}
 
 type CommandRejected struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -1133,6 +1165,249 @@ func (x *OrderChanged) GetReason() string {
 	return ""
 }
 
+// Trade happens when an incoming order (the taker) meets a resting one (the
+// maker).
+type Trade struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Symbol string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	// Counts the trades of one market.
+	TradeId       int64 `protobuf:"varint,2,opt,name=trade_id,json=tradeId,proto3" json:"trade_id,omitempty"`
+	Price         int64 `protobuf:"varint,3,opt,name=price,proto3" json:"price,omitempty"`
+	Qty           int64 `protobuf:"varint,4,opt,name=qty,proto3" json:"qty,omitempty"`
+	TakerSide     Side  `protobuf:"varint,5,opt,name=taker_side,json=takerSide,proto3,enum=exchange.v1.Side" json:"taker_side,omitempty"`
+	Maker         *Fill `protobuf:"bytes,6,opt,name=maker,proto3" json:"maker,omitempty"`
+	Taker         *Fill `protobuf:"bytes,7,opt,name=taker,proto3" json:"taker,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Trade) Reset() {
+	*x = Trade{}
+	mi := &file_exchange_v1_events_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Trade) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Trade) ProtoMessage() {}
+
+func (x *Trade) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Trade.ProtoReflect.Descriptor instead.
+func (*Trade) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *Trade) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *Trade) GetTradeId() int64 {
+	if x != nil {
+		return x.TradeId
+	}
+	return 0
+}
+
+func (x *Trade) GetPrice() int64 {
+	if x != nil {
+		return x.Price
+	}
+	return 0
+}
+
+func (x *Trade) GetQty() int64 {
+	if x != nil {
+		return x.Qty
+	}
+	return 0
+}
+
+func (x *Trade) GetTakerSide() Side {
+	if x != nil {
+		return x.TakerSide
+	}
+	return Side_SIDE_UNSPECIFIED
+}
+
+func (x *Trade) GetMaker() *Fill {
+	if x != nil {
+		return x.Maker
+	}
+	return nil
+}
+
+func (x *Trade) GetTaker() *Fill {
+	if x != nil {
+		return x.Taker
+	}
+	return nil
+}
+
+// Fill is one user's part of a trade.
+type Fill struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OrderId string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	UserId  string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Fee     int64                  `protobuf:"varint,3,opt,name=fee,proto3" json:"fee,omitempty"`
+	// Profit or loss, before the fee, when the fill made a position smaller.
+	RealizedPnl   int64 `protobuf:"varint,4,opt,name=realized_pnl,json=realizedPnl,proto3" json:"realized_pnl,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Fill) Reset() {
+	*x = Fill{}
+	mi := &file_exchange_v1_events_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Fill) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Fill) ProtoMessage() {}
+
+func (x *Fill) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Fill.ProtoReflect.Descriptor instead.
+func (*Fill) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *Fill) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+func (x *Fill) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *Fill) GetFee() int64 {
+	if x != nil {
+		return x.Fee
+	}
+	return 0
+}
+
+func (x *Fill) GetRealizedPnl() int64 {
+	if x != nil {
+		return x.RealizedPnl
+	}
+	return 0
+}
+
+// PositionChanged holds the new values, not the difference.
+type PositionChanged struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Symbol string                 `protobuf:"bytes,2,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	// Positive for a long position and negative for a short one.
+	Size          int64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	EntryCost     int64 `protobuf:"varint,4,opt,name=entry_cost,json=entryCost,proto3" json:"entry_cost,omitempty"`
+	Margin        int64 `protobuf:"varint,5,opt,name=margin,proto3" json:"margin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PositionChanged) Reset() {
+	*x = PositionChanged{}
+	mi := &file_exchange_v1_events_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PositionChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PositionChanged) ProtoMessage() {}
+
+func (x *PositionChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PositionChanged.ProtoReflect.Descriptor instead.
+func (*PositionChanged) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PositionChanged) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *PositionChanged) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *PositionChanged) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *PositionChanged) GetEntryCost() int64 {
+	if x != nil {
+		return x.EntryCost
+	}
+	return 0
+}
+
+func (x *PositionChanged) GetMargin() int64 {
+	if x != nil {
+		return x.Margin
+	}
+	return 0
+}
+
 var File_exchange_v1_events_proto protoreflect.FileDescriptor
 
 const file_exchange_v1_events_proto_rawDesc = "" +
@@ -1165,14 +1440,16 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\x06Events\x12%\n" +
 	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x12\x17\n" +
 	"\atime_ms\x18\x02 \x01(\x03R\x06timeMs\x12*\n" +
-	"\x06events\x18\x03 \x03(\v2\x12.exchange.v1.EventR\x06events\"\xee\x02\n" +
+	"\x06events\x18\x03 \x03(\v2\x12.exchange.v1.EventR\x06events\"\xe5\x03\n" +
 	"\x05Event\x12I\n" +
 	"\x10command_rejected\x18\x01 \x01(\v2\x1c.exchange.v1.CommandRejectedH\x00R\x0fcommandRejected\x12L\n" +
 	"\x11deposit_completed\x18\x02 \x01(\v2\x1d.exchange.v1.DepositCompletedH\x00R\x10depositCompleted\x12F\n" +
 	"\x0faccount_changed\x18\x03 \x01(\v2\x1b.exchange.v1.AccountChangedH\x00R\x0eaccountChanged\x12:\n" +
 	"\vmoney_moved\x18\x04 \x01(\v2\x17.exchange.v1.MoneyMovedH\x00R\n" +
 	"moneyMoved\x12@\n" +
-	"\rorder_changed\x18\x05 \x01(\v2\x19.exchange.v1.OrderChangedH\x00R\forderChangedB\x06\n" +
+	"\rorder_changed\x18\x05 \x01(\v2\x19.exchange.v1.OrderChangedH\x00R\forderChanged\x12*\n" +
+	"\x05trade\x18\x06 \x01(\v2\x12.exchange.v1.TradeH\x00R\x05trade\x12I\n" +
+	"\x10position_changed\x18\a \x01(\v2\x1c.exchange.v1.PositionChangedH\x00R\x0fpositionChangedB\x06\n" +
 	"\x04kind\"a\n" +
 	"\x0fCommandRejected\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
@@ -1206,7 +1483,28 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\x06filled\x18\b \x01(\x03R\x06filled\x120\n" +
 	"\x06status\x18\t \x01(\x0e2\x18.exchange.v1.OrderStatusR\x06status\x12\x16\n" +
 	"\x06reason\x18\n" +
-	" \x01(\tR\x06reason*9\n" +
+	" \x01(\tR\x06reason\"\xe6\x01\n" +
+	"\x05Trade\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x19\n" +
+	"\btrade_id\x18\x02 \x01(\x03R\atradeId\x12\x14\n" +
+	"\x05price\x18\x03 \x01(\x03R\x05price\x12\x10\n" +
+	"\x03qty\x18\x04 \x01(\x03R\x03qty\x120\n" +
+	"\n" +
+	"taker_side\x18\x05 \x01(\x0e2\x11.exchange.v1.SideR\ttakerSide\x12'\n" +
+	"\x05maker\x18\x06 \x01(\v2\x11.exchange.v1.FillR\x05maker\x12'\n" +
+	"\x05taker\x18\a \x01(\v2\x11.exchange.v1.FillR\x05taker\"o\n" +
+	"\x04Fill\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x10\n" +
+	"\x03fee\x18\x03 \x01(\x03R\x03fee\x12!\n" +
+	"\frealized_pnl\x18\x04 \x01(\x03R\vrealizedPnl\"\x8d\x01\n" +
+	"\x0fPositionChanged\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x03R\x04size\x12\x1d\n" +
+	"\n" +
+	"entry_cost\x18\x04 \x01(\x03R\tentryCost\x12\x16\n" +
+	"\x06margin\x18\x05 \x01(\x03R\x06margin*9\n" +
 	"\x04Side\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bSIDE_BUY\x10\x01\x12\r\n" +
@@ -1236,7 +1534,7 @@ func file_exchange_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_exchange_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_exchange_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_exchange_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_exchange_v1_events_proto_goTypes = []any{
 	(Side)(0),                // 0: exchange.v1.Side
 	(OrderType)(0),           // 1: exchange.v1.OrderType
@@ -1254,6 +1552,9 @@ var file_exchange_v1_events_proto_goTypes = []any{
 	(*MoneyMoved)(nil),       // 13: exchange.v1.MoneyMoved
 	(*LedgerEntry)(nil),      // 14: exchange.v1.LedgerEntry
 	(*OrderChanged)(nil),     // 15: exchange.v1.OrderChanged
+	(*Trade)(nil),            // 16: exchange.v1.Trade
+	(*Fill)(nil),             // 17: exchange.v1.Fill
+	(*PositionChanged)(nil),  // 18: exchange.v1.PositionChanged
 }
 var file_exchange_v1_events_proto_depIdxs = []int32{
 	4,  // 0: exchange.v1.Command.deposit:type_name -> exchange.v1.Deposit
@@ -1268,15 +1569,20 @@ var file_exchange_v1_events_proto_depIdxs = []int32{
 	12, // 9: exchange.v1.Event.account_changed:type_name -> exchange.v1.AccountChanged
 	13, // 10: exchange.v1.Event.money_moved:type_name -> exchange.v1.MoneyMoved
 	15, // 11: exchange.v1.Event.order_changed:type_name -> exchange.v1.OrderChanged
-	14, // 12: exchange.v1.MoneyMoved.entries:type_name -> exchange.v1.LedgerEntry
-	0,  // 13: exchange.v1.OrderChanged.side:type_name -> exchange.v1.Side
-	1,  // 14: exchange.v1.OrderChanged.type:type_name -> exchange.v1.OrderType
-	2,  // 15: exchange.v1.OrderChanged.status:type_name -> exchange.v1.OrderStatus
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	16, // 12: exchange.v1.Event.trade:type_name -> exchange.v1.Trade
+	18, // 13: exchange.v1.Event.position_changed:type_name -> exchange.v1.PositionChanged
+	14, // 14: exchange.v1.MoneyMoved.entries:type_name -> exchange.v1.LedgerEntry
+	0,  // 15: exchange.v1.OrderChanged.side:type_name -> exchange.v1.Side
+	1,  // 16: exchange.v1.OrderChanged.type:type_name -> exchange.v1.OrderType
+	2,  // 17: exchange.v1.OrderChanged.status:type_name -> exchange.v1.OrderStatus
+	0,  // 18: exchange.v1.Trade.taker_side:type_name -> exchange.v1.Side
+	17, // 19: exchange.v1.Trade.maker:type_name -> exchange.v1.Fill
+	17, // 20: exchange.v1.Trade.taker:type_name -> exchange.v1.Fill
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_exchange_v1_events_proto_init() }
@@ -1296,6 +1602,8 @@ func file_exchange_v1_events_proto_init() {
 		(*Event_AccountChanged)(nil),
 		(*Event_MoneyMoved)(nil),
 		(*Event_OrderChanged)(nil),
+		(*Event_Trade)(nil),
+		(*Event_PositionChanged)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1303,7 +1611,7 @@ func file_exchange_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_exchange_v1_events_proto_rawDesc), len(file_exchange_v1_events_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   13,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

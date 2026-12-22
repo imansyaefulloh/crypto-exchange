@@ -34,6 +34,8 @@ const (
 type market struct {
 	Index fixed.Price `json:"index"`
 	Mark  fixed.Price `json:"mark"`
+	// Trades is the number of trades so far.
+	Trades int64 `json:"trades"`
 
 	cfg  *Market
 	bids bookSide

@@ -19,6 +19,9 @@ func reservePrice(m *market, side Side, limit fixed.Price) fixed.Price {
 	return max(limit, m.bids.bestPrice())
 }
 
+// insuranceSeed is the money that the insurance fund starts with.
+const insuranceSeed = 1_000_000 * fixed.USDTScale
+
 // setReserve changes how much money an order holds.
 func (e *Engine) setReserve(a *account, o *order, reserve fixed.USDT) {
 	change := reserve - o.Reserved

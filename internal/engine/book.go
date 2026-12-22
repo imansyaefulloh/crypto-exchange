@@ -30,6 +30,8 @@ type order struct {
 	Remaining fixed.Qty            `json:"remaining"`
 	// Reserved is the part of the user's money that this order holds.
 	Reserved fixed.USDT `json:"reserved"`
+	// ReservePrice is the price for which the money was reserved.
+	ReservePrice fixed.Price `json:"reserve_price"`
 	// Seq is higher for newer orders.
 	Seq int64 `json:"seq"`
 

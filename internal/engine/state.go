@@ -44,7 +44,8 @@ type account struct {
 
 // holding is what one user has in one market.
 type holding struct {
-	Leverage int64 `json:"leverage"`
+	Leverage int64    `json:"leverage"`
+	Position position `json:"position"`
 
 	orders []*order // resting, oldest first
 }
@@ -71,6 +72,9 @@ func (e *Engine) Balances() []*exchangev1.LedgerEntry {
 	maps.Copy(balances, e.House)
 	for userID, a := range e.Accounts {
 		balances[ledgerWallet(userID)] = a.Available + a.InOrders
+		for symbol, h := range a.Holdings {
+			balances[ledgerMargin(userID, symbol)] = h.Position.Margin
+		}
 	}
 	entries := make([]*exchangev1.LedgerEntry, 0, len(balances))
 	for _, name := range slices.Sorted(maps.Keys(balances)) {
@@ -90,29 +94,56 @@ func (e *Engine) emitAccount(userID string) {
 
 // Ledger accounts that belong to the exchange itself.
 const (
-	housePrefix  = "house:"
-	ledgerFaucet = housePrefix + "faucet"
+	housePrefix     = "house:"
+	ledgerFaucet    = housePrefix + "faucet"
+	ledgerFees      = housePrefix + "fees"
+	ledgerInsurance = housePrefix + "insurance"
+	// ledgerClearing is the other side of every profit and loss. One trader can
+	// realize a profit while the opposite position is still open.
+	ledgerClearing = housePrefix + "pnl_clearing"
 )
 
 func ledgerWallet(userID string) string { return "user:" + userID + ":wallet" }
 
-// moveMoney records that amount went from one ledger account to another.
-func (e *Engine) moveMoney(reason, from, to string, amount fixed.USDT) {
-	for _, entry := range []struct {
-		account string
-		amount  fixed.USDT
-	}{{from, -amount}, {to, amount}} {
-		if strings.HasPrefix(entry.account, housePrefix) {
-			e.House[entry.account] += entry.amount
+func ledgerMargin(userID, symbol string) string { return "user:" + userID + ":margin:" + symbol }
+
+// posting collects the entries of one ledger transaction.
+type posting struct{ entries []*exchangev1.LedgerEntry }
+
+// add changes one ledger account. Several changes to the same account become
+// one entry.
+func (p *posting) add(account string, amount fixed.USDT) {
+	for _, e := range p.entries {
+		if e.GetAccount() == account {
+			e.Amount += int64(amount)
+			return
+		}
+	}
+	p.entries = append(p.entries, &exchangev1.LedgerEntry{Account: account, Amount: int64(amount)})
+}
+
+// post emits the transaction. Entries that ended up as zero are left out.
+func (e *Engine) post(reason string, p *posting) {
+	p.entries = slices.DeleteFunc(p.entries, func(entry *exchangev1.LedgerEntry) bool { return entry.GetAmount() == 0 })
+	if len(p.entries) == 0 {
+		return
+	}
+	for _, entry := range p.entries {
+		if strings.HasPrefix(entry.GetAccount(), housePrefix) {
+			e.House[entry.GetAccount()] += fixed.USDT(entry.GetAmount())
 		}
 	}
 	e.emit(&exchangev1.Event{Kind: &exchangev1.Event_MoneyMoved{MoneyMoved: &exchangev1.MoneyMoved{
-		Reason: reason,
-		Entries: []*exchangev1.LedgerEntry{
-			{Account: from, Amount: -int64(amount)},
-			{Account: to, Amount: int64(amount)},
-		},
+		Reason: reason, Entries: p.entries,
 	}}})
+}
+
+// moveMoney records that amount went from one ledger account to another.
+func (e *Engine) moveMoney(reason, from, to string, amount fixed.USDT) {
+	p := &posting{}
+	p.add(from, -amount)
+	p.add(to, amount)
+	e.post(reason, p)
 }
 
 // recentIDs remembers ids for a limited time, to recognize repeated requests.

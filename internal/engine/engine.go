@@ -21,6 +21,8 @@ type Engine struct {
 	events []*exchangev1.Event
 	// touched lists the users whose money the current command has changed.
 	touched []string
+	// moved lists the positions that it has changed.
+	moved []positionKey
 }
 
 // New returns an exchange without any users.
@@ -39,9 +41,13 @@ func (e *Engine) Apply(cmd *exchangev1.Command, offset, timeMS int64) *exchangev
 	if offset <= e.LastCommand {
 		return nil
 	}
+	first := e.LastCommand < 0
 	e.LastCommand = offset
 	e.Now = max(e.Now, timeMS) // Clocks can be set back, but our time can't.
-	e.events, e.touched = nil, nil
+	e.events, e.touched, e.moved = nil, nil, nil
+	if first {
+		e.moveMoney("insurance_seed", ledgerFaucet, ledgerInsurance, insuranceSeed)
+	}
 
 	switch action := cmd.GetAction().(type) {
 	case *exchangev1.Command_Deposit:
@@ -54,6 +60,9 @@ func (e *Engine) Apply(cmd *exchangev1.Command, offset, timeMS int64) *exchangev
 		e.cancelAll(cmd.GetUserId(), action.CancelAllOrders.GetSymbol(), reasonUser)
 	default:
 		e.reject(cmd.GetUserId(), "", reasonInvalidCommand)
+	}
+	for _, key := range e.moved {
+		e.emitPosition(key)
 	}
 	for _, userID := range e.touched {
 		e.emitAccount(userID)

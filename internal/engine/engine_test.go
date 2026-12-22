@@ -38,7 +38,9 @@ const (
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	return &harness{t: t, e: New(testMarkets), now: 1_000_000}
+	h := &harness{t: t, e: New(testMarkets), now: 1_000_000}
+	h.apply(&exchangev1.Command{}) // The first command also fills the insurance fund.
+	return h
 }
 
 func (h *harness) apply(cmd *exchangev1.Command) []*exchangev1.Event {

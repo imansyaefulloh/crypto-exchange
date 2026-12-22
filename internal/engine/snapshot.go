@@ -65,7 +65,7 @@ func (e *Engine) connect(markets []Market) {
 	for _, cfg := range markets {
 		m := newMarket(&cfg)
 		if old := e.Markets[cfg.Symbol]; old != nil {
-			m.Index, m.Mark = old.Index, old.Mark
+			m.Index, m.Mark, m.Trades = old.Index, old.Mark, old.Trades
 		}
 		e.Markets[cfg.Symbol] = m
 	}

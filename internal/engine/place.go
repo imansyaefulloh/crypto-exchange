@@ -28,15 +28,35 @@ func (e *Engine) place(userID string, p *exchangev1.PlaceOrder) {
 	}
 
 	a, h := e.holding(userID, o.Symbol)
-	reserve := reserveFor(m.cfg, reservePrice(m, o.Side, o.Price), o.Qty, h.Leverage)
+	o.ReservePrice = reservePrice(m, o.Side, o.Price)
+	reserve := reserveFor(m.cfg, o.ReservePrice, o.Qty, h.Leverage)
 	if reserve > a.Available {
 		e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_REJECTED, reasonInsufficientMargin)
 		return
 	}
 	e.setReserve(a, o, reserve)
-	e.rest(m, h, o)
-	e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_OPEN, "")
 	e.touch(userID)
+
+	switch stopped := e.match(m, o); {
+	case o.Remaining == 0:
+		e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_FILLED, "")
+	case stopped != "":
+		e.setReserve(a, o, 0)
+		e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_CANCELLED, stopped)
+	default:
+		// From now on, others come to this order, so it fills at its own price.
+		o.ReservePrice = o.Price
+		e.setReserve(a, o, reserveFor(m.cfg, o.ReservePrice, o.Remaining, h.Leverage))
+		e.rest(m, h, o)
+		e.emitOrder(o, o.restingStatus(), "")
+	}
+}
+
+func (o *order) restingStatus() exchangev1.OrderStatus {
+	if o.Remaining < o.Qty {
+		return exchangev1.OrderStatus_ORDER_STATUS_PARTIALLY_FILLED
+	}
+	return exchangev1.OrderStatus_ORDER_STATUS_OPEN
 }
 
 // checkOrder returns why an order is not allowed, or "". It changes nothing.

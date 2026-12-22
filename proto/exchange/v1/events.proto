@@ -73,6 +73,8 @@ message Event {
     AccountChanged account_changed = 3;
     MoneyMoved money_moved = 4;
     OrderChanged order_changed = 5;
+    Trade trade = 6;
+    PositionChanged position_changed = 7;
   }
 }
 
@@ -131,4 +133,36 @@ message OrderChanged {
   OrderStatus status = 9;
   // Why the order was rejected or cancelled.
   string reason = 10;
+}
+
+// Trade happens when an incoming order (the taker) meets a resting one (the
+// maker).
+message Trade {
+  string symbol = 1;
+  // Counts the trades of one market.
+  int64 trade_id = 2;
+  int64 price = 3;
+  int64 qty = 4;
+  Side taker_side = 5;
+  Fill maker = 6;
+  Fill taker = 7;
+}
+
+// Fill is one user's part of a trade.
+message Fill {
+  string order_id = 1;
+  string user_id = 2;
+  int64 fee = 3;
+  // Profit or loss, before the fee, when the fill made a position smaller.
+  int64 realized_pnl = 4;
+}
+
+// PositionChanged holds the new values, not the difference.
+message PositionChanged {
+  string user_id = 1;
+  string symbol = 2;
+  // Positive for a long position and negative for a short one.
+  int64 size = 3;
+  int64 entry_cost = 4;
+  int64 margin = 5;
 }

@@ -527,10 +527,10 @@ Module: `trading` · Tag: `slice-08-positions`
 
 Fill crossing orders and open or increase isolated positions.
 
-- [ ] **T36 done**
-  - [ ] Partial and multi-level fills use the resting order's price
-  - [ ] Margin, fees, and unused reserves match hand-calculated examples
-  - [ ] Matching the same user's order cancels the rest of the incoming order
+- [x] **T36 done**
+  - [x] Partial and multi-level fills use the resting order's price
+  - [x] Margin, fees, and unused reserves match hand-calculated examples
+  - [x] Matching the same user's order cancels the rest of the incoming order
 - **Verify:** `go test -cover ./internal/engine`
 - **Depends on:** T31
 - **Size:** M
@@ -540,10 +540,10 @@ Fill crossing orders and open or increase isolated positions.
 
 Realize profit and loss with the loss order in spec section 4.4, and create the starting insurance fund.
 
-- [ ] **T37 done**
-  - [ ] Partial closes share margin and cost correctly, with rounding down
-  - [ ] A flip closes the old position and opens the new one with the right margin
-  - [ ] Losses never reach the available balance, and the insurance fund covers any shortfall
+- [x] **T37 done**
+  - [x] Partial closes share margin and cost correctly, with rounding down
+  - [x] A flip closes the old position and opens the new one with the right margin
+  - [x] Losses never reach the available balance, and the insurance fund covers any shortfall
 - **Verify:** `go test -cover ./internal/engine`
 - **Depends on:** T36
 - **Size:** M

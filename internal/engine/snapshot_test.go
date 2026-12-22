@@ -16,6 +16,8 @@ func TestSnapshot_RestoresIdenticalState(t *testing.T) {
 	h.apply(limit("ben", "o2", btc, buy, 590_000, 20))
 	h.apply(limit("ben", "o3", eth, sell, 310_000, 30))
 	h.apply(limit("ben", "o4", btc, buy, 595_000, 40))
+	h.apply(deposit("cat", "d3", 100_000*usdt))
+	h.apply(limit("cat", "c1", btc, sell, 595_000, 15)) // Now there are positions too.
 
 	data, err := h.e.Snapshot()
 	if err != nil {
@@ -26,7 +28,7 @@ func TestSnapshot_RestoresIdenticalState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h.e.events, h.e.touched = nil, nil // Belongs to the last command, not to the state.
+	h.e.events, h.e.touched, h.e.moved = nil, nil, nil // Belongs to the last command, not to the state.
 	if !reflect.DeepEqual(restored, h.e) {
 		t.Errorf("restored engine differs:\n got %+v\nwant %+v", restored, h.e)
 	}
