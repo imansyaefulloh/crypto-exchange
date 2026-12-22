@@ -21,7 +21,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	grpcAddr := s.Settings.Addr("GRPC_ADDR")
 	apiAddr := s.Settings.Addr("API_ADDR")
 	token := s.Settings.Required("SERVICE_TOKEN")
-	// The same seed gives the same prices. 0 means different ones every time.
+	// The same seed gives the same prices. Without one, they are different every time.
 	seed := s.Settings.OptionalInt("SIMULATION_SEED", 0)
 	if err := s.Settings.Err(); err != nil {
 		return nil, err
