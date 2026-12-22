@@ -243,10 +243,10 @@ Module: `accounts` · Tag: `slice-05-deposit`
 
 Add the price, quantity, and money types from spec section 4.2.
 
-- [ ] **T16 done**
-  - [ ] 128-bit multiply and divide matches Go's `math/big` in fuzz tests
-  - [ ] Overflow and division by zero return errors
-  - [ ] Decimal text converts both ways without losing digits, and too many digits are rejected
+- [x] **T16 done**
+  - [x] 128-bit multiply and divide matches Go's `math/big` in fuzz tests
+  - [x] Overflow and division by zero return errors
+  - [x] Decimal text converts both ways without losing digits, and too many digits are rejected
 - **Verify:** `go test -cover ./internal/fixed && go test -fuzz=Fuzz -fuzztime=30s ./internal/fixed`
 - **Depends on:** T01
 - **Size:** S
