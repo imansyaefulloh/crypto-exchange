@@ -3,7 +3,6 @@
 package simulator
 
 import (
-	"hash/fnv"
 	"math"
 	"math/rand/v2"
 	"time"
@@ -44,11 +43,9 @@ type Price struct {
 // NewPrice returns a walk around start that begins at current. The same seed
 // and market always give the same walk.
 func NewPrice(start, current fixed.Price, seed uint64, symbol string) *Price {
-	h := fnv.New64a()
-	_, _ = h.Write([]byte(symbol)) // A hash never fails.
 	year := 365 * 24 * time.Hour
 	return &Price{
-		random:   rand.New(rand.NewPCG(seed, h.Sum64())), //nolint:gosec // a simulation needs no secret randomness
+		random:   newRandom(seed, symbol),
 		start:    float64(start),
 		distance: math.Log(float64(current) / float64(start)),
 		step:     yearlyVolatility * math.Sqrt(float64(TickEvery)/float64(year)),
