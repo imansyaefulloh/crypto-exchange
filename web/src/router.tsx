@@ -1,6 +1,10 @@
 import { Link, Outlet, Route, Routes } from 'react-router'
 import { FormPage } from './components/form'
+import { AccountPage } from './features/auth/AccountPage'
+import { LoginPage } from './features/auth/LoginPage'
 import { RegisterPage } from './features/auth/RegisterPage'
+import { RequireLogin } from './features/auth/RequireLogin'
+import { useLogout, useSession } from './features/auth/useSession'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { HomePage } from './HomePage'
 
@@ -9,8 +13,12 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="verify-email" element={<VerifyEmailPage />} />
+        <Route element={<RequireLogin />}>
+          <Route path="account" element={<AccountPage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
@@ -27,16 +35,44 @@ function Layout() {
         <Link to="/" className="font-semibold">
           Crypto Exchange Simulation
         </Link>
-        <nav>
-          <Link to="/register" className="text-accent">
-            Create account
-          </Link>
-        </nav>
+        <Navigation />
       </header>
       <main className="px-4 pb-10">
         <Outlet />
       </main>
     </>
+  )
+}
+
+function Navigation() {
+  const { data: user, isPending } = useSession()
+  const logout = useLogout()
+  if (isPending) return <nav />
+  if (!user) {
+    return (
+      <nav className="flex gap-4">
+        <Link to="/login">Log in</Link>
+        <Link to="/register" className="text-accent">
+          Create account
+        </Link>
+      </nav>
+    )
+  }
+  return (
+    <nav className="flex items-center gap-4">
+      <Link to="/account" className="max-w-40 truncate text-muted">
+        {user.email}
+      </Link>
+      <button
+        type="button"
+        disabled={logout.isPending}
+        onClick={() => {
+          logout.mutate()
+        }}
+      >
+        Log out
+      </button>
+    </nav>
   )
 }
 

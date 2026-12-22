@@ -16,20 +16,23 @@ export function renderAt(path: string) {
   )
 }
 
+const ME = 'GET /api/v1/me'
+
 type Reply = [status: number, body: unknown]
 
 /**
  * Replaces the API. Keys look like "POST /api/v1/auth/login". A list of replies
- * is used up one by one, and the last one repeats. Unlisted calls fail.
+ * is used up one by one, and the last one repeats. Unlisted calls fail, except
+ * that nobody is logged in. Returns the changes that were sent, without reads.
  */
 export function fakeApi(routes: Record<string, Reply | Reply[]>) {
   const calls: { route: string; body: unknown; headers: Headers }[] = []
   const queues = new Map(
-    Object.entries(routes).map(([route, r]) => [route, Array.isArray(r[0]) ? [...(r as Reply[])] : [r as Reply]]),
+    Object.entries({ [ME]: [401, apiError('not_logged_in', 'Log in.')] as Reply, ...routes }).map(([route, r]) => [route, Array.isArray(r[0]) ? [...(r as Reply[])] : [r as Reply]]),
   )
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     const route = `${init?.method ?? 'GET'} ${url}`
-    calls.push({
+    if (!route.startsWith('GET ')) calls.push({
       route,
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       headers: new Headers(init?.headers),

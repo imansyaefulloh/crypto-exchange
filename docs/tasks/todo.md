@@ -160,10 +160,10 @@ Add Redis, login, logout, `GET /me`, and the allowed-origin check.
 
 Add login, logout, and redirects for private pages.
 
-- [ ] **T11 done**
-  - [ ] The session survives a page refresh
-  - [ ] Private pages send logged-out visitors to login
-  - [ ] Unverified users see a reminder with a resend button
+- [x] **T11 done**
+  - [x] The session survives a page refresh
+  - [x] Private pages send logged-out visitors to login
+  - [x] Unverified users see a reminder with a resend button
 - **Verify:** `npm --prefix web test -- --run`; then log in, refresh, and log out
 - **Depends on:** T10, T09
 - **Size:** S
