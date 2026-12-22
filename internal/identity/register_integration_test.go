@@ -103,7 +103,7 @@ func TestRegister_CreatesOneUserWhenRequestsRace(t *testing.T) {
 func TestRegister_SavesNothingWhenTheEmailJobFails(t *testing.T) {
 	t.Parallel()
 	db := testkit.Postgres(t)
-	if _, err := db.Exec(t.Context(), `DROP TABLE email_jobs`); err != nil {
+	if _, err := db.Exec(t.Context(), `SET LOCAL ROLE NONE; DROP TABLE email_jobs`); err != nil {
 		t.Fatal(err)
 	}
 

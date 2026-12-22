@@ -308,10 +308,10 @@ Validate a deposit and send it to the engine. This also adds the shared idempote
 
 Create the accounts, transactions, and entries from spec section 5.
 
-- [ ] **T21 done**
-  - [ ] PostgreSQL refuses to commit entries that don't sum to zero
-  - [ ] The application's database role can't update or delete entries
-  - [ ] The same command offset and event index can't be recorded twice
+- [x] **T21 done**
+  - [x] PostgreSQL refuses to commit entries that don't sum to zero
+  - [x] The application's database role can't update or delete entries
+  - [x] The same command offset and event index can't be recorded twice
 - **Verify:** `go test -tags=integration ./internal/ledger/...`
 - **Depends on:** T16, T02
 - **Size:** M

@@ -62,13 +62,13 @@ func Postgres(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	u.Path = "/" + name
-	pool, err := pgxpool.New(ctx, u.String())
+	owner, err := pgxpool.New(ctx, u.String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(pool.Close)
+	defer owner.Close()
 
-	db := stdlib.OpenDBFromPool(pool)
+	db := stdlib.OpenDBFromPool(owner)
 	defer func() { _ = db.Close() }()
 	migrations, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS(migrationsDir()))
 	if err != nil {
@@ -77,6 +77,17 @@ func Postgres(t *testing.T) *pgxpool.Pool {
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
+
+	// The tests get the same limited rights as the real services, so a missing
+	// permission fails here and not on the server.
+	query := u.Query()
+	query.Set("role", "exchange_app")
+	u.RawQuery = query.Encode()
+	pool, err := pgxpool.New(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
 	return pool
 }
 

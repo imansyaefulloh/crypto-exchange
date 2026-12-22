@@ -21,8 +21,9 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 FROM alpine:3.25.1 AS migrate
 COPY --from=build-goose /go/bin/goose /usr/local/bin/goose
 COPY db/migrations /migrations
+COPY db/login /login
 USER 65532:65532
-ENTRYPOINT ["goose", "-dir", "/migrations", "up"]
+ENTRYPOINT ["sh", "-c", "goose -dir /migrations up && goose -no-versioning -dir /login up"]
 
 # The final image has the program but not the source code or the compiler.
 FROM alpine:3.25.1 AS service
