@@ -18,7 +18,7 @@ DATABASE_URL ?= postgres://exchange_app:local-only@127.0.0.1:5432/exchange?sslmo
 COMPOSE := docker compose -f deploy/compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help generate dev down admin migrate run test test-integration test-crash test-e2e bench lint lint-code lint-vulns lint-web build
+.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-crash test-e2e bench lint lint-code lint-vulns lint-web build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -31,8 +31,12 @@ generate: ## Rebuild the code in gen/ after changing a query or message
 dev: ## Start everything, then open http://localhost:3000 (other port: make dev API_PORT=18080)
 	$(COMPOSE) up --build -d --wait
 
+dev-obs: export TRACE_URL := http://alloy:4318/v1/traces
+dev-obs: ## Like dev, plus Grafana on http://localhost:3001 (admin, local-only)
+	$(COMPOSE) --profile observability up --build -d --wait
+
 down: ## Stop everything and keep the data
-	$(COMPOSE) down
+	$(COMPOSE) --profile observability down
 
 admin: ## Make a user an admin: make admin EMAIL=ana@example.com
 	$(COMPOSE) run --rm --build admin "$(EMAIL)"

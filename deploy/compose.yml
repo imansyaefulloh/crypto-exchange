@@ -1,8 +1,18 @@
 # Local development only. Start it with "make dev".
 name: crypto-exchange
 
+# Every container writes its name next to each line, so that Alloy can tell them
+# apart. Old lines are deleted, or they would fill the disk one day.
+x-logging: &logging
+  driver: json-file
+  options:
+    tag: "{{.Name}}"
+    max-size: 10m
+    max-file: "3"
+
 services:
   postgres:
+    logging: *logging
     image: timescale/timescaledb:2.32.3-pg18
     user: postgres
     environment:
@@ -24,6 +34,7 @@ services:
       retries: 30
 
   redis:
+    logging: *logging
     image: redis:8.8.6-alpine
     user: redis
     # Everything in here can be lost: users would only have to log in again.
@@ -37,6 +48,7 @@ services:
       retries: 15
 
   kafka:
+    logging: *logging
     image: apache/kafka:4.4.0
     environment:
       # One server does both jobs: storing messages and managing the cluster.
@@ -66,6 +78,7 @@ services:
       retries: 30
 
   migrate:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -80,6 +93,7 @@ services:
         condition: service_healthy
 
   api:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -93,6 +107,8 @@ services:
       GRPC_ADDR: ":9000"
       # Not published below, so only other containers can read metrics.
       METRICS_ADDR: ":9100"
+      # Empty means that traces are only used for the ids in the logs.
+      TRACE_URL: ${TRACE_URL:-}
       DATABASE_URL: &database-url postgres://exchange_app:local-only@postgres:5432/exchange?sslmode=disable
       REDIS_ADDR: redis:6379
       KAFKA_BROKERS: kafka:9092
@@ -120,6 +136,7 @@ services:
       retries: 15
 
   engine:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -128,6 +145,8 @@ services:
         SERVICE: engine
     environment:
       METRICS_ADDR: ":9100"
+      # Empty means that traces are only used for the ids in the logs.
+      TRACE_URL: ${TRACE_URL:-}
       GRPC_ADDR: ":9000"
       SNAPSHOT_DIR: /var/lib/exchange
       # Try 2 to see funding payments without waiting for 8 hours.
@@ -146,6 +165,7 @@ services:
       retries: 15
 
   worker:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -154,6 +174,8 @@ services:
         SERVICE: worker
     environment:
       METRICS_ADDR: ":9100"
+      # Empty means that traces are only used for the ids in the logs.
+      TRACE_URL: ${TRACE_URL:-}
       DATABASE_URL: *database-url
       KAFKA_BROKERS: kafka:9092
       ENGINE_ADDR: engine:9000
@@ -171,6 +193,7 @@ services:
     healthcheck: *metrics-healthcheck
 
   simulator:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -179,6 +202,8 @@ services:
         SERVICE: simulator
     environment:
       METRICS_ADDR: ":9100"
+      # Empty means that traces are only used for the ids in the logs.
+      TRACE_URL: ${TRACE_URL:-}
       KAFKA_BROKERS: kafka:9092
       ENGINE_ADDR: engine:9000
       API_ADDR: api:9000
@@ -193,6 +218,7 @@ services:
 
   # Makes a user an admin. "make admin" runs it; it isn't part of "make dev".
   admin:
+    logging: *logging
     profiles: [tools]
     build:
       context: ..
@@ -206,12 +232,14 @@ services:
   # Catches every email instead of delivering it. Read them at
   # http://localhost:8025. Never run this on a public server.
   mailpit:
+    logging: *logging
     image: axllent/mailpit:v1.35.1
     user: "65532:65532"
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
 
   web:
+    logging: *logging
     build: ../web
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:8080"
@@ -224,7 +252,109 @@ services:
       timeout: 3s
       retries: 15
 
+  # --- Observability: "make dev-obs" starts these too -----------------------
+  # Limits keep them from taking the memory of the exchange itself.
+
+  prometheus:
+    logging: *logging
+    profiles: [observability]
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      # Alloy sends the numbers about the server.
+      - --web.enable-remote-write-receiver
+    environment:
+      GOMEMLIMIT: 320MiB
+    mem_limit: 384m
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  loki:
+    logging: *logging
+    profiles: [observability]
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yml"]
+    environment:
+      GOMEMLIMIT: 320MiB
+    mem_limit: 384m
+    volumes:
+      - ./observability/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+
+  tempo:
+    logging: *logging
+    profiles: [observability]
+    image: grafana/tempo:3.1.2
+    command: ["-config.file=/etc/tempo.yml"]
+    environment:
+      GOMEMLIMIT: 320MiB
+    mem_limit: 384m
+    volumes:
+      - ./observability/tempo.yml:/etc/tempo.yml:ro
+      - tempo-data:/var/tempo
+
+  alloy:
+    logging: *logging
+    profiles: [observability]
+    image: grafana/alloy:v1.23.0
+    command:
+      - run
+      - --storage.path=/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    environment:
+      GOMEMLIMIT: 210MiB
+    mem_limit: 256m
+    # Only root may read Docker's log files. The folder can't be changed from
+    # here, and all other special rights are taken away.
+    user: root
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./observability/alloy.config:/etc/alloy/config.alloy:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - alloy-data:/data
+
+  grafana:
+    logging: *logging
+    profiles: [observability]
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-local-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_LOG_LEVEL: warn
+      GOMEMLIMIT: 210MiB
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - ./observability/grafana:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
 volumes:
   engine-data:
   kafka-data:
   postgres-data:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  alloy-data:
+  grafana-data:

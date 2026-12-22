@@ -1133,10 +1133,10 @@ Module: `observability` · Tag: `slice-18-observability`
 
 Add Prometheus, Loki, Tempo, Alloy, and Grafana as an optional profile.
 
-- [ ] **T76 done**
-  - [ ] All three data types from every service reach Grafana
-  - [ ] `make dev` still works without this profile
-  - [ ] Retention matches spec section 9
+- [x] **T76 done**
+  - [x] All three data types from every service reach Grafana
+  - [x] `make dev` still works without this profile
+  - [x] Retention matches spec section 9
 - **Verify:** `make dev-obs`; then query metrics, logs, and traces in Grafana
 - **Depends on:** T17, T54
 - **Size:** M
