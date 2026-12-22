@@ -43,7 +43,7 @@ groups:
         execErrState: Error
         labels: { severity: critical }
         annotations:
-          summary: '{{ $labels.job }} is {{ humanizeDuration $values.A.Value }} behind'
+          summary: '{{ $labels.job }} is {{ with index $values "A" }}{{ humanizeDuration .Value }}{{ end }} behind'
           description: 'It has stopped or is too slow. If it is the worker, balances are still right, but history and the ledger are old. If it is the engine, nobody can trade.'
           first_check: 'Check first whether the service is running. If it is, search its log for "will retry". If both the engine and the worker are behind, look at the simulator and Kafka, because no new messages arrive.'
         data:
@@ -99,7 +99,7 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: 'The insurance fund is {{ humanize $values.A.Value }} USDT'
+          summary: 'The insurance fund is {{ with index $values "A" }}{{ humanize .Value }}{{ end }} USDT'
           description: 'Liquidations have cost more than the fund had. The money in the exchange still adds up, but the fund owes it.'
           first_check: 'Look at the liquidations in the business dashboard. A strong crash started by an administrator is the usual reason.'
         data:
@@ -127,7 +127,7 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: 'The disk is {{ humanizePercentage $values.A.Value }} full'
+          summary: 'The disk is {{ with index $values "A" }}{{ humanizePercentage .Value }}{{ end }} full'
           description: 'When it is completely full, PostgreSQL and Kafka stop, and the exchange with them.'
           first_check: 'Run "docker system df" to see what takes the space. Old images are safe to remove with "docker image prune". Never prune volumes, because they contain the data.'
         data:
