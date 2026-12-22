@@ -60,6 +60,8 @@ func (e *Engine) Apply(cmd *exchangev1.Command, offset, timeMS int64) *exchangev
 		e.cancelAll(cmd.GetUserId(), action.CancelAllOrders.GetSymbol(), reasonUser)
 	case *exchangev1.Command_SetLeverage:
 		e.setLeverage(cmd.GetUserId(), action.SetLeverage)
+	case *exchangev1.Command_ReplaceQuotes:
+		e.replaceQuotes(cmd.GetUserId(), action.ReplaceQuotes)
 	case *exchangev1.Command_IndexTick:
 		e.tick(cmd.GetUserId(), action.IndexTick)
 	default:

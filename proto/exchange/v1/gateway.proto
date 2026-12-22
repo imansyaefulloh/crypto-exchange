@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+// Order entry for our own bots. Reachable only on the internal network.
+package exchange.v1;
+
+import "exchange/v1/engine.proto";
+import "exchange/v1/events.proto";
+
+option go_package = "crypto-exchange/gen/exchange/v1;exchangev1";
+
+// Prices and quantities are in ticks and lots.
+service OrderGatewayService {
+  rpc PlaceOrder(PlaceOrderRequest) returns (PlaceOrderResponse);
+  rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse);
+  // Replaces all orders of the bot in one market.
+  rpc ReplaceQuotes(ReplaceQuotesRequest) returns (ReplaceQuotesResponse);
+  // Sends the account now and after every change.
+  rpc StreamAccount(StreamAccountRequest) returns (stream StreamAccountResponse);
+}
+
+message PlaceOrderRequest {
+  string user_id = 1;
+  // The gateway chooses the order id.
+  PlaceOrder order = 2;
+}
+
+message PlaceOrderResponse {
+  string order_id = 1;
+}
+
+message CancelOrderRequest {
+  string user_id = 1;
+  string order_id = 2;
+}
+
+message CancelOrderResponse {}
+
+message ReplaceQuotesRequest {
+  string user_id = 1;
+  // The gateway chooses the order ids.
+  ReplaceQuotes quotes = 2;
+}
+
+message ReplaceQuotesResponse {}
+
+message StreamAccountRequest {
+  string user_id = 1;
+}
+
+message StreamAccountResponse {
+  int64 available = 1;
+  int64 in_orders = 2;
+  repeated Position positions = 3;
+}

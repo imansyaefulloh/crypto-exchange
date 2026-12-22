@@ -17,7 +17,22 @@ message Command {
     CancelAllOrders cancel_all_orders = 5;
     SetLeverage set_leverage = 6;
     IndexTick index_tick = 7;
+    ReplaceQuotes replace_quotes = 8;
   }
+}
+
+// ReplaceQuotes cancels all orders of a user in one market and places new limit
+// orders. Nobody can trade in between. Only bots use it.
+message ReplaceQuotes {
+  string symbol = 1;
+  repeated Quote quotes = 2;
+}
+
+message Quote {
+  string order_id = 1;
+  Side side = 2;
+  int64 price = 3;
+  int64 qty = 4;
 }
 
 // IndexTick brings new index prices from the simulator.
