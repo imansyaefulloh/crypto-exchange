@@ -117,3 +117,23 @@ func MetricsHandler(reg *prometheus.Registry) http.Handler {
 	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
 	return mux
 }
+
+// KafkaPosition shows how far a service has read. Compare it with the position
+// of the engine, or with the clock, to see how far the service is behind.
+type KafkaPosition struct{ gauge *prometheus.GaugeVec }
+
+// NewKafkaPosition returns a position that has no value yet.
+func NewKafkaPosition(reg prometheus.Registerer) KafkaPosition {
+	// A plain gauge would start at zero, which looks like a delay of decades.
+	// A vector shows nothing until it is first used.
+	gauge := prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "kafka_position_timestamp_seconds", Help: "When the last handled message was written to Kafka.",
+	}, nil)
+	reg.MustRegister(gauge)
+	return KafkaPosition{gauge}
+}
+
+// Set takes milliseconds since 1970.
+func (p KafkaPosition) Set(timeMs int64) {
+	p.gauge.WithLabelValues().Set(float64(timeMs) / 1000)
+}

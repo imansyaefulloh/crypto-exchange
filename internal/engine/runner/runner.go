@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/errgroup"
@@ -23,6 +24,9 @@ import (
 // shutdown.
 const publishTimeout = 8 * time.Second
 
+// measureEvery is the time between two looks at the open positions.
+const measureEvery = 10 * time.Second
+
 // Config is what a runner needs.
 type Config struct {
 	Brokers string
@@ -33,13 +37,15 @@ type Config struct {
 	SnapshotEvery time.Duration
 	Log           *slog.Logger
 	Tracer        trace.TracerProvider
+	Metrics       prometheus.Registerer
 }
 
 // Runner feeds commands to an engine and publishes what happens.
 type Runner struct {
-	cfg    Config
-	tracer trace.Tracer
-	engine *engine.Engine
+	cfg     Config
+	tracer  trace.Tracer
+	metrics *metrics
+	engine  *engine.Engine
 	// queries carries functions that want to read the engine.
 	queries chan func()
 
@@ -51,7 +57,10 @@ type Runner struct {
 
 // New returns a runner. Call Run to start it.
 func New(cfg Config) *Runner {
-	return &Runner{cfg: cfg, tracer: cfg.Tracer.Tracer("crypto-exchange/engine"), queries: make(chan func())}
+	return &Runner{
+		cfg: cfg, tracer: cfg.Tracer.Tracer("crypto-exchange/engine"), metrics: newMetrics(cfg.Metrics, cfg.Markets),
+		queries: make(chan func()),
+	}
 }
 
 // Engine returns the engine. Use it only after Run has returned.
@@ -92,6 +101,9 @@ func (r *Runner) snapshot() error {
 func (r *Runner) loop(ctx context.Context, client *kgo.Client) error {
 	tick := time.NewTicker(r.cfg.SnapshotEvery)
 	defer tick.Stop()
+	measure := time.NewTicker(measureEvery)
+	defer measure.Stop()
+	r.metrics.positions(r.engine)
 	batches := make(chan kgo.Fetches)
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
@@ -121,6 +133,8 @@ func (r *Runner) loop(ctx context.Context, client *kgo.Client) error {
 				if err := r.snapshot(); err != nil {
 					r.cfg.Log.ErrorContext(ctx, "no new snapshot", "error", err)
 				}
+			case <-measure.C:
+				r.metrics.positions(r.engine)
 			case query := <-queries:
 				query()
 			case fetches := <-batches:
@@ -176,10 +190,12 @@ func (r *Runner) apply(ctx context.Context, client *kgo.Client, record *kgo.Reco
 		r.cfg.Log.ErrorContext(ctx, "unreadable command", "offset", record.Offset, "error", err)
 		cmd.Reset()
 	}
+	start := time.Now()
 	events := r.engine.Apply(&cmd, record.Offset, record.Timestamp.UnixMilli())
 	if events == nil || replayed {
 		done(record, nil)
 		return nil
 	}
+	r.metrics.applied(&cmd, time.Since(start), events)
 	return platform.Produce(ctx, client, r.cfg.Topics.Events, events, done)
 }

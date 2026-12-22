@@ -166,6 +166,37 @@ func TestSave_NoticesMissingRecords(t *testing.T) {
 	}
 }
 
+func TestSave_ReportsItsPositionOnlyAfterSaving(t *testing.T) {
+	pool, reg := testkit.Postgres(t), prometheus.NewRegistry()
+	s := NewEventSaver(pool, "", platform.Topics{}, slog.New(slog.DiscardHandler), noop.NewTracerProvider(), reg)
+	position := func() float64 {
+		families, err := reg.Gather()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range families {
+			if f.GetName() == "kafka_position_timestamp_seconds" {
+				return f.GetMetric()[0].GetGauge().GetValue()
+			}
+		}
+		return 0
+	}
+
+	first := eventRecord(t, 0, &exchangev1.Events{CommandOffset: 0, TimeMs: 1000})
+	if err := s.save(t.Context(), []*kgo.Record{first}); err != nil {
+		t.Fatal(err)
+	}
+	second := eventRecord(t, 1, &exchangev1.Events{CommandOffset: 1, TimeMs: 2000})
+	gap := eventRecord(t, 2, &exchangev1.Events{CommandOffset: 5, TimeMs: 9000})
+	if err := s.save(t.Context(), []*kgo.Record{second, gap}); err == nil {
+		t.Fatal("the gap wasn't noticed")
+	}
+
+	if got := position(); got != 1 {
+		t.Errorf("position = %v, want 1: the second batch wasn't saved", got)
+	}
+}
+
 func TestSave_RecordsARejection(t *testing.T) {
 	t.Parallel()
 	pool := testkit.Postgres(t)

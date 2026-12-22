@@ -126,7 +126,7 @@ func wantLost(t *testing.T, f *fixture, name string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	if err := runner.New(f.cfg).Run(ctx); !errors.Is(err, runner.ErrCommandsLost) {
+	if err := f.newRunner().Run(ctx); !errors.Is(err, runner.ErrCommandsLost) {
 		t.Errorf("%s: error = %v, want ErrCommandsLost", name, err)
 	}
 }

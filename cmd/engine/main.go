@@ -43,7 +43,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	r := runner.New(runner.Config{
 		Brokers: brokers, Topics: topics, Markets: all,
 		Store: runner.Store{Dir: snapshotDir}, SnapshotEvery: time.Duration(snapshotSeconds) * time.Second,
-		Log: s.Log, Tracer: s.Tracer,
+		Log: s.Log, Tracer: s.Tracer, Metrics: s.Metrics,
 	})
 	srv := platform.NewGRPCServer(token)
 	exchangev1.RegisterEngineQueryServiceServer(srv, runner.QueryServer{Runner: r})

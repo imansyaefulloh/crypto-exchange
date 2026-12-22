@@ -1159,10 +1159,10 @@ Connect spans across HTTP, Kafka, gRPC, and the database.
 
 Add the remaining metrics listed in spec section 9.
 
-- [ ] **T78 done**
-  - [ ] Every metric in section 9 exists
-  - [ ] User and order ids are never used as labels
-  - [ ] Metric code stays outside the engine core
+- [x] **T78 done**
+  - [x] Every metric in section 9 exists
+  - [x] User and order ids are never used as labels
+  - [x] Metric code stays outside the engine core
 - **Verify:** `go test ./...`; then check each metric in Prometheus
 - **Depends on:** T76, T73
 - **Size:** S

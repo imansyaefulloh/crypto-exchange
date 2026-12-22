@@ -36,6 +36,7 @@ type EventSaver struct {
 	log        *slog.Logger
 	tracer     trace.Tracer
 	failed     prometheus.Counter
+	position   platform.KafkaPosition
 	retryDelay time.Duration
 }
 
@@ -48,7 +49,8 @@ func NewEventSaver(pool *pgxpool.Pool, broker string, topics platform.Topics, lo
 	})
 	reg.MustRegister(failed)
 	return &EventSaver{db: pool, broker: broker, topics: topics, log: log, failed: failed,
-		tracer: tracer.Tracer("crypto-exchange/worker"), retryDelay: time.Second}
+		position: platform.NewKafkaPosition(reg),
+		tracer:   tracer.Tracer("crypto-exchange/worker"), retryDelay: time.Second}
 }
 
 // Run saves events until ctx is cancelled. When saving fails, it tries the same
@@ -110,7 +112,8 @@ func (s *EventSaver) retry(ctx context.Context, f func() error) bool {
 // more than once, but the position tells us what is already saved. That is how
 // "at least once" becomes "exactly once".
 func (s *EventSaver) save(ctx context.Context, records []*kgo.Record) error {
-	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	var savedMs int64
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		p, err := progress(ctx, q)
 		if err != nil {
@@ -133,11 +136,16 @@ func (s *EventSaver) save(ctx context.Context, records []*kgo.Record) error {
 				return fmt.Errorf("events of command %d: %w", events.GetCommandOffset(), err)
 			}
 			p.CommandOffset = events.GetCommandOffset()
+			savedMs = events.GetTimeMs()
 		}
 		return q.SetEventProgress(ctx, db.SetEventProgressParams{
 			Consumer: consumerName, RecordOffset: p.RecordOffset, CommandOffset: p.CommandOffset,
 		})
 	})
+	if err == nil && savedMs > 0 {
+		s.position.Set(savedMs)
+	}
+	return err
 }
 
 // saveRecord stores the results of one command, as the last step of its trace.

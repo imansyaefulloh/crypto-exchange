@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"go.opentelemetry.io/otel/trace/noop"
 	"google.golang.org/protobuf/proto"
@@ -50,10 +51,16 @@ func start(t *testing.T) *fixture {
 	return f
 }
 
+// newRunner is like a new process: it starts without any metrics.
+func (f *fixture) newRunner() *runner.Runner {
+	f.cfg.Metrics = prometheus.NewRegistry()
+	return runner.New(f.cfg)
+}
+
 // start runs an engine, also after an earlier one has stopped.
 func (f *fixture) start(t *testing.T) {
 	t.Helper()
-	f.runner = runner.New(f.cfg)
+	f.runner = f.newRunner()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	r := f.runner
