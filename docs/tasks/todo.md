@@ -1255,10 +1255,10 @@ Set memory limits, log limits, restart rules, SMTP settings, and an Nginx exampl
 
 Build once in CI, so the VPS never compiles anything.
 
-- [ ] **T84 done** (written and tried with a local registry; the first real run needs an approved push)
-  - [ ] Images are published only after all tests pass
-  - [ ] Images are tagged by commit, so rollback is possible
-  - [ ] No secret is stored in an image
+- [x] **T84 done**
+  - [x] Images are published only after all tests pass
+  - [x] Images are tagged by commit, so rollback is possible
+  - [x] No secret is stored in an image
 - **Verify:** Run the workflow after an approved push, then pull the images locally
 - **Depends on:** T05, T83
 - **Size:** S
