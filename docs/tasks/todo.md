@@ -1210,10 +1210,10 @@ Run a long random test that covers every engine feature.
 
 Send orders over REST and measure the time until the WebSocket result.
 
-- [ ] **T81 done**
-  - [ ] The report shows latency percentiles, errors, and missing results
-  - [ ] Killing the engine or worker during a run loses and repeats nothing
-  - [ ] It refuses to target anything except localhost unless a flag allows it
+- [x] **T81 done**
+  - [x] The report shows latency percentiles, errors, and missing results
+  - [x] Killing the engine or worker during a run loses and repeats nothing
+  - [x] It refuses to target anything except localhost unless a flag allows it
 - **Verify:** `make load RATE=100 DURATION=5m`
 - **Depends on:** T59, T69, T27
 - **Size:** M

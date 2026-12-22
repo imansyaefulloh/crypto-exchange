@@ -18,7 +18,7 @@ DATABASE_URL ?= postgres://exchange_app:local-only@127.0.0.1:5432/exchange?sslmo
 COMPOSE := docker compose -f deploy/compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-million test-crash test-e2e bench lint lint-code lint-vulns lint-web build
+.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-million test-crash test-e2e load bench lint lint-code lint-vulns lint-web build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -69,6 +69,9 @@ test-crash: ## Kill the engine and the worker at random moments (repeat: CRASH_R
 test-e2e: export SIMULATION_SEED := 7
 test-e2e: dev ## Start everything and test it in a real browser
 	npm --prefix web run test:e2e
+
+load: ## Send orders to a running exchange: make load RATE=100 DURATION=5m
+	go run ./cmd/loadtest -rate $(or $(RATE),100) -duration $(or $(DURATION),1m) $(LOAD_FLAGS)
 
 bench: ## Measure how fast the engine is
 	go test ./internal/engine -run "^$$" -bench . -benchtime 2s
