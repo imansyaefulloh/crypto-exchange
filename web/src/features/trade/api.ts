@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '../../lib/api'
 import type { Page } from '../wallet/api'
 
@@ -14,6 +14,7 @@ export interface Market {
   taker_fee: string
   index_price: string
   mark_price: string
+  last_price: string | null
 }
 
 export type Side = 'buy' | 'sell'
@@ -29,7 +30,20 @@ export interface Order {
   status: 'pending' | 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected'
   reason: string
   reduce_only: boolean
+  /** Higher for a newer state of the same order. */
+  version: number
   created_at: string
+}
+
+/** The newest state of each order that we heard about, by id. */
+export type LiveOrders = Record<string, Order>
+
+export interface Trade {
+  id: string
+  price: string
+  quantity: string
+  side: Side
+  time: string
 }
 
 export interface Book {
@@ -37,14 +51,10 @@ export interface Book {
   asks: [price: string, quantity: string][]
 }
 
-// WebSocket will replace this polling.
-const REFRESH_MS = 1000
-
 export function useMarkets() {
   return useQuery({
     queryKey: ['markets'],
     queryFn: ({ signal }) => request<Market[]>('/markets', { signal }),
-    refetchInterval: REFRESH_MS,
   })
 }
 
@@ -52,27 +62,47 @@ export function useBook(symbol: string) {
   return useQuery({
     queryKey: ['book', symbol],
     queryFn: ({ signal }) => request<Book>(`/markets/${symbol}/book`, { signal }),
-    refetchInterval: REFRESH_MS,
   })
 }
 
+/** The newest trades, newest first. useLiveMarket fills them in. */
+export function useTrades(symbol: string) {
+  return useQuery<Trade[]>({ queryKey: ['trades', symbol], queryFn: skipToken })
+}
+
+const useLiveOrders = () => useQuery<LiveOrders>({ queryKey: ['orders', 'live'], queryFn: skipToken }).data
+
+/**
+ * Open orders, newest first. The API reads them from the database, which is a
+ * little behind the live messages, so the newer state of each order wins.
+ */
 export function useOpenOrders(symbol: string) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ['orders', 'open', symbol],
     queryFn: ({ signal }) => request<Page<Order>>(`/orders?state=open&symbol=${symbol}`, { signal }),
-    refetchInterval: REFRESH_MS,
+    refetchInterval: 15_000, // in case a message got lost
   })
+  const newest = new Map(query.data?.items.map((o) => [o.id, o]))
+  for (const o of Object.values(useLiveOrders() ?? {})) {
+    if (o.symbol === symbol && o.version >= (newest.get(o.id)?.version ?? 0)) newest.set(o.id, o)
+  }
+  const orders = [...newest.values()]
+    .filter((o) => o.status === 'open' || o.status === 'partially_filled')
+    .sort((a, b) => (a.id < b.id ? 1 : -1))
+  return { orders, isSuccess: query.isSuccess, error: query.error }
 }
 
 /** Finds out what the engine decided about a new order. */
 export function usePlacedOrder(placed: PlacedOrder | null) {
+  const live = useLiveOrders()?.[placed?.id ?? '']
+  // Asking the API is only a reserve for when live messages don't arrive.
   const query = useQuery({
     queryKey: ['orders', 'recent', placed?.symbol, placed?.id],
     queryFn: ({ signal }) => request<Page<Order>>(`/orders?symbol=${placed?.symbol ?? ''}`, { signal }),
-    refetchInterval: ({ state }) => (state.data?.items.some((o) => o.id === placed?.id) ? false : 500),
-    enabled: placed !== null,
+    refetchInterval: ({ state }) => (state.data?.items.some((o) => o.id === placed?.id) ? false : 1000),
+    enabled: placed !== null && !live,
   })
-  return query.data?.items.find((o) => o.id === placed?.id)
+  return live ?? query.data?.items.find((o) => o.id === placed?.id)
 }
 
 export interface NewOrder {

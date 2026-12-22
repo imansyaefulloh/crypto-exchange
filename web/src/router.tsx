@@ -11,29 +11,32 @@ import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { HistoryPage } from './features/history/HistoryPage'
 import { TradePage } from './features/trade/TradePage'
 import { WalletPage } from './features/wallet/WalletPage'
+import { LiveProvider } from './lib/LiveProvider'
 import { HomePage } from './HomePage'
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<HomePage />} />
-        <Route path="trade" element={<Navigate to="/trade/BTCUSDT-PERP" replace />} />
-        <Route path="trade/:symbol" element={<TradePage />} />
-        <Route path="login" element={<LoginPage />} />
-        <Route path="register" element={<RegisterPage />} />
-        <Route path="forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="reset-password" element={<ResetPasswordPage />} />
-        <Route path="verify-email" element={<VerifyEmailPage />} />
-        <Route element={<RequireLogin />}>
-          <Route path="wallet" element={<WalletPage />} />
-          <Route path="history" element={<Navigate to="/history/orders" replace />} />
-          <Route path="history/:list" element={<HistoryPage />} />
-          <Route path="account" element={<AccountPage />} />
+    <LiveProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<HomePage />} />
+          <Route path="trade" element={<Navigate to="/trade/BTCUSDT-PERP" replace />} />
+          <Route path="trade/:symbol" element={<TradePage />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="register" element={<RegisterPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="verify-email" element={<VerifyEmailPage />} />
+          <Route element={<RequireLogin />}>
+            <Route path="wallet" element={<WalletPage />} />
+            <Route path="history" element={<Navigate to="/history/orders" replace />} />
+            <Route path="history/:list" element={<HistoryPage />} />
+            <Route path="account" element={<AccountPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+      </Routes>
+    </LiveProvider>
   )
 }
 

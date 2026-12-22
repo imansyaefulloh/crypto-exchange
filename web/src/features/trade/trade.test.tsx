@@ -1,15 +1,16 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { fakeApi, renderAt } from '../../test/render'
+import { FakeSocket } from '../../test/socket'
 
 const market = {
   symbol: 'BTCUSDT-PERP', price_decimals: 1, quantity_decimals: 3, max_quantity: '10.000', max_leverage: 50, default_leverage: 10,
-  maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0',
+  maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null,
 }
 const order = {
   id: 'o1', symbol: 'BTCUSDT-PERP', side: 'buy', type: 'limit', price: '59000.0', quantity: '0.100', filled: '0.000',
-  status: 'open', reason: '', created_at: '2026-01-02T03:04:05Z',
+  status: 'open', reason: '', version: 1, created_at: '2026-01-02T03:04:05Z',
 }
 const page = (...items: unknown[]) => ({ items, next: null })
 const OPEN = 'GET /api/v1/orders?state=open&symbol=BTCUSDT-PERP'
@@ -44,8 +45,7 @@ test('the form shows the cost before an order is sent', async () => {
 test('an order is pending until the engine accepts it, and can be cancelled', async () => {
   const calls = fakeApi({
     ...base,
-    [OPEN]: [[200, page()], [200, page(order)], [200, page()]],
-    [RECENT]: [[200, page()], [200, page()], [200, page(order)]],
+    [RECENT]: [200, page()],
     [PLACE]: [202, { id: 'o1', status: 'pending' }],
     'DELETE /api/v1/orders/o1': [202, { status: 'pending' }],
   })
@@ -57,9 +57,13 @@ test('an order is pending until the engine accepts it, and can be cancelled', as
   const orders = screen.getByRole('region', { name: 'Open orders' })
   expect(await within(orders).findByText('Pending')).toBeInTheDocument()
   expect(calls[0]?.body).toEqual({ symbol: 'BTCUSDT-PERP', side: 'buy', type: 'limit', price: '59000', quantity: '0.1', reduce_only: false })
-  expect(await within(orders).findByText('Open', {}, { timeout: 3000 })).toBeInTheDocument()
+  const socket = await connected()
+  news(socket, { type: 'order', order })
+  expect(await within(orders).findByText('Open')).toBeInTheDocument()
+  expect(within(orders).queryByText('Pending')).not.toBeInTheDocument()
 
   await userEvent.click(within(orders).getByRole('button', { name: 'Cancel' }))
+  news(socket, { type: 'order', order: { ...order, version: 2, status: 'cancelled', reason: 'cancelled_by_user' } })
   expect(await within(orders).findByText('You have no open orders.')).toBeInTheDocument()
 })
 
@@ -161,4 +165,72 @@ test('leverage can be changed, and a refusal says what to do', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Change leverage' }))
   expect(calls[0]?.body).toEqual({ leverage: 5 })
   expect(await screen.findByRole('alert')).toHaveTextContent('Close your position first.')
+})
+
+async function connected() {
+  await waitFor(() => {
+    expect(FakeSocket.all.length).toBeGreaterThan(0)
+  })
+  const socket = FakeSocket.last()
+  act(() => {
+    socket.open()
+  })
+  return socket
+}
+
+function send(socket: FakeSocket, channel: string, data: unknown) {
+  act(() => {
+    socket.receive({ type: 'data', channel, data })
+  })
+}
+const news = (socket: FakeSocket, data: unknown) => {
+  send(socket, 'account', data)
+}
+
+test('the market changes without asking the API again', async () => {
+  fakeApi(base)
+  renderAt('/trade/BTCUSDT-PERP')
+  const book = await screen.findByRole('region', { name: 'Order book' })
+  expect(await within(book).findByText('60,100.0')).toBeInTheDocument()
+  const socket = await connected()
+
+  send(socket, 'book:BTCUSDT-PERP', { bids: [], asks: [['60200.0', '1.000']] })
+  expect(await within(book).findByText('60,200.0')).toBeInTheDocument()
+  expect(within(book).queryByText('60,100.0')).not.toBeInTheDocument()
+
+  send(socket, 'ticker:BTCUSDT-PERP', { index_price: '60010.0', mark_price: '60020.0', last_price: '60030.0' })
+  expect(await screen.findByText('60,030.0')).toBeInTheDocument()
+
+  const trade = { id: '9', price: '60030.0', quantity: '0.250', side: 'sell', time: '2026-01-02T03:04:05Z' }
+  send(socket, 'trades:BTCUSDT-PERP', trade)
+  send(socket, 'trades:BTCUSDT-PERP', trade) // The same trade again changes nothing.
+  expect(await screen.findAllByText('0.250')).toHaveLength(1)
+})
+
+test('an old answer of the API cannot undo a newer live message', async () => {
+  fakeApi({ ...base, [OPEN]: [200, page(order)] })
+  renderAt('/trade/BTCUSDT-PERP')
+  const orders = await screen.findByRole('region', { name: 'Open orders' })
+  expect(await within(orders).findByText('Open')).toBeInTheDocument()
+  news(await connected(), { type: 'order', order: { ...order, version: 5, status: 'filled', filled: '0.100' } })
+  expect(await within(orders).findByText('You have no open orders.')).toBeInTheDocument()
+})
+
+test('balances arrive live, and lost updates are announced', async () => {
+  fakeApi(base)
+  renderAt('/trade/BTCUSDT-PERP')
+  const socket = await connected()
+  await screen.findByText('Available: 1,000.00 USDT')
+  news(socket, { type: 'account', account: { available: '7.000000', in_orders: '0.000000', in_positions: '0.000000', positions: [], leverage: {} } })
+  expect(await screen.findByText('Available: 7.00 USDT')).toBeInTheDocument()
+
+  act(() => {
+    socket.close()
+  })
+  expect(await screen.findByText(/Live updates are interrupted/, {}, { timeout: 3000 })).toBeInTheDocument()
+  // It connects again by itself and loads the current state.
+  await waitFor(() => { expect(FakeSocket.last()).not.toBe(socket) }, { timeout: 3000 })
+  await connected()
+  await waitFor(() => { expect(screen.queryByText(/Live updates are interrupted/)).not.toBeInTheDocument() })
+  expect(await screen.findByText('Available: 1,000.00 USDT')).toBeInTheDocument()
 })

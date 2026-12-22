@@ -715,10 +715,10 @@ Send each user their own orders, fills, balances, and positions.
 
 Replace polling with WebSocket updates and add recent trades.
 
-- [ ] **T49 done**
-  - [ ] Orders, balances, and positions update without a refresh
-  - [ ] After a lost connection, the client reconnects with growing delays and reloads its state
-  - [ ] The page shows clearly when its data is stale
+- [x] **T49 done**
+  - [x] Orders, balances, and positions update without a refresh
+  - [x] After a lost connection, the client reconnects with growing delays and reloads its state
+  - [x] The page shows clearly when its data is stale
 - **Verify:** `npm --prefix web test -- --run`; then trade with two browsers open
 - **Depends on:** T47, T48, T43
 - **Size:** M

@@ -35,6 +35,12 @@ test('two people trade with each other', async ({ browser }) => {
   // 0.5 ETH at 3,000 with 20x leverage.
   await expect(positions(ben).getByText('75.00 USDT')).toBeVisible()
 
+  // Nobody has reloaded a page. Both see the same trade.
+  for (const page of [ana, ben]) {
+    const trades = page.getByRole('region', { name: 'Recent trades' })
+    await expect(trades.getByRole('row', { name: /3,000\.00 bought 0\.50/ }).first()).toBeVisible()
+  }
+
   // Both close again, so that nothing stays behind for other tests.
   await order(ana, 'Buy / Long', '3000', '0.5')
   await expect(ana.getByRole('region', { name: 'Open orders' }).getByRole('cell', { name: 'Open', exact: true })).toBeVisible()

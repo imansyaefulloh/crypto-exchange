@@ -34,14 +34,13 @@ export interface Page<T> {
   next: string | null
 }
 
-// Asks again every two seconds, because the engine works in the background.
+// The ledger has no live updates, because it is saved a moment later.
 const REFRESH_MS = 2000
 
 export function useBalance() {
   return useQuery({
     queryKey: ['account'],
     queryFn: ({ signal }) => request<Balance>('/account', { signal }),
-    refetchInterval: REFRESH_MS,
   })
 }
 

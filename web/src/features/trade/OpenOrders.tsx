@@ -15,7 +15,7 @@ export function OpenOrders({ market, pending }: { market: Market; pending: Place
   const cancel = useCancelOrder()
   const cancelAll = useCancelAll(market.symbol)
 
-  const open = orders.data?.items ?? []
+  const open = orders.orders
   const rows: Row[] =
     pending && !open.some((o) => o.id === pending.id)
       ? [{ ...pending, price: pending.price ?? '', filled: '0', status: 'pending', created_at: '' }, ...open]

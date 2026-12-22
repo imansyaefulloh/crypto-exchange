@@ -8,7 +8,9 @@ import { OpenOrders } from './OpenOrders'
 import { OrderBook } from './OrderBook'
 import { OrderForm } from './OrderForm'
 import { Positions } from './Positions'
+import { RecentTrades } from './RecentTrades'
 import { explainReason } from './reasons'
+import { useIsStale, useLiveMarket } from './useLive'
 
 export function TradePage() {
   const { symbol } = useParams()
@@ -43,6 +45,8 @@ export function TradePage() {
 }
 
 function Market({ market }: { market: Market }) {
+  useLiveMarket(market.symbol)
+  const stale = useIsStale()
   const session = useSession()
   const [price, setPrice] = useState('')
   const [placed, setPlaced] = useState<PlacedOrder | null>(null)
@@ -52,14 +56,21 @@ function Market({ market }: { market: Market }) {
 
   return (
     <>
+      {stale && (
+        <p role="status" className="rounded-md border border-accent p-3 text-sm">
+          Live updates are interrupted, so everything here may be old. Reconnecting…
+        </p>
+      )}
       <dl className="flex gap-6 text-sm">
+        <Price label="Last price" value={market.last_price} market={market} />
         <Price label="Mark price" value={market.mark_price} market={market} />
         <Price label="Index price" value={market.index_price} market={market} />
       </dl>
       {result && <Outcome order={result} />}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <OrderBook market={market} onPick={setPrice} />
         <OrderForm market={market} price={price} onPrice={setPrice} onPlaced={setPlaced} />
+        <RecentTrades market={market} />
       </div>
       {session.data && <Positions onPlaced={setPlaced} />}
       {session.data && <OpenOrders market={market} pending={pending} />}
@@ -82,11 +93,11 @@ function Outcome({ order }: { order: Order }) {
   )
 }
 
-function Price({ label, value, market }: { label: string; value: string; market: Market }) {
+function Price({ label, value, market }: { label: string; value: string | null; market: Market }) {
   return (
     <div>
       <dt className="text-muted">{label}</dt>
-      <dd className="text-lg tabular-nums">{formatDecimal(value, market.price_decimals)}</dd>
+      <dd className="text-lg tabular-nums">{value ? formatDecimal(value, market.price_decimals) : '–'}</dd>
     </div>
   )
 }
