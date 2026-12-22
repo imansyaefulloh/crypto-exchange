@@ -637,10 +637,10 @@ Add market orders, reduce-only, leverage, and the **Close** button.
 
 Check the engine against every rule that must always hold, and compare full runs with restarted runs.
 
-- [ ] **T44 done**
-  - [ ] Money, position, and profit checks hold, the book never crosses, and no available balance is negative
-  - [ ] The same commands always give identical events, with or without a snapshot
-  - [ ] The benchmark reaches 100,000 orders per second, or the gap is recorded before continuing
+- [x] **T44 done**
+  - [x] Money, position, and profit checks hold, the book never crosses, and no available balance is negative
+  - [x] The same commands always give identical events, with or without a snapshot
+  - [x] The benchmark reaches 100,000 orders per second, or the gap is recorded before continuing
 - **Verify:** `go test ./internal/engine && go test -fuzz=Fuzz -fuzztime=60s ./internal/engine && make bench`
 - **Depends on:** T41, T42, T25
 - **Size:** M
