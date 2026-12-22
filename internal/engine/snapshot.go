@@ -2,9 +2,13 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
+	"maps"
+	"slices"
 )
 
 // snapshotVersion must change whenever the meaning of the saved state does.
@@ -24,7 +28,7 @@ func (e *Engine) Snapshot() ([]byte, error) {
 }
 
 // Restore returns an engine with the state from a snapshot.
-func Restore(data []byte) (*Engine, error) {
+func Restore(markets []Market, data []byte) (*Engine, error) {
 	var version struct {
 		Version int `json:"version"`
 	}
@@ -41,7 +45,57 @@ func Restore(data []byte) (*Engine, error) {
 	if err := d.Decode(&s); err != nil {
 		return nil, fmt.Errorf("read snapshot: %w", err)
 	}
-	return &Engine{state: s.State}, nil
+	e := &Engine{state: s.State}
+	saved := len(e.Markets)
+	e.connect(markets)
+	if len(markets) < saved || len(e.Markets) != len(markets) {
+		return nil, errors.New("read snapshot: it has a market that no longer exists")
+	}
+	for o := range e.Orders.bySeq() {
+		if e.Markets[o.Symbol] == nil || e.Accounts[o.UserID] == nil || e.Accounts[o.UserID].Holdings[o.Symbol] == nil {
+			return nil, fmt.Errorf("read snapshot: order %s belongs to nobody", o.ID)
+		}
+		e.rest(e.Markets[o.Symbol], e.Accounts[o.UserID].Holdings[o.Symbol], o)
+	}
+	return e, nil
+}
+
+// connect adds the fixed settings to the markets, and creates new markets.
+func (e *Engine) connect(markets []Market) {
+	for _, cfg := range markets {
+		m := newMarket(&cfg)
+		if old := e.Markets[cfg.Symbol]; old != nil {
+			m.Index, m.Mark = old.Index, old.Mark
+		}
+		e.Markets[cfg.Symbol] = m
+	}
+}
+
+// openOrders finds orders by id. A snapshot saves them as a list, oldest first.
+// Adding them in that order rebuilds the book exactly, so the book itself
+// doesn't have to be saved.
+type openOrders map[string]*order
+
+func (all openOrders) bySeq() iter.Seq[*order] {
+	return slices.Values(slices.SortedFunc(maps.Values(all), func(a, b *order) int { return cmp.Compare(a.Seq, b.Seq) }))
+}
+
+// MarshalJSON saves the orders as a list.
+func (all openOrders) MarshalJSON() ([]byte, error) {
+	return json.Marshal(slices.AppendSeq([]*order{}, all.bySeq()))
+}
+
+// UnmarshalJSON is the opposite of MarshalJSON.
+func (all *openOrders) UnmarshalJSON(data []byte) error {
+	var list []*order
+	if err := json.Unmarshal(data, &list); err != nil {
+		return err
+	}
+	*all = openOrders{}
+	for _, o := range list {
+		(*all)[o.ID] = o
+	}
+	return nil
 }
 
 type savedID struct {

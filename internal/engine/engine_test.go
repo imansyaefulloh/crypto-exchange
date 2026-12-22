@@ -18,9 +18,27 @@ type harness struct {
 	now    int64
 }
 
+// testMarkets are the two real markets, in ticks and lots.
+var testMarkets = []Market{
+	{
+		Symbol: btc, IndexPrice: 600_000, PriceDecimals: 1, QtyDecimals: 3, MaxQty: 10_000, MaxLeverage: 50, DefaultLeverage: 10,
+		Maintenance: 5_000, MakerFee: 200, TakerFee: 500, LiquidationFee: 5_000,
+	},
+	{
+		Symbol: eth, IndexPrice: 300_000, PriceDecimals: 2, QtyDecimals: 2, MaxQty: 20_000, MaxLeverage: 50, DefaultLeverage: 10,
+		Maintenance: 5_000, MakerFee: 200, TakerFee: 500, LiquidationFee: 5_000,
+	},
+}
+
+const (
+	btc  = "BTCUSDT-PERP"
+	eth  = "ETHUSDT-PERP"
+	usdt = fixed.USDTScale
+)
+
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	return &harness{t: t, e: New(), now: 1_000_000}
+	return &harness{t: t, e: New(testMarkets), now: 1_000_000}
 }
 
 func (h *harness) apply(cmd *exchangev1.Command) []*exchangev1.Event {
@@ -120,7 +138,7 @@ func TestDeposit_ForgetsOldIDs(t *testing.T) {
 func TestDeposit_RefusesBadAmounts(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	h.apply(deposit("rich", "d0", math.MaxInt64))
+	h.apply(deposit("rich", "d0", maxBalance))
 	for _, tt := range []struct {
 		cmd  *exchangev1.Command
 		want string
@@ -130,6 +148,7 @@ func TestDeposit_RefusesBadAmounts(t *testing.T) {
 		{deposit("", "d3", 5), "invalid_command"},
 		{deposit("ana", "", 5), "invalid_command"},
 		{deposit("rich", "d4", 1), "invalid_amount"},
+		{deposit("ana", "d5", math.MaxInt64), "invalid_amount"},
 		{&exchangev1.Command{UserId: "ana"}, "invalid_command"},
 	} {
 		if got := rejection(h.apply(tt.cmd)); got != tt.want {
@@ -137,12 +156,12 @@ func TestDeposit_RefusesBadAmounts(t *testing.T) {
 		}
 	}
 	h.wantAvailable("ana", 0)
-	h.wantAvailable("rich", math.MaxInt64)
+	h.wantAvailable("rich", maxBalance)
 }
 
 func TestApply_IgnoresOldCommandsAndKeepsTimeMovingForward(t *testing.T) {
 	t.Parallel()
-	e := New()
+	e := New(testMarkets)
 	e.Apply(deposit("ana", "d1", 5), 10, 2_000)
 
 	if events := e.Apply(deposit("ana", "d2", 5), 10, 2_000); events != nil {

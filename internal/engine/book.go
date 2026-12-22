@@ -4,6 +4,7 @@ import (
 	"iter"
 	"slices"
 
+	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/fixed"
 )
 
@@ -18,13 +19,15 @@ const (
 
 // order is a request to trade that hasn't been completed yet.
 type order struct {
-	ID        string      `json:"id"`
-	UserID    string      `json:"user_id"`
-	Symbol    string      `json:"symbol"`
-	Side      Side        `json:"side"`
-	Price     fixed.Price `json:"price"`
-	Qty       fixed.Qty   `json:"qty"`
-	Remaining fixed.Qty   `json:"remaining"`
+	ID     string `json:"id"`
+	UserID string `json:"user_id"`
+	Symbol string `json:"symbol"`
+	Side   Side   `json:"side"`
+	// Type is a limit or market order.
+	Type      exchangev1.OrderType `json:"type"`
+	Price     fixed.Price          `json:"price"`
+	Qty       fixed.Qty            `json:"qty"`
+	Remaining fixed.Qty            `json:"remaining"`
 	// Reserved is the part of the user's money that this order holds.
 	Reserved fixed.USDT `json:"reserved"`
 	// Seq is higher for newer orders.
@@ -108,6 +111,14 @@ func (b *bookSide) best() *order {
 		return nil
 	}
 	return b.levels[len(b.levels)-1].first
+}
+
+// bestPrice returns the best price, or 0 when there are no orders.
+func (b *bookSide) bestPrice() fixed.Price {
+	if len(b.levels) == 0 {
+		return 0
+	}
+	return b.levels[len(b.levels)-1].price
 }
 
 // all lists the orders in the order in which they would trade.

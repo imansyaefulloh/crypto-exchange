@@ -24,6 +24,7 @@ import (
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/engine"
+	"crypto-exchange/internal/markets"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/testkit"
 )
@@ -180,7 +181,7 @@ func checkEngine(t *testing.T, addr, broker string, topics platform.Topics, last
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	calm := engine.New()
+	calm := engine.New(markets.Default())
 	for calm.Offset() < last {
 		for _, record := range reader.PollFetches(t.Context()).Records() {
 			var cmd exchangev1.Command

@@ -6,7 +6,11 @@
 // again rebuilds exactly the same state.
 package engine
 
-import exchangev1 "crypto-exchange/gen/exchange/v1"
+import (
+	"slices"
+
+	exchangev1 "crypto-exchange/gen/exchange/v1"
+)
 
 // Engine holds the state of the exchange. It is not safe for use by several
 // goroutines; the runner package makes sure that only one uses it.
@@ -15,11 +19,15 @@ type Engine struct {
 	state
 	// events collects what the current command causes.
 	events []*exchangev1.Event
+	// touched lists the users whose money the current command has changed.
+	touched []string
 }
 
 // New returns an exchange without any users.
-func New() *Engine {
-	return &Engine{state: newState()}
+func New(markets []Market) *Engine {
+	e := &Engine{state: newState()}
+	e.connect(markets)
+	return e
 }
 
 // Offset returns the position of the last applied command, or -1.
@@ -33,22 +41,40 @@ func (e *Engine) Apply(cmd *exchangev1.Command, offset, timeMS int64) *exchangev
 	}
 	e.LastCommand = offset
 	e.Now = max(e.Now, timeMS) // Clocks can be set back, but our time can't.
-	e.events = nil
+	e.events, e.touched = nil, nil
 
 	switch action := cmd.GetAction().(type) {
 	case *exchangev1.Command_Deposit:
 		e.deposit(cmd.GetUserId(), action.Deposit)
+	case *exchangev1.Command_PlaceOrder:
+		e.place(cmd.GetUserId(), action.PlaceOrder)
+	case *exchangev1.Command_CancelOrder:
+		e.cancelOne(cmd.GetUserId(), action.CancelOrder.GetOrderId())
+	case *exchangev1.Command_CancelAllOrders:
+		e.cancelAll(cmd.GetUserId(), action.CancelAllOrders.GetSymbol(), reasonUser)
 	default:
 		e.reject(cmd.GetUserId(), "", reasonInvalidCommand)
+	}
+	for _, userID := range e.touched {
+		e.emitAccount(userID)
 	}
 	return &exchangev1.Events{CommandOffset: e.LastCommand, TimeMs: e.Now, Events: e.events}
 }
 
 // Reasons for refusing a command. Clients see them, so don't change them.
 const (
-	reasonInvalidCommand = "invalid_command"
-	reasonInvalidAmount  = "invalid_amount"
+	reasonInvalidCommand     = "invalid_command"
+	reasonInvalidAmount      = "invalid_amount"
+	reasonInsufficientMargin = "insufficient_margin"
 )
+
+// touch makes sure that the current command ends with the user's new balance.
+// Sending it once, at the end, is enough.
+func (e *Engine) touch(userID string) {
+	if !slices.Contains(e.touched, userID) {
+		e.touched = append(e.touched, userID)
+	}
+}
 
 func (e *Engine) emit(events ...*exchangev1.Event) { e.events = append(e.events, events...) }
 

@@ -21,6 +21,7 @@ import (
 	"crypto-exchange/gen/db"
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/engine"
+	"crypto-exchange/internal/markets"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/testkit"
 )
@@ -83,7 +84,7 @@ func TestSave_ReadingARecordTwiceChangesNothing(t *testing.T) {
 	pool := testkit.Postgres(t)
 	user, id := depositRow(t, pool)
 	s := newSaver(pool, "", platform.Topics{})
-	events := engine.New().Apply(depositCommand(user, id, 500), 0, 1000)
+	events := engine.New(markets.Default()).Apply(depositCommand(user, id, 500), 0, 1000)
 
 	// Kafka delivers the same record again, and the engine publishes the same
 	// result again after a restart.
@@ -104,7 +105,7 @@ func TestSave_AFailureHalfwaySavesNothing(t *testing.T) {
 	pool := testkit.Postgres(t)
 	user, id := depositRow(t, pool)
 	s := newSaver(pool, "", platform.Topics{})
-	good := engine.New().Apply(depositCommand(user, id, 500), 0, 1000)
+	good := engine.New(markets.Default()).Apply(depositCommand(user, id, 500), 0, 1000)
 	unbalanced := &exchangev1.Events{CommandOffset: 1, Events: []*exchangev1.Event{{Kind: &exchangev1.Event_MoneyMoved{
 		MoneyMoved: &exchangev1.MoneyMoved{Reason: "bug", Entries: []*exchangev1.LedgerEntry{{Account: "a", Amount: 1}}},
 	}}}}
@@ -134,7 +135,7 @@ func TestSave_RecordsARejection(t *testing.T) {
 	t.Parallel()
 	pool := testkit.Postgres(t)
 	user, id := depositRow(t, pool)
-	events := engine.New().Apply(depositCommand(user, id, -1), 0, 1000)
+	events := engine.New(markets.Default()).Apply(depositCommand(user, id, -1), 0, 1000)
 	if err := newSaver(pool, "", platform.Topics{}).save(t.Context(), []*kgo.Record{eventRecord(t, 0, events)}); err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +154,7 @@ func TestRun_ABadRecordStopsConsumptionUntilARestartCanContinue(t *testing.T) {
 	}
 	defer client.Close()
 	user, id := depositRow(t, pool)
-	good := engine.New().Apply(depositCommand(user, id, 500), 0, 1000)
+	good := engine.New(markets.Default()).Apply(depositCommand(user, id, 500), 0, 1000)
 	if err := platform.Publish(t.Context(), client, topics.Events, good); err != nil {
 		t.Fatal(err)
 	}

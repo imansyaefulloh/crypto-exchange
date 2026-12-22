@@ -15,6 +15,7 @@ import (
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/engine/runner"
+	"crypto-exchange/internal/markets"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/testkit"
 )
@@ -42,7 +43,7 @@ func start(t *testing.T) *fixture {
 	}
 	t.Cleanup(client.Close)
 	f := &fixture{client: client, topics: topics, cfg: runner.Config{
-		Brokers: broker, Topics: topics, Store: runner.Store{Dir: t.TempDir()}, SnapshotEvery: time.Hour,
+		Brokers: broker, Topics: topics, Markets: markets.Default(), Store: runner.Store{Dir: t.TempDir()}, SnapshotEvery: time.Hour,
 		Log: slog.New(slog.DiscardHandler), Tracer: noop.NewTracerProvider(),
 	}}
 	f.start(t)

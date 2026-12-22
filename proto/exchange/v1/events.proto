@@ -12,6 +12,9 @@ message Command {
   string user_id = 1;
   oneof action {
     Deposit deposit = 2;
+    PlaceOrder place_order = 3;
+    CancelOrder cancel_order = 4;
+    CancelAllOrders cancel_all_orders = 5;
   }
 }
 
@@ -19,6 +22,38 @@ message Deposit {
   string deposit_id = 1;
   // Money is always in millionths of a USDT.
   int64 amount = 2;
+}
+
+enum Side {
+  SIDE_UNSPECIFIED = 0;
+  SIDE_BUY = 1;
+  SIDE_SELL = 2;
+}
+
+enum OrderType {
+  ORDER_TYPE_UNSPECIFIED = 0;
+  ORDER_TYPE_LIMIT = 1;
+  ORDER_TYPE_MARKET = 2;
+}
+
+message PlaceOrder {
+  string order_id = 1;
+  string symbol = 2;
+  Side side = 3;
+  OrderType type = 4;
+  // In ticks, the smallest price step of the market.
+  int64 price = 5;
+  // In lots, the smallest quantity step of the market.
+  int64 qty = 6;
+}
+
+message CancelOrder {
+  string order_id = 1;
+}
+
+message CancelAllOrders {
+  // Empty means every market.
+  string symbol = 1;
 }
 
 // Events holds everything that one command caused, in order.
@@ -37,6 +72,7 @@ message Event {
     DepositCompleted deposit_completed = 2;
     AccountChanged account_changed = 3;
     MoneyMoved money_moved = 4;
+    OrderChanged order_changed = 5;
   }
 }
 
@@ -71,4 +107,28 @@ message MoneyMoved {
 message LedgerEntry {
   string account = 1;
   int64 amount = 2;
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_OPEN = 1;
+  ORDER_STATUS_PARTIALLY_FILLED = 2;
+  ORDER_STATUS_FILLED = 3;
+  ORDER_STATUS_CANCELLED = 4;
+  ORDER_STATUS_REJECTED = 5;
+}
+
+// OrderChanged describes the complete order after a change.
+message OrderChanged {
+  string order_id = 1;
+  string user_id = 2;
+  string symbol = 3;
+  Side side = 4;
+  OrderType type = 5;
+  int64 price = 6;
+  int64 qty = 7;
+  int64 filled = 8;
+  OrderStatus status = 9;
+  // Why the order was rejected or cancelled.
+  string reason = 10;
 }

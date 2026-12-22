@@ -416,8 +416,8 @@ Run ledger checks 1 and 4 every minute. The position checks come later.
 
 ## Checkpoint 2: Money is safe
 
-- [ ] A deposit works from the browser to the ledger
-- [ ] `make test-crash` passes 20 times in a row
+- [x] A deposit works from the browser to the ledger
+- [x] `make test-crash` passes 20 times in a row
 - [ ] The owner has read slices 5 and 6 and can explain why replay gives the same result
 
 ## Slice 07: Place and cancel limit orders
@@ -443,10 +443,10 @@ Store resting orders by best price, then oldest first.
 
 Validate limit orders and reserve margin using spec sections 4.3 and 4.4. Mark price equals the starting index price for now.
 
-- [ ] **T30 done**
-  - [ ] Tick, lot, size, price band, far-order, open-order, and duplicate rules each have a test
-  - [ ] The reserve matches the formula for both buys and sells
-  - [ ] A rejected order changes no balance
+- [x] **T30 done**
+  - [x] Tick, lot, size, price band, far-order, open-order, and duplicate rules each have a test
+  - [x] The reserve matches the formula for both buys and sells
+  - [x] A rejected order changes no balance
 - **Verify:** `go test -cover ./internal/engine`
 - **Depends on:** T29, T18
 - **Size:** M
@@ -456,10 +456,10 @@ Validate limit orders and reserve margin using spec sections 4.3 and 4.4. Mark p
 
 Remove resting orders and release their reserves.
 
-- [ ] **T31 done**
-  - [ ] The exact remaining reserve is released
-  - [ ] Cancelling another user's order or a finished order is rejected
-  - [ ] Cancelling all works in a fixed order
+- [x] **T31 done**
+  - [x] The exact remaining reserve is released
+  - [x] Cancelling another user's order or a finished order is rejected
+  - [x] Cancelling all works in a fixed order
 - **Verify:** `go test ./internal/engine`
 - **Depends on:** T30
 - **Size:** S

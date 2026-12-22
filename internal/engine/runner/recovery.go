@@ -27,13 +27,13 @@ func (r *Runner) recover(ctx context.Context) error {
 		return err
 	}
 	defer client.Close()
-	r.engine = engine.New()
+	r.engine = engine.New(r.cfg.Markets)
 	data, err := r.cfg.Store.Load()
 	if err != nil {
 		return err
 	}
 	if data != nil {
-		if r.engine, err = engine.Restore(data); err != nil {
+		if r.engine, err = engine.Restore(r.cfg.Markets, data); err != nil {
 			return err
 		}
 	}

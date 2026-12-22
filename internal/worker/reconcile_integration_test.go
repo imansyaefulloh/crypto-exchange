@@ -17,6 +17,7 @@ import (
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/engine"
+	"crypto-exchange/internal/markets"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/testkit"
 )
@@ -35,7 +36,7 @@ func TestReconcile_ReportsOnlyRealDifferences(t *testing.T) {
 	t.Parallel()
 	pool := testkit.Postgres(t)
 	user, id := depositRow(t, pool)
-	e := engine.New()
+	e := engine.New(markets.Default())
 	first := e.Apply(depositCommand(user, id, 500), 0, 1000)
 	saver := newSaver(pool, "", platform.Topics{})
 	var log bytes.Buffer

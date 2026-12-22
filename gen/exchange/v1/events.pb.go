@@ -24,6 +24,162 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type Side int32
+
+const (
+	Side_SIDE_UNSPECIFIED Side = 0
+	Side_SIDE_BUY         Side = 1
+	Side_SIDE_SELL        Side = 2
+)
+
+// Enum value maps for Side.
+var (
+	Side_name = map[int32]string{
+		0: "SIDE_UNSPECIFIED",
+		1: "SIDE_BUY",
+		2: "SIDE_SELL",
+	}
+	Side_value = map[string]int32{
+		"SIDE_UNSPECIFIED": 0,
+		"SIDE_BUY":         1,
+		"SIDE_SELL":        2,
+	}
+)
+
+func (x Side) Enum() *Side {
+	p := new(Side)
+	*p = x
+	return p
+}
+
+func (x Side) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Side) Descriptor() protoreflect.EnumDescriptor {
+	return file_exchange_v1_events_proto_enumTypes[0].Descriptor()
+}
+
+func (Side) Type() protoreflect.EnumType {
+	return &file_exchange_v1_events_proto_enumTypes[0]
+}
+
+func (x Side) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Side.Descriptor instead.
+func (Side) EnumDescriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{0}
+}
+
+type OrderType int32
+
+const (
+	OrderType_ORDER_TYPE_UNSPECIFIED OrderType = 0
+	OrderType_ORDER_TYPE_LIMIT       OrderType = 1
+	OrderType_ORDER_TYPE_MARKET      OrderType = 2
+)
+
+// Enum value maps for OrderType.
+var (
+	OrderType_name = map[int32]string{
+		0: "ORDER_TYPE_UNSPECIFIED",
+		1: "ORDER_TYPE_LIMIT",
+		2: "ORDER_TYPE_MARKET",
+	}
+	OrderType_value = map[string]int32{
+		"ORDER_TYPE_UNSPECIFIED": 0,
+		"ORDER_TYPE_LIMIT":       1,
+		"ORDER_TYPE_MARKET":      2,
+	}
+)
+
+func (x OrderType) Enum() *OrderType {
+	p := new(OrderType)
+	*p = x
+	return p
+}
+
+func (x OrderType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderType) Descriptor() protoreflect.EnumDescriptor {
+	return file_exchange_v1_events_proto_enumTypes[1].Descriptor()
+}
+
+func (OrderType) Type() protoreflect.EnumType {
+	return &file_exchange_v1_events_proto_enumTypes[1]
+}
+
+func (x OrderType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderType.Descriptor instead.
+func (OrderType) EnumDescriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{1}
+}
+
+type OrderStatus int32
+
+const (
+	OrderStatus_ORDER_STATUS_UNSPECIFIED      OrderStatus = 0
+	OrderStatus_ORDER_STATUS_OPEN             OrderStatus = 1
+	OrderStatus_ORDER_STATUS_PARTIALLY_FILLED OrderStatus = 2
+	OrderStatus_ORDER_STATUS_FILLED           OrderStatus = 3
+	OrderStatus_ORDER_STATUS_CANCELLED        OrderStatus = 4
+	OrderStatus_ORDER_STATUS_REJECTED         OrderStatus = 5
+)
+
+// Enum value maps for OrderStatus.
+var (
+	OrderStatus_name = map[int32]string{
+		0: "ORDER_STATUS_UNSPECIFIED",
+		1: "ORDER_STATUS_OPEN",
+		2: "ORDER_STATUS_PARTIALLY_FILLED",
+		3: "ORDER_STATUS_FILLED",
+		4: "ORDER_STATUS_CANCELLED",
+		5: "ORDER_STATUS_REJECTED",
+	}
+	OrderStatus_value = map[string]int32{
+		"ORDER_STATUS_UNSPECIFIED":      0,
+		"ORDER_STATUS_OPEN":             1,
+		"ORDER_STATUS_PARTIALLY_FILLED": 2,
+		"ORDER_STATUS_FILLED":           3,
+		"ORDER_STATUS_CANCELLED":        4,
+		"ORDER_STATUS_REJECTED":         5,
+	}
+)
+
+func (x OrderStatus) Enum() *OrderStatus {
+	p := new(OrderStatus)
+	*p = x
+	return p
+}
+
+func (x OrderStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_exchange_v1_events_proto_enumTypes[2].Descriptor()
+}
+
+func (OrderStatus) Type() protoreflect.EnumType {
+	return &file_exchange_v1_events_proto_enumTypes[2]
+}
+
+func (x OrderStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderStatus.Descriptor instead.
+func (OrderStatus) EnumDescriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{2}
+}
+
 // Command asks the engine to do something. The engine may refuse.
 type Command struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -32,6 +188,9 @@ type Command struct {
 	// Types that are valid to be assigned to Action:
 	//
 	//	*Command_Deposit
+	//	*Command_PlaceOrder
+	//	*Command_CancelOrder
+	//	*Command_CancelAllOrders
 	Action        isCommand_Action `protobuf_oneof:"action"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -90,6 +249,33 @@ func (x *Command) GetDeposit() *Deposit {
 	return nil
 }
 
+func (x *Command) GetPlaceOrder() *PlaceOrder {
+	if x != nil {
+		if x, ok := x.Action.(*Command_PlaceOrder); ok {
+			return x.PlaceOrder
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetCancelOrder() *CancelOrder {
+	if x != nil {
+		if x, ok := x.Action.(*Command_CancelOrder); ok {
+			return x.CancelOrder
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetCancelAllOrders() *CancelAllOrders {
+	if x != nil {
+		if x, ok := x.Action.(*Command_CancelAllOrders); ok {
+			return x.CancelAllOrders
+		}
+	}
+	return nil
+}
+
 type isCommand_Action interface {
 	isCommand_Action()
 }
@@ -98,7 +284,25 @@ type Command_Deposit struct {
 	Deposit *Deposit `protobuf:"bytes,2,opt,name=deposit,proto3,oneof"`
 }
 
+type Command_PlaceOrder struct {
+	PlaceOrder *PlaceOrder `protobuf:"bytes,3,opt,name=place_order,json=placeOrder,proto3,oneof"`
+}
+
+type Command_CancelOrder struct {
+	CancelOrder *CancelOrder `protobuf:"bytes,4,opt,name=cancel_order,json=cancelOrder,proto3,oneof"`
+}
+
+type Command_CancelAllOrders struct {
+	CancelAllOrders *CancelAllOrders `protobuf:"bytes,5,opt,name=cancel_all_orders,json=cancelAllOrders,proto3,oneof"`
+}
+
 func (*Command_Deposit) isCommand_Action() {}
+
+func (*Command_PlaceOrder) isCommand_Action() {}
+
+func (*Command_CancelOrder) isCommand_Action() {}
+
+func (*Command_CancelAllOrders) isCommand_Action() {}
 
 type Deposit struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -153,6 +357,181 @@ func (x *Deposit) GetAmount() int64 {
 	return 0
 }
 
+type PlaceOrder struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OrderId string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	Symbol  string                 `protobuf:"bytes,2,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Side    Side                   `protobuf:"varint,3,opt,name=side,proto3,enum=exchange.v1.Side" json:"side,omitempty"`
+	Type    OrderType              `protobuf:"varint,4,opt,name=type,proto3,enum=exchange.v1.OrderType" json:"type,omitempty"`
+	// In ticks, the smallest price step of the market.
+	Price int64 `protobuf:"varint,5,opt,name=price,proto3" json:"price,omitempty"`
+	// In lots, the smallest quantity step of the market.
+	Qty           int64 `protobuf:"varint,6,opt,name=qty,proto3" json:"qty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceOrder) Reset() {
+	*x = PlaceOrder{}
+	mi := &file_exchange_v1_events_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceOrder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceOrder) ProtoMessage() {}
+
+func (x *PlaceOrder) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceOrder.ProtoReflect.Descriptor instead.
+func (*PlaceOrder) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PlaceOrder) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+func (x *PlaceOrder) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *PlaceOrder) GetSide() Side {
+	if x != nil {
+		return x.Side
+	}
+	return Side_SIDE_UNSPECIFIED
+}
+
+func (x *PlaceOrder) GetType() OrderType {
+	if x != nil {
+		return x.Type
+	}
+	return OrderType_ORDER_TYPE_UNSPECIFIED
+}
+
+func (x *PlaceOrder) GetPrice() int64 {
+	if x != nil {
+		return x.Price
+	}
+	return 0
+}
+
+func (x *PlaceOrder) GetQty() int64 {
+	if x != nil {
+		return x.Qty
+	}
+	return 0
+}
+
+type CancelOrder struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderId       string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelOrder) Reset() {
+	*x = CancelOrder{}
+	mi := &file_exchange_v1_events_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelOrder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelOrder) ProtoMessage() {}
+
+func (x *CancelOrder) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelOrder.ProtoReflect.Descriptor instead.
+func (*CancelOrder) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CancelOrder) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+type CancelAllOrders struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty means every market.
+	Symbol        string `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelAllOrders) Reset() {
+	*x = CancelAllOrders{}
+	mi := &file_exchange_v1_events_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelAllOrders) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelAllOrders) ProtoMessage() {}
+
+func (x *CancelAllOrders) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelAllOrders.ProtoReflect.Descriptor instead.
+func (*CancelAllOrders) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CancelAllOrders) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
 // Events holds everything that one command caused, in order.
 type Events struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -168,7 +547,7 @@ type Events struct {
 
 func (x *Events) Reset() {
 	*x = Events{}
-	mi := &file_exchange_v1_events_proto_msgTypes[2]
+	mi := &file_exchange_v1_events_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -180,7 +559,7 @@ func (x *Events) String() string {
 func (*Events) ProtoMessage() {}
 
 func (x *Events) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[2]
+	mi := &file_exchange_v1_events_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -193,7 +572,7 @@ func (x *Events) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Events.ProtoReflect.Descriptor instead.
 func (*Events) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{2}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Events) GetCommandOffset() int64 {
@@ -225,6 +604,7 @@ type Event struct {
 	//	*Event_DepositCompleted
 	//	*Event_AccountChanged
 	//	*Event_MoneyMoved
+	//	*Event_OrderChanged
 	Kind          isEvent_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -232,7 +612,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_exchange_v1_events_proto_msgTypes[3]
+	mi := &file_exchange_v1_events_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -244,7 +624,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[3]
+	mi := &file_exchange_v1_events_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -257,7 +637,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{3}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Event) GetKind() isEvent_Kind {
@@ -303,6 +683,15 @@ func (x *Event) GetMoneyMoved() *MoneyMoved {
 	return nil
 }
 
+func (x *Event) GetOrderChanged() *OrderChanged {
+	if x != nil {
+		if x, ok := x.Kind.(*Event_OrderChanged); ok {
+			return x.OrderChanged
+		}
+	}
+	return nil
+}
+
 type isEvent_Kind interface {
 	isEvent_Kind()
 }
@@ -323,6 +712,10 @@ type Event_MoneyMoved struct {
 	MoneyMoved *MoneyMoved `protobuf:"bytes,4,opt,name=money_moved,json=moneyMoved,proto3,oneof"`
 }
 
+type Event_OrderChanged struct {
+	OrderChanged *OrderChanged `protobuf:"bytes,5,opt,name=order_changed,json=orderChanged,proto3,oneof"`
+}
+
 func (*Event_CommandRejected) isEvent_Kind() {}
 
 func (*Event_DepositCompleted) isEvent_Kind() {}
@@ -330,6 +723,8 @@ func (*Event_DepositCompleted) isEvent_Kind() {}
 func (*Event_AccountChanged) isEvent_Kind() {}
 
 func (*Event_MoneyMoved) isEvent_Kind() {}
+
+func (*Event_OrderChanged) isEvent_Kind() {}
 
 type CommandRejected struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -343,7 +738,7 @@ type CommandRejected struct {
 
 func (x *CommandRejected) Reset() {
 	*x = CommandRejected{}
-	mi := &file_exchange_v1_events_proto_msgTypes[4]
+	mi := &file_exchange_v1_events_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -355,7 +750,7 @@ func (x *CommandRejected) String() string {
 func (*CommandRejected) ProtoMessage() {}
 
 func (x *CommandRejected) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[4]
+	mi := &file_exchange_v1_events_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -368,7 +763,7 @@ func (x *CommandRejected) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandRejected.ProtoReflect.Descriptor instead.
 func (*CommandRejected) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{4}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CommandRejected) GetUserId() string {
@@ -403,7 +798,7 @@ type DepositCompleted struct {
 
 func (x *DepositCompleted) Reset() {
 	*x = DepositCompleted{}
-	mi := &file_exchange_v1_events_proto_msgTypes[5]
+	mi := &file_exchange_v1_events_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -415,7 +810,7 @@ func (x *DepositCompleted) String() string {
 func (*DepositCompleted) ProtoMessage() {}
 
 func (x *DepositCompleted) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[5]
+	mi := &file_exchange_v1_events_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -428,7 +823,7 @@ func (x *DepositCompleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DepositCompleted.ProtoReflect.Descriptor instead.
 func (*DepositCompleted) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{5}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DepositCompleted) GetDepositId() string {
@@ -466,7 +861,7 @@ type AccountChanged struct {
 
 func (x *AccountChanged) Reset() {
 	*x = AccountChanged{}
-	mi := &file_exchange_v1_events_proto_msgTypes[6]
+	mi := &file_exchange_v1_events_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -478,7 +873,7 @@ func (x *AccountChanged) String() string {
 func (*AccountChanged) ProtoMessage() {}
 
 func (x *AccountChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[6]
+	mi := &file_exchange_v1_events_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -491,7 +886,7 @@ func (x *AccountChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountChanged.ProtoReflect.Descriptor instead.
 func (*AccountChanged) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{6}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AccountChanged) GetUserId() string {
@@ -526,7 +921,7 @@ type MoneyMoved struct {
 
 func (x *MoneyMoved) Reset() {
 	*x = MoneyMoved{}
-	mi := &file_exchange_v1_events_proto_msgTypes[7]
+	mi := &file_exchange_v1_events_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -538,7 +933,7 @@ func (x *MoneyMoved) String() string {
 func (*MoneyMoved) ProtoMessage() {}
 
 func (x *MoneyMoved) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[7]
+	mi := &file_exchange_v1_events_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -551,7 +946,7 @@ func (x *MoneyMoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoneyMoved.ProtoReflect.Descriptor instead.
 func (*MoneyMoved) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{7}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MoneyMoved) GetReason() string {
@@ -578,7 +973,7 @@ type LedgerEntry struct {
 
 func (x *LedgerEntry) Reset() {
 	*x = LedgerEntry{}
-	mi := &file_exchange_v1_events_proto_msgTypes[8]
+	mi := &file_exchange_v1_events_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -590,7 +985,7 @@ func (x *LedgerEntry) String() string {
 func (*LedgerEntry) ProtoMessage() {}
 
 func (x *LedgerEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[8]
+	mi := &file_exchange_v1_events_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -603,7 +998,7 @@ func (x *LedgerEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LedgerEntry.ProtoReflect.Descriptor instead.
 func (*LedgerEntry) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{8}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *LedgerEntry) GetAccount() string {
@@ -620,29 +1015,164 @@ func (x *LedgerEntry) GetAmount() int64 {
 	return 0
 }
 
+// OrderChanged describes the complete order after a change.
+type OrderChanged struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OrderId string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	UserId  string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Symbol  string                 `protobuf:"bytes,3,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Side    Side                   `protobuf:"varint,4,opt,name=side,proto3,enum=exchange.v1.Side" json:"side,omitempty"`
+	Type    OrderType              `protobuf:"varint,5,opt,name=type,proto3,enum=exchange.v1.OrderType" json:"type,omitempty"`
+	Price   int64                  `protobuf:"varint,6,opt,name=price,proto3" json:"price,omitempty"`
+	Qty     int64                  `protobuf:"varint,7,opt,name=qty,proto3" json:"qty,omitempty"`
+	Filled  int64                  `protobuf:"varint,8,opt,name=filled,proto3" json:"filled,omitempty"`
+	Status  OrderStatus            `protobuf:"varint,9,opt,name=status,proto3,enum=exchange.v1.OrderStatus" json:"status,omitempty"`
+	// Why the order was rejected or cancelled.
+	Reason        string `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderChanged) Reset() {
+	*x = OrderChanged{}
+	mi := &file_exchange_v1_events_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderChanged) ProtoMessage() {}
+
+func (x *OrderChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderChanged.ProtoReflect.Descriptor instead.
+func (*OrderChanged) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *OrderChanged) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+func (x *OrderChanged) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *OrderChanged) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *OrderChanged) GetSide() Side {
+	if x != nil {
+		return x.Side
+	}
+	return Side_SIDE_UNSPECIFIED
+}
+
+func (x *OrderChanged) GetType() OrderType {
+	if x != nil {
+		return x.Type
+	}
+	return OrderType_ORDER_TYPE_UNSPECIFIED
+}
+
+func (x *OrderChanged) GetPrice() int64 {
+	if x != nil {
+		return x.Price
+	}
+	return 0
+}
+
+func (x *OrderChanged) GetQty() int64 {
+	if x != nil {
+		return x.Qty
+	}
+	return 0
+}
+
+func (x *OrderChanged) GetFilled() int64 {
+	if x != nil {
+		return x.Filled
+	}
+	return 0
+}
+
+func (x *OrderChanged) GetStatus() OrderStatus {
+	if x != nil {
+		return x.Status
+	}
+	return OrderStatus_ORDER_STATUS_UNSPECIFIED
+}
+
+func (x *OrderChanged) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 var File_exchange_v1_events_proto protoreflect.FileDescriptor
 
 const file_exchange_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"\x18exchange/v1/events.proto\x12\vexchange.v1\"^\n" +
+	"\x18exchange/v1/events.proto\x12\vexchange.v1\"\xa5\x02\n" +
 	"\aCommand\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x120\n" +
-	"\adeposit\x18\x02 \x01(\v2\x14.exchange.v1.DepositH\x00R\adepositB\b\n" +
+	"\adeposit\x18\x02 \x01(\v2\x14.exchange.v1.DepositH\x00R\adeposit\x12:\n" +
+	"\vplace_order\x18\x03 \x01(\v2\x17.exchange.v1.PlaceOrderH\x00R\n" +
+	"placeOrder\x12=\n" +
+	"\fcancel_order\x18\x04 \x01(\v2\x18.exchange.v1.CancelOrderH\x00R\vcancelOrder\x12J\n" +
+	"\x11cancel_all_orders\x18\x05 \x01(\v2\x1c.exchange.v1.CancelAllOrdersH\x00R\x0fcancelAllOrdersB\b\n" +
 	"\x06action\"@\n" +
 	"\aDeposit\x12\x1d\n" +
 	"\n" +
 	"deposit_id\x18\x01 \x01(\tR\tdepositId\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amount\"t\n" +
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\xba\x01\n" +
+	"\n" +
+	"PlaceOrder\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x16\n" +
+	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12%\n" +
+	"\x04side\x18\x03 \x01(\x0e2\x11.exchange.v1.SideR\x04side\x12*\n" +
+	"\x04type\x18\x04 \x01(\x0e2\x16.exchange.v1.OrderTypeR\x04type\x12\x14\n" +
+	"\x05price\x18\x05 \x01(\x03R\x05price\x12\x10\n" +
+	"\x03qty\x18\x06 \x01(\x03R\x03qty\"(\n" +
+	"\vCancelOrder\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\")\n" +
+	"\x0fCancelAllOrders\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\"t\n" +
 	"\x06Events\x12%\n" +
 	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x12\x17\n" +
 	"\atime_ms\x18\x02 \x01(\x03R\x06timeMs\x12*\n" +
-	"\x06events\x18\x03 \x03(\v2\x12.exchange.v1.EventR\x06events\"\xac\x02\n" +
+	"\x06events\x18\x03 \x03(\v2\x12.exchange.v1.EventR\x06events\"\xee\x02\n" +
 	"\x05Event\x12I\n" +
 	"\x10command_rejected\x18\x01 \x01(\v2\x1c.exchange.v1.CommandRejectedH\x00R\x0fcommandRejected\x12L\n" +
 	"\x11deposit_completed\x18\x02 \x01(\v2\x1d.exchange.v1.DepositCompletedH\x00R\x10depositCompleted\x12F\n" +
 	"\x0faccount_changed\x18\x03 \x01(\v2\x1b.exchange.v1.AccountChangedH\x00R\x0eaccountChanged\x12:\n" +
 	"\vmoney_moved\x18\x04 \x01(\v2\x17.exchange.v1.MoneyMovedH\x00R\n" +
-	"moneyMovedB\x06\n" +
+	"moneyMoved\x12@\n" +
+	"\rorder_changed\x18\x05 \x01(\v2\x19.exchange.v1.OrderChangedH\x00R\forderChangedB\x06\n" +
 	"\x04kind\"a\n" +
 	"\x0fCommandRejected\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
@@ -664,7 +1194,34 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\aentries\x18\x02 \x03(\v2\x18.exchange.v1.LedgerEntryR\aentries\"?\n" +
 	"\vLedgerEntry\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amountB,Z*crypto-exchange/gen/exchange/v1;exchangev1b\x06proto3"
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\xb7\x02\n" +
+	"\fOrderChanged\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06symbol\x18\x03 \x01(\tR\x06symbol\x12%\n" +
+	"\x04side\x18\x04 \x01(\x0e2\x11.exchange.v1.SideR\x04side\x12*\n" +
+	"\x04type\x18\x05 \x01(\x0e2\x16.exchange.v1.OrderTypeR\x04type\x12\x14\n" +
+	"\x05price\x18\x06 \x01(\x03R\x05price\x12\x10\n" +
+	"\x03qty\x18\a \x01(\x03R\x03qty\x12\x16\n" +
+	"\x06filled\x18\b \x01(\x03R\x06filled\x120\n" +
+	"\x06status\x18\t \x01(\x0e2\x18.exchange.v1.OrderStatusR\x06status\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason*9\n" +
+	"\x04Side\x12\x14\n" +
+	"\x10SIDE_UNSPECIFIED\x10\x00\x12\f\n" +
+	"\bSIDE_BUY\x10\x01\x12\r\n" +
+	"\tSIDE_SELL\x10\x02*T\n" +
+	"\tOrderType\x12\x1a\n" +
+	"\x16ORDER_TYPE_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10ORDER_TYPE_LIMIT\x10\x01\x12\x15\n" +
+	"\x11ORDER_TYPE_MARKET\x10\x02*\xb5\x01\n" +
+	"\vOrderStatus\x12\x1c\n" +
+	"\x18ORDER_STATUS_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11ORDER_STATUS_OPEN\x10\x01\x12!\n" +
+	"\x1dORDER_STATUS_PARTIALLY_FILLED\x10\x02\x12\x17\n" +
+	"\x13ORDER_STATUS_FILLED\x10\x03\x12\x1a\n" +
+	"\x16ORDER_STATUS_CANCELLED\x10\x04\x12\x19\n" +
+	"\x15ORDER_STATUS_REJECTED\x10\x05B,Z*crypto-exchange/gen/exchange/v1;exchangev1b\x06proto3"
 
 var (
 	file_exchange_v1_events_proto_rawDescOnce sync.Once
@@ -678,31 +1235,48 @@ func file_exchange_v1_events_proto_rawDescGZIP() []byte {
 	return file_exchange_v1_events_proto_rawDescData
 }
 
-var file_exchange_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_exchange_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_exchange_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_exchange_v1_events_proto_goTypes = []any{
-	(*Command)(nil),          // 0: exchange.v1.Command
-	(*Deposit)(nil),          // 1: exchange.v1.Deposit
-	(*Events)(nil),           // 2: exchange.v1.Events
-	(*Event)(nil),            // 3: exchange.v1.Event
-	(*CommandRejected)(nil),  // 4: exchange.v1.CommandRejected
-	(*DepositCompleted)(nil), // 5: exchange.v1.DepositCompleted
-	(*AccountChanged)(nil),   // 6: exchange.v1.AccountChanged
-	(*MoneyMoved)(nil),       // 7: exchange.v1.MoneyMoved
-	(*LedgerEntry)(nil),      // 8: exchange.v1.LedgerEntry
+	(Side)(0),                // 0: exchange.v1.Side
+	(OrderType)(0),           // 1: exchange.v1.OrderType
+	(OrderStatus)(0),         // 2: exchange.v1.OrderStatus
+	(*Command)(nil),          // 3: exchange.v1.Command
+	(*Deposit)(nil),          // 4: exchange.v1.Deposit
+	(*PlaceOrder)(nil),       // 5: exchange.v1.PlaceOrder
+	(*CancelOrder)(nil),      // 6: exchange.v1.CancelOrder
+	(*CancelAllOrders)(nil),  // 7: exchange.v1.CancelAllOrders
+	(*Events)(nil),           // 8: exchange.v1.Events
+	(*Event)(nil),            // 9: exchange.v1.Event
+	(*CommandRejected)(nil),  // 10: exchange.v1.CommandRejected
+	(*DepositCompleted)(nil), // 11: exchange.v1.DepositCompleted
+	(*AccountChanged)(nil),   // 12: exchange.v1.AccountChanged
+	(*MoneyMoved)(nil),       // 13: exchange.v1.MoneyMoved
+	(*LedgerEntry)(nil),      // 14: exchange.v1.LedgerEntry
+	(*OrderChanged)(nil),     // 15: exchange.v1.OrderChanged
 }
 var file_exchange_v1_events_proto_depIdxs = []int32{
-	1, // 0: exchange.v1.Command.deposit:type_name -> exchange.v1.Deposit
-	3, // 1: exchange.v1.Events.events:type_name -> exchange.v1.Event
-	4, // 2: exchange.v1.Event.command_rejected:type_name -> exchange.v1.CommandRejected
-	5, // 3: exchange.v1.Event.deposit_completed:type_name -> exchange.v1.DepositCompleted
-	6, // 4: exchange.v1.Event.account_changed:type_name -> exchange.v1.AccountChanged
-	7, // 5: exchange.v1.Event.money_moved:type_name -> exchange.v1.MoneyMoved
-	8, // 6: exchange.v1.MoneyMoved.entries:type_name -> exchange.v1.LedgerEntry
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	4,  // 0: exchange.v1.Command.deposit:type_name -> exchange.v1.Deposit
+	5,  // 1: exchange.v1.Command.place_order:type_name -> exchange.v1.PlaceOrder
+	6,  // 2: exchange.v1.Command.cancel_order:type_name -> exchange.v1.CancelOrder
+	7,  // 3: exchange.v1.Command.cancel_all_orders:type_name -> exchange.v1.CancelAllOrders
+	0,  // 4: exchange.v1.PlaceOrder.side:type_name -> exchange.v1.Side
+	1,  // 5: exchange.v1.PlaceOrder.type:type_name -> exchange.v1.OrderType
+	9,  // 6: exchange.v1.Events.events:type_name -> exchange.v1.Event
+	10, // 7: exchange.v1.Event.command_rejected:type_name -> exchange.v1.CommandRejected
+	11, // 8: exchange.v1.Event.deposit_completed:type_name -> exchange.v1.DepositCompleted
+	12, // 9: exchange.v1.Event.account_changed:type_name -> exchange.v1.AccountChanged
+	13, // 10: exchange.v1.Event.money_moved:type_name -> exchange.v1.MoneyMoved
+	15, // 11: exchange.v1.Event.order_changed:type_name -> exchange.v1.OrderChanged
+	14, // 12: exchange.v1.MoneyMoved.entries:type_name -> exchange.v1.LedgerEntry
+	0,  // 13: exchange.v1.OrderChanged.side:type_name -> exchange.v1.Side
+	1,  // 14: exchange.v1.OrderChanged.type:type_name -> exchange.v1.OrderType
+	2,  // 15: exchange.v1.OrderChanged.status:type_name -> exchange.v1.OrderStatus
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_exchange_v1_events_proto_init() }
@@ -712,25 +1286,30 @@ func file_exchange_v1_events_proto_init() {
 	}
 	file_exchange_v1_events_proto_msgTypes[0].OneofWrappers = []any{
 		(*Command_Deposit)(nil),
+		(*Command_PlaceOrder)(nil),
+		(*Command_CancelOrder)(nil),
+		(*Command_CancelAllOrders)(nil),
 	}
-	file_exchange_v1_events_proto_msgTypes[3].OneofWrappers = []any{
+	file_exchange_v1_events_proto_msgTypes[6].OneofWrappers = []any{
 		(*Event_CommandRejected)(nil),
 		(*Event_DepositCompleted)(nil),
 		(*Event_AccountChanged)(nil),
 		(*Event_MoneyMoved)(nil),
+		(*Event_OrderChanged)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_exchange_v1_events_proto_rawDesc), len(file_exchange_v1_events_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   9,
+			NumEnums:      3,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_exchange_v1_events_proto_goTypes,
 		DependencyIndexes: file_exchange_v1_events_proto_depIdxs,
+		EnumInfos:         file_exchange_v1_events_proto_enumTypes,
 		MessageInfos:      file_exchange_v1_events_proto_msgTypes,
 	}.Build()
 	File_exchange_v1_events_proto = out.File

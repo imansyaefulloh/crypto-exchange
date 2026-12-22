@@ -7,6 +7,7 @@ import (
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/engine/runner"
+	"crypto-exchange/internal/markets"
 	"crypto-exchange/internal/platform"
 )
 
@@ -33,7 +34,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	}
 
 	r := runner.New(runner.Config{
-		Brokers: brokers, Topics: topics,
+		Brokers: brokers, Topics: topics, Markets: markets.Default(),
 		Store: runner.Store{Dir: snapshotDir}, SnapshotEvery: time.Duration(snapshotSeconds) * time.Second,
 		Log: s.Log, Tracer: s.Tracer,
 	})

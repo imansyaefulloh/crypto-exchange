@@ -27,6 +27,7 @@ const publishTimeout = 8 * time.Second
 type Config struct {
 	Brokers string
 	Topics  platform.Topics
+	Markets []engine.Market
 	Store   Store
 	// SnapshotEvery is the time between two snapshots.
 	SnapshotEvery time.Duration

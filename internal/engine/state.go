@@ -19,11 +19,18 @@ type state struct {
 	DepositIDs recentIDs `json:"deposit_ids"`
 	// House holds the balances of the exchange's own ledger accounts.
 	House map[string]fixed.USDT `json:"house"`
+	// Markets holds one entry per symbol.
+	Markets map[string]*market `json:"markets"`
+	// Orders finds every resting order by its id.
+	Orders openOrders `json:"orders"`
+	// OrderIDs are the orders of the last ten minutes, finished or not.
+	OrderIDs recentIDs `json:"order_ids"`
 }
 
 func newState() state {
 	return state{
 		LastCommand: -1, Accounts: map[string]*account{}, DepositIDs: newRecentIDs(), House: map[string]fixed.USDT{},
+		Markets: map[string]*market{}, Orders: openOrders{}, OrderIDs: newRecentIDs(),
 	}
 }
 
@@ -31,6 +38,15 @@ func newState() state {
 type account struct {
 	Available fixed.USDT `json:"available"` // can be used now
 	InOrders  fixed.USDT `json:"in_orders"` // reserved for open orders
+	// Holdings holds one entry for each market that the user has used.
+	Holdings map[string]*holding `json:"holdings,omitempty"`
+}
+
+// holding is what one user has in one market.
+type holding struct {
+	Leverage int64 `json:"leverage"`
+
+	orders []*order // resting, oldest first
 }
 
 // AccountView is a copy of an account, safe to keep.
@@ -45,7 +61,7 @@ func (e *Engine) Account(userID string) AccountView {
 	if !ok {
 		return AccountView{}
 	}
-	return AccountView(*a)
+	return AccountView{Available: a.Available, InOrders: a.InOrders}
 }
 
 // Balances returns what every ledger account should contain now, sorted by
@@ -65,7 +81,8 @@ func (e *Engine) Balances() []*exchangev1.LedgerEntry {
 	return entries
 }
 
-func (e *Engine) emitAccount(userID string, a *account) {
+func (e *Engine) emitAccount(userID string) {
+	a := e.Accounts[userID]
 	e.emit(&exchangev1.Event{Kind: &exchangev1.Event_AccountChanged{AccountChanged: &exchangev1.AccountChanged{
 		UserId: userID, Available: int64(a.Available), InOrders: int64(a.InOrders),
 	}}})
