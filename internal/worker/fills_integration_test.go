@@ -14,6 +14,7 @@ import (
 	"crypto-exchange/gen/db"
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/engine"
+	"crypto-exchange/internal/engine/runner"
 	"crypto-exchange/internal/ledger"
 	"crypto-exchange/internal/markets"
 	"crypto-exchange/internal/platform"
@@ -62,7 +63,7 @@ func (x *exchange) limit(user uuid.UUID, side exchangev1.Side, price, qty int64)
 // checkLedger compares the engine with the ledger, like the reconciler does.
 func (x *exchange) checkLedger(when string) {
 	x.t.Helper()
-	problems, err := ledger.Compare(x.t.Context(), x.pool, x.engine.Offset(), x.engine.Balances())
+	problems, err := ledger.Compare(x.t.Context(), x.pool, runner.Balances(x.engine))
 	if err != nil {
 		x.t.Fatal(err)
 	}

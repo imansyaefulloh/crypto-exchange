@@ -16,8 +16,8 @@ import (
 // Compare checks the ledger against the balances that the engine had right
 // after one command. The ledger must already contain that command. It returns a
 // description of every difference and never changes anything.
-func Compare(ctx context.Context, pool *pgxpool.Pool, commandOffset int64, engine []*exchangev1.LedgerEntry) ([]string, error) {
-	rows, err := db.New(pool).BalancesAt(ctx, commandOffset)
+func Compare(ctx context.Context, pool *pgxpool.Pool, engine *exchangev1.GetBalancesResponse) ([]string, error) {
+	rows, err := db.New(pool).BalancesAt(ctx, engine.GetCommandOffset())
 	if err != nil {
 		return nil, fmt.Errorf("read balances: %w", err)
 	}
@@ -28,7 +28,7 @@ func Compare(ctx context.Context, pool *pgxpool.Pool, commandOffset int64, engin
 		accounts[row.Name] = pair{ledger: row.Balance}
 		sum += row.Balance
 	}
-	for _, e := range engine {
+	for _, e := range engine.GetBalances() {
 		p := accounts[e.GetAccount()]
 		p.engine = e.GetAmount()
 		accounts[e.GetAccount()] = p
@@ -43,8 +43,23 @@ func Compare(ctx context.Context, pool *pgxpool.Pool, commandOffset int64, engin
 			problems = append(problems, fmt.Sprintf("%s: ledger %d, engine %d", name, p.ledger, p.engine))
 		}
 	}
+
+	// A profit that somebody has taken is still missing in the open positions on
+	// the other side. Together they are always zero.
+	var unrealized int64
+	for _, o := range engine.GetOpenInterest() {
+		unrealized += o.GetUnrealizedPnl()
+		if o.GetLong() != o.GetShort() {
+			problems = append(problems, fmt.Sprintf("%s: %d lots long, %d short", o.GetSymbol(), o.GetLong(), o.GetShort()))
+		}
+	}
+	if clearing := accounts[clearingAccount].ledger; clearing != unrealized {
+		problems = append(problems, fmt.Sprintf("%s: ledger %d, open positions %d", clearingAccount, clearing, unrealized))
+	}
 	return problems, nil
 }
+
+const clearingAccount = "house:pnl_clearing"
 
 // Verify adds up every entry and compares the result with the stored balances.
 // It reads the complete history, so run it rarely.

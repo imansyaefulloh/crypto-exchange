@@ -650,10 +650,10 @@ Check the engine against every rule that must always hold, and compare full runs
 
 Add ledger checks 2 and 3 now that positions exist.
 
-- [ ] **T45 done**
-  - [ ] Long and short quantities are compared in each market
-  - [ ] Clearing is compared with total unrealized profit and loss at the same offset
-  - [ ] A deliberate mismatch in either check is reported
+- [x] **T45 done**
+  - [x] Long and short quantities are compared in each market
+  - [x] Clearing is compared with total unrealized profit and loss at the same offset
+  - [x] A deliberate mismatch in either check is reported
 - **Verify:** `go test -tags=integration ./internal/ledger/...`
 - **Depends on:** T28, T38
 - **Size:** S

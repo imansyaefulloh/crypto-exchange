@@ -59,6 +59,15 @@ message GetBalancesResponse {
   int64 command_offset = 1;
   // Sorted by account. Empty accounts are left out.
   repeated LedgerEntry balances = 2;
+  repeated OpenInterest open_interest = 3;
+}
+
+// OpenInterest adds up all positions of one market.
+message OpenInterest {
+  string symbol = 1;
+  int64 long = 2;
+  int64 short = 3;
+  int64 unrealized_pnl = 4;
 }
 
 message GetMarketsRequest {}

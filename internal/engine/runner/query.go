@@ -53,12 +53,21 @@ func (s QueryServer) GetAccount(ctx context.Context, req *exchangev1.GetAccountR
 	return resp, nil
 }
 
+// Balances is what GetBalances returns for one engine.
+func Balances(e *engine.Engine) *exchangev1.GetBalancesResponse {
+	resp := &exchangev1.GetBalancesResponse{CommandOffset: e.Offset(), Balances: e.Balances()}
+	for _, o := range e.OpenInterest() {
+		resp.OpenInterest = append(resp.OpenInterest, &exchangev1.OpenInterest{
+			Symbol: o.Symbol, Long: int64(o.Long), Short: int64(o.Short), UnrealizedPnl: int64(o.PnL),
+		})
+	}
+	return resp
+}
+
 // GetBalances returns what every ledger account should contain.
 func (s QueryServer) GetBalances(ctx context.Context, _ *exchangev1.GetBalancesRequest) (*exchangev1.GetBalancesResponse, error) {
-	resp := &exchangev1.GetBalancesResponse{}
-	err := s.Runner.Query(ctx, func(e *engine.Engine) {
-		resp.CommandOffset, resp.Balances = e.Offset(), e.Balances()
-	})
+	var resp *exchangev1.GetBalancesResponse
+	err := s.Runner.Query(ctx, func(e *engine.Engine) { resp = Balances(e) })
 	if err != nil {
 		return nil, status.FromContextError(err).Err()
 	}

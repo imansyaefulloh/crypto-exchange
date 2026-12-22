@@ -78,7 +78,7 @@ func (r *Reconciler) Check(ctx context.Context) error {
 	if err := r.waitFor(ctx, want.GetCommandOffset()); err != nil {
 		return err
 	}
-	problems, err := ledger.Compare(ctx, r.db, want.GetCommandOffset(), want.GetBalances())
+	problems, err := ledger.Compare(ctx, r.db, want)
 	if err != nil {
 		return err
 	}

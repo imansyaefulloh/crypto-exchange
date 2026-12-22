@@ -74,3 +74,30 @@ func marketUses(a *account) []MarketUse {
 	}
 	return uses
 }
+
+// OpenInterest adds up all positions of one market. Both sides must be equal,
+// because every trade has a buyer and a seller.
+type OpenInterest struct {
+	Symbol      string
+	Long, Short fixed.Qty
+	PnL         fixed.USDT
+}
+
+// OpenInterest returns the totals of all markets, sorted by symbol.
+func (e *Engine) OpenInterest() []OpenInterest {
+	totals := make([]OpenInterest, 0, len(e.Markets))
+	for _, symbol := range slices.Sorted(maps.Keys(e.Markets)) {
+		total := OpenInterest{Symbol: symbol}
+		for _, a := range e.Accounts {
+			h := a.Holdings[symbol]
+			if h == nil {
+				continue
+			}
+			total.Long += max(h.Position.Size, 0)
+			total.Short += max(-h.Position.Size, 0)
+			total.PnL += h.Position.pnl(e.Markets[symbol].Mark)
+		}
+		totals = append(totals, total)
+	}
+	return totals
+}
