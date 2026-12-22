@@ -128,10 +128,10 @@ Add the verify and resend endpoints.
 
 Connect registration, verification, and resend to the API.
 
-- [ ] **T09 done**
-  - [ ] A visitor can go from the form to a verified account
-  - [ ] Forms show useful errors and work by keyboard
-  - [ ] An expired link offers a resend button
+- [x] **T09 done**
+  - [x] A visitor can go from the form to a verified account
+  - [x] Forms show useful errors and work by keyboard
+  - [x] An expired link offers a resend button
 - **Verify:** `npm --prefix web test -- --run`; then register through the browser
 - **Depends on:** T08, T03
 - **Size:** M

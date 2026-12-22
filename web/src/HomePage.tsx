@@ -1,17 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchReadiness } from './lib/api'
 
-export function App() {
+export function HomePage() {
   return (
-    <>
-      <p role="note" className="bg-accent px-4 py-1 text-center text-sm font-medium text-black">
-        Prices and money here are simulated. Nothing on this site is real.
-      </p>
-      <main className="mx-auto max-w-2xl p-6">
-        <h1 className="text-2xl font-semibold">Crypto Exchange Simulation</h1>
-        <ApiStatus />
-      </main>
-    </>
+    <section className="mx-auto mt-10 max-w-2xl">
+      <h1 className="text-2xl font-semibold">Practice futures trading without risk</h1>
+      <ApiStatus />
+    </section>
   )
 }
 
