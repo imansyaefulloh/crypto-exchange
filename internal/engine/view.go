@@ -58,3 +58,19 @@ func (p position) liquidationPrice(maintenance fixed.PPM) fixed.Price {
 	}
 	return fixed.Price(mulCeil(int64(p.EntryCost+p.Margin), fixed.PPMScale, perTick*int64(fixed.PPMScale+maintenance)))
 }
+
+// MarketUse is what a user has set up in one market.
+type MarketUse struct {
+	Symbol     string
+	Leverage   int64
+	OpenOrders int
+}
+
+func marketUses(a *account) []MarketUse {
+	var uses []MarketUse
+	for _, symbol := range slices.Sorted(maps.Keys(a.Holdings)) {
+		h := a.Holdings[symbol]
+		uses = append(uses, MarketUse{symbol, h.Leverage, len(h.orders)})
+	}
+	return uses
+}

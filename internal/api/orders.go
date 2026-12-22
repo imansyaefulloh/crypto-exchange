@@ -20,6 +20,7 @@ type tradingService interface {
 	Place(ctx context.Context, userID uuid.UUID, o trading.NewOrder, key string) (uuid.UUID, error)
 	Cancel(ctx context.Context, userID, orderID uuid.UUID) error
 	CancelAll(ctx context.Context, userID uuid.UUID, symbol string) error
+	SetLeverage(ctx context.Context, userID uuid.UUID, symbol string, leverage int64) error
 	Orders(ctx context.Context, userID uuid.UUID, f trading.OrderFilter) ([]db.Order, error)
 	Fills(ctx context.Context, userID uuid.UUID, symbol string, before int64) ([]db.Fill, error)
 	Markets(ctx context.Context) ([]*exchangev1.Market, error)
@@ -35,11 +36,12 @@ type tradingHandlers struct {
 
 func (h tradingHandlers) place(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Symbol   string `json:"symbol"`
-		Side     string `json:"side"`
-		Type     string `json:"type"`
-		Price    string `json:"price"`
-		Quantity string `json:"quantity"`
+		Symbol     string `json:"symbol"`
+		Side       string `json:"side"`
+		Type       string `json:"type"`
+		Price      string `json:"price"`
+		Quantity   string `json:"quantity"`
+		ReduceOnly bool   `json:"reduce_only"`
 	}
 	user := currentUser(r.Context())
 	if !h.limits.check(w, r, limitOrder, user.ID.String()) {
@@ -51,6 +53,7 @@ func (h tradingHandlers) place(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := h.trading.Place(r.Context(), user.ID, trading.NewOrder{
 		Symbol: body.Symbol, Side: body.Side, Type: body.Type, Price: body.Price, Qty: body.Quantity,
+		ReduceOnly: body.ReduceOnly,
 	}, key)
 	if err != nil {
 		h.fail(w, r, err)
@@ -91,17 +94,33 @@ func (h tradingHandlers) cancelAll(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, statusBody{"pending"})
 }
 
+func (h tradingHandlers) setLeverage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Leverage int64 `json:"leverage"`
+	}
+	user := currentUser(r.Context())
+	if !h.limits.check(w, r, limitOrder, user.ID.String()) || !readJSON(w, r, &body) {
+		return
+	}
+	if err := h.trading.SetLeverage(r.Context(), user.ID, chi.URLParam(r, "symbol"), body.Leverage); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, statusBody{"pending"})
+}
+
 type orderBody struct {
-	ID        string    `json:"id"`
-	Symbol    string    `json:"symbol"`
-	Side      string    `json:"side"`
-	Type      string    `json:"type"`
-	Price     string    `json:"price"`
-	Quantity  string    `json:"quantity"`
-	Filled    string    `json:"filled"`
-	Status    string    `json:"status"`
-	Reason    string    `json:"reason"`
-	CreatedAt time.Time `json:"created_at"`
+	ID         string    `json:"id"`
+	Symbol     string    `json:"symbol"`
+	Side       string    `json:"side"`
+	Type       string    `json:"type"`
+	Price      string    `json:"price"`
+	Quantity   string    `json:"quantity"`
+	Filled     string    `json:"filled"`
+	Status     string    `json:"status"`
+	Reason     string    `json:"reason"`
+	ReduceOnly bool      `json:"reduce_only"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 func (h tradingHandlers) list(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +150,7 @@ func (h tradingHandlers) list(w http.ResponseWriter, r *http.Request) {
 		m := markets[o.Symbol]
 		p.Items = append(p.Items, orderBody{
 			ID: o.ID.String(), Symbol: o.Symbol, Side: o.Side, Type: o.Type, Price: priceText(m, o.Price),
-			Quantity: qtyText(m, o.Qty), Filled: qtyText(m, o.Filled), Status: o.Status, Reason: o.Reason, CreatedAt: o.CreatedAt,
+			Quantity: qtyText(m, o.Qty), Filled: qtyText(m, o.Filled), Status: o.Status, Reason: o.Reason, ReduceOnly: o.ReduceOnly, CreatedAt: o.CreatedAt,
 		})
 	}
 	if len(orders) == trading.PageSize {
@@ -172,6 +191,10 @@ func (h tradingHandlers) fail(w http.ResponseWriter, r *http.Request, err error)
 			"The quantity must be a multiple of the market's quantity step, and not above its maximum.")
 	case errors.Is(err, trading.ErrOrder):
 		writeError(w, r, http.StatusUnprocessableEntity, "invalid_order", "The side must be buy or sell, and the type limit or market.")
+	case errors.Is(err, trading.ErrLeverage):
+		writeError(w, r, http.StatusUnprocessableEntity, "invalid_leverage", "Choose a whole number from 1 to the market's maximum.")
+	case errors.Is(err, trading.ErrLeverageInUse):
+		writeError(w, r, http.StatusConflict, "leverage_in_use", "Close your position and cancel your orders in this market first.")
 	case errors.Is(err, trading.ErrKeyReused):
 		writeError(w, r, http.StatusUnprocessableEntity, "idempotency_key_reused", "This Idempotency-Key was used for another order.")
 	case errors.Is(err, trading.ErrUnavailable):

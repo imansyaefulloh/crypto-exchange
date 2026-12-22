@@ -13,7 +13,7 @@ import (
 )
 
 const listOpenOrders = `-- name: ListOpenOrders :many
-SELECT id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at FROM orders
+SELECT id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at, reduce_only FROM orders
 WHERE user_id = $1 AND status IN ('open', 'partially_filled')
   AND ($2::text = '' OR symbol = $2) AND id < $3
 ORDER BY id DESC LIMIT $4
@@ -54,6 +54,7 @@ func (q *Queries) ListOpenOrders(ctx context.Context, arg ListOpenOrdersParams) 
 			&i.CommandOffset,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ReduceOnly,
 		); err != nil {
 			return nil, err
 		}
@@ -66,7 +67,7 @@ func (q *Queries) ListOpenOrders(ctx context.Context, arg ListOpenOrdersParams) 
 }
 
 const listOrders = `-- name: ListOrders :many
-SELECT id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at FROM orders
+SELECT id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at, reduce_only FROM orders
 WHERE user_id = $1 AND ($2::text = '' OR symbol = $2) AND id < $3
 ORDER BY id DESC LIMIT $4
 `
@@ -106,6 +107,7 @@ func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]Order
 			&i.CommandOffset,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ReduceOnly,
 		); err != nil {
 			return nil, err
 		}
@@ -118,8 +120,8 @@ func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]Order
 }
 
 const saveOrder = `-- name: SaveOrder :exec
-INSERT INTO orders (id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+INSERT INTO orders (id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, reduce_only, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
 ON CONFLICT (id) DO UPDATE
 SET qty = excluded.qty, filled = excluded.filled, status = excluded.status, reason = excluded.reason,
     command_offset = excluded.command_offset, updated_at = excluded.updated_at
@@ -138,6 +140,7 @@ type SaveOrderParams struct {
 	Status        string
 	Reason        string
 	CommandOffset int64
+	ReduceOnly    bool
 	At            time.Time
 }
 
@@ -154,6 +157,7 @@ func (q *Queries) SaveOrder(ctx context.Context, arg SaveOrderParams) error {
 		arg.Status,
 		arg.Reason,
 		arg.CommandOffset,
+		arg.ReduceOnly,
 		arg.At,
 	)
 	return err

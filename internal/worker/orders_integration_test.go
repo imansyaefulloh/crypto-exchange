@@ -25,7 +25,7 @@ func TestSave_OrdersKeepTheirNewestState(t *testing.T) {
 	change := func(id, user uuid.UUID, symbol string, status exchangev1.OrderStatus, reason string) *exchangev1.Event {
 		return &exchangev1.Event{Kind: &exchangev1.Event_OrderChanged{OrderChanged: &exchangev1.OrderChanged{
 			OrderId: id.String(), UserId: user.String(), Symbol: symbol, Side: exchangev1.Side_SIDE_BUY,
-			Type: exchangev1.OrderType_ORDER_TYPE_LIMIT, Price: 5, Qty: 7, Status: status, Reason: reason,
+			Type: exchangev1.OrderType_ORDER_TYPE_LIMIT, Price: 5, Qty: 7, Status: status, Reason: reason, ReduceOnly: reason == "",
 		}}}
 	}
 	const (
@@ -66,6 +66,9 @@ func TestSave_OrdersKeepTheirNewestState(t *testing.T) {
 				t.Errorf("%s: got %q, want %q", name, got[i], want[i])
 			}
 		}
+	}
+	if orders, err := s.Orders(t.Context(), ana, trading.OrderFilter{Before: uuid.Max(), OpenOnly: true}); err != nil || !orders[0].ReduceOnly {
+		t.Errorf("open order = %+v, %v; want a reduce-only order", orders, err)
 	}
 	c, o, r := first.String()+" cancelled cancelled_by_user", second.String()+" open ", rejected.String()+" rejected price_band"
 	check("all", trading.OrderFilter{Before: uuid.Max()}, r, o, c)

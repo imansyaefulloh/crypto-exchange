@@ -15,6 +15,7 @@ message Command {
     PlaceOrder place_order = 3;
     CancelOrder cancel_order = 4;
     CancelAllOrders cancel_all_orders = 5;
+    SetLeverage set_leverage = 6;
   }
 }
 
@@ -41,10 +42,17 @@ message PlaceOrder {
   string symbol = 2;
   Side side = 3;
   OrderType type = 4;
-  // In ticks, the smallest price step of the market.
+  // In ticks, the smallest price step of the market. Market orders have none.
   int64 price = 5;
   // In lots, the smallest quantity step of the market.
   int64 qty = 6;
+  // The order may only shrink a position.
+  bool reduce_only = 7;
+}
+
+message SetLeverage {
+  string symbol = 1;
+  int64 leverage = 2;
 }
 
 message CancelOrder {
@@ -75,6 +83,7 @@ message Event {
     OrderChanged order_changed = 5;
     Trade trade = 6;
     PositionChanged position_changed = 7;
+    LeverageChanged leverage_changed = 8;
   }
 }
 
@@ -133,6 +142,7 @@ message OrderChanged {
   OrderStatus status = 9;
   // Why the order was rejected or cancelled.
   string reason = 10;
+  bool reduce_only = 11;
 }
 
 // Trade happens when an incoming order (the taker) meets a resting one (the
@@ -165,4 +175,10 @@ message PositionChanged {
   int64 size = 3;
   int64 entry_cost = 4;
   int64 margin = 5;
+}
+
+message LeverageChanged {
+  string user_id = 1;
+  string symbol = 2;
+  int64 leverage = 3;
 }

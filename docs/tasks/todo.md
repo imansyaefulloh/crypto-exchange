@@ -585,10 +585,10 @@ Module: `trading` · Tag: `slice-09-market-orders`
 
 Fill immediately within the price band and cancel the rest.
 
-- [ ] **T40 done**
-  - [ ] Fills never go beyond the price band
-  - [ ] An empty book cancels the order and releases its full reserve
-  - [ ] A sell reserves enough when the best bid is above its band price
+- [x] **T40 done**
+  - [x] Fills never go beyond the price band
+  - [x] An empty book cancels the order and releases its full reserve
+  - [x] A sell reserves enough when the best bid is above its band price
 - **Verify:** `go test ./internal/engine ./internal/api/...`
 - **Depends on:** T37
 - **Size:** S
@@ -598,10 +598,10 @@ Fill immediately within the price band and cancel the rest.
 
 Allow orders that can only shrink a position and need no free margin.
 
-- [ ] **T41 done**
-  - [ ] A reduce-only order never increases or flips a position
-  - [ ] When the position shrinks, the newest reduce-only orders are trimmed first
-  - [ ] A user with no available balance can still close a position
+- [x] **T41 done**
+  - [x] A reduce-only order never increases or flips a position
+  - [x] When the position shrinks, the newest reduce-only orders are trimmed first
+  - [x] A user with no available balance can still close a position
 - **Verify:** `go test ./internal/engine ./internal/api/...`
 - **Depends on:** T40
 - **Size:** S
@@ -611,10 +611,10 @@ Allow orders that can only shrink a position and need no free margin.
 
 Set leverage from 1x to 50x for each user and market.
 
-- [ ] **T42 done**
-  - [ ] The new value applies to the next order
-  - [ ] The change is rejected while a position or open order exists
-  - [ ] Values outside 1x to 50x are rejected
+- [x] **T42 done**
+  - [x] The new value applies to the next order
+  - [x] The change is rejected while a position or open order exists
+  - [x] Values outside 1x to 50x are rejected
 - **Verify:** `go test ./internal/engine ./internal/api/...`
 - **Depends on:** T36, T32
 - **Size:** S

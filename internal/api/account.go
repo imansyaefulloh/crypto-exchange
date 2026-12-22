@@ -27,7 +27,12 @@ func (h accountHandlers) balance(w http.ResponseWriter, r *http.Request) {
 		InOrders    string         `json:"in_orders"`
 		InPositions string         `json:"in_positions"`
 		Positions   []positionBody `json:"positions"`
-	}{Available: b.Available.String(), InOrders: b.InOrders.String(), Positions: make([]positionBody, 0, len(b.Positions))}
+		// Leverage by market, only where the user has used it.
+		Leverage map[string]int64 `json:"leverage"`
+	}{Available: b.Available.String(), InOrders: b.InOrders.String(), Positions: make([]positionBody, 0, len(b.Positions)), Leverage: map[string]int64{}}
+	for _, m := range b.Markets {
+		body.Leverage[m.GetSymbol()] = m.GetLeverage()
+	}
 	var margins fixed.USDT
 	for _, p := range b.Positions {
 		margins += fixed.USDT(p.GetMargin())

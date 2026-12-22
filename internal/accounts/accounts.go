@@ -15,6 +15,7 @@ type Balance struct {
 	Available fixed.USDT
 	InOrders  fixed.USDT
 	Positions []*exchangev1.Position
+	Markets   []*exchangev1.MarketUse
 }
 
 // Balance asks the engine, because the database is always slightly behind.
@@ -23,7 +24,7 @@ func (s *Service) Balance(ctx context.Context, userID uuid.UUID) (Balance, error
 	if err != nil {
 		return Balance{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	return Balance{Available: fixed.USDT(a.GetAvailable()), InOrders: fixed.USDT(a.GetInOrders()), Positions: a.GetPositions()}, nil
+	return Balance{Available: fixed.USDT(a.GetAvailable()), InOrders: fixed.USDT(a.GetInOrders()), Positions: a.GetPositions(), Markets: a.GetMarkets()}, nil
 }
 
 // PageSize is the number of rows in one page of history.

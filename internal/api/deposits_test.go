@@ -27,7 +27,7 @@ func (f fakeAccounts) Balance(context.Context, uuid.UUID) (accounts.Balance, err
 	return accounts.Balance{Available: 1_500_000, InOrders: 1, Positions: []*exchangev1.Position{
 		{Symbol: "BTC", Size: -100, EntryPrice: 600_000, MarkPrice: 600_005, Margin: 600_000_000, UnrealizedPnl: -5, LiquidationPrice: 656_717, Leverage: 10},
 		{Symbol: "BTC", Size: 1, Margin: 1},
-	}}, f.err
+	}, Markets: []*exchangev1.MarketUse{{Symbol: "BTC", Leverage: 20}}}, f.err
 }
 
 func (f fakeAccounts) Ledger(_ context.Context, _ uuid.UUID, before int64) ([]db.ListLedgerEntriesRow, error) {
@@ -48,7 +48,7 @@ func TestAccount_ShowsMoneyAsText(t *testing.T) {
 		`{"available":"1.500000","in_orders":"0.000001","in_positions":"600.000001",`,
 		`{"symbol":"BTC","side":"short","quantity":"0.100","entry_price":"60000.0","mark_price":"60000.5","margin":"600.000000",` +
 			`"unrealized_pnl":"-0.000005","liquidation_price":"65671.7","leverage":10}`,
-		`"side":"long","quantity":"0.001"`, `"liquidation_price":null`,
+		`"side":"long","quantity":"0.001"`, `"liquidation_price":null`, `"leverage":{"BTC":20}`,
 	} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("got %s, want %s", rec.Body, want)

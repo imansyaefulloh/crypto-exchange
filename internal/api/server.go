@@ -68,6 +68,7 @@ func NewHandler(d Deps) http.Handler {
 			r.Get("/fills", orders.fills)
 			r.Delete("/orders", orders.cancelAll)
 			r.Delete("/orders/{id}", orders.cancel)
+			r.Put("/markets/{symbol}/leverage", orders.setLeverage)
 			r.With(requireVerified).Post("/deposits", account.deposit)
 			r.With(requireVerified).Post("/orders", orders.place)
 		})

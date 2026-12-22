@@ -95,6 +95,7 @@ type Order struct {
 	CommandOffset int64
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	ReduceOnly    bool
 }
 
 type User struct {

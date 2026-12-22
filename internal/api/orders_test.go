@@ -28,6 +28,8 @@ func (f fakeTrading) Place(context.Context, uuid.UUID, trading.NewOrder, string)
 func (f fakeTrading) Cancel(context.Context, uuid.UUID, uuid.UUID) error { return f.err }
 func (f fakeTrading) CancelAll(context.Context, uuid.UUID, string) error { return f.err }
 
+func (f fakeTrading) SetLeverage(context.Context, uuid.UUID, string, int64) error { return f.err }
+
 var fakeMarket = &exchangev1.Market{
 	Symbol: "BTC", PriceDecimals: 1, QtyDecimals: 3, MaxQty: 10_000, MaxLeverage: 50, DefaultLeverage: 10,
 	Maintenance: 5000, MakerFee: 200, TakerFee: 500, IndexPrice: 600_000, MarkPrice: 600_005,
@@ -102,6 +104,11 @@ func TestOrders_Responses(t *testing.T) {
 		{"bad side", "POST", "/orders", order, "good-token", "k", trading.ErrOrder, 422, "invalid_order"},
 		{"key reused", "POST", "/orders", order, "good-token", "k", trading.ErrKeyReused, 422, "idempotency_key_reused"},
 		{"engine down", "POST", "/orders", order, "good-token", "k", trading.ErrUnavailable, 503, "unavailable"},
+		{"leverage", "PUT", "/markets/BTC/leverage", `{"leverage":5}`, "good-token", "", nil, 202, "pending"},
+		{"leverage logged out", "PUT", "/markets/BTC/leverage", `{"leverage":5}`, "", "", nil, 401, "not_logged_in"},
+		{"leverage not whole", "PUT", "/markets/BTC/leverage", `{"leverage":5.5}`, "good-token", "", nil, 400, "invalid_json"},
+		{"leverage too high", "PUT", "/markets/BTC/leverage", `{"leverage":99}`, "good-token", "", trading.ErrLeverage, 422, "invalid_leverage"},
+		{"leverage in use", "PUT", "/markets/BTC/leverage", `{"leverage":5}`, "good-token", "", trading.ErrLeverageInUse, 409, "leverage_in_use"},
 		{"cancel", "DELETE", one, "", "good-token", "", nil, 202, "pending"},
 		{"cancel nonsense", "DELETE", "/orders/abc", "", "good-token", "", nil, 404, "order_not_found"},
 		{"cancel all", "DELETE", "/orders?symbol=BTC", "", "good-token", "", nil, 202, "pending"},

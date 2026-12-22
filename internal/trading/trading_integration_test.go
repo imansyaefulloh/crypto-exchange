@@ -20,8 +20,20 @@ type fakeEngine struct {
 }
 
 func (fakeEngine) GetMarkets(context.Context, *exchangev1.GetMarketsRequest, ...grpc.CallOption) (*exchangev1.GetMarketsResponse, error) {
-	return &exchangev1.GetMarketsResponse{Markets: []*exchangev1.Market{{Symbol: "BTC", PriceDecimals: 1, QtyDecimals: 3, MaxQty: 1000}}}, nil
+	return &exchangev1.GetMarketsResponse{Markets: []*exchangev1.Market{{Symbol: "BTC", PriceDecimals: 1, QtyDecimals: 3, MaxQty: 1000, MaxLeverage: 50}}}, nil
 }
+
+func (fakeEngine) GetAccount(_ context.Context, r *exchangev1.GetAccountRequest, _ ...grpc.CallOption) (*exchangev1.GetAccountResponse, error) {
+	switch r.GetUserId() {
+	case withOrder.String():
+		return &exchangev1.GetAccountResponse{Markets: []*exchangev1.MarketUse{{Symbol: "BTC", OpenOrders: 1}}}, nil
+	case withPosition.String():
+		return &exchangev1.GetAccountResponse{Positions: []*exchangev1.Position{{Symbol: "BTC", Size: 1}}}, nil
+	}
+	return &exchangev1.GetAccountResponse{Positions: []*exchangev1.Position{{Symbol: "ETH", Size: 1}}}, nil
+}
+
+var withOrder, withPosition = uuid.New(), uuid.New()
 
 type outbox struct {
 	mu   sync.Mutex
@@ -118,5 +130,49 @@ func TestPlace_NeedsRedisAndKafka(t *testing.T) {
 	out.err = errors.New("kafka is down")
 	if _, err := New(nil, testkit.Redis(t), out.publish, fakeEngine{}).Place(t.Context(), uuid.New(), order, "k"); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("without Kafka: error = %v, want ErrUnavailable", err)
+	}
+}
+
+func TestPlace_MarketOrdersHaveNoPrice(t *testing.T) {
+	t.Parallel()
+	out := &outbox{}
+	s := New(nil, testkit.Redis(t), out.publish, fakeEngine{})
+	o := order
+	o.Type, o.ReduceOnly = "market", true
+	if _, err := s.Place(t.Context(), uuid.New(), o, "k"); !errors.Is(err, ErrPrice) {
+		t.Errorf("with a price: error = %v, want ErrPrice", err)
+	}
+	o.Price = ""
+	if _, err := s.Place(t.Context(), uuid.New(), o, "k"); err != nil {
+		t.Fatal(err)
+	}
+	if p := out.sent[0].GetPlaceOrder(); p.GetType() != exchangev1.OrderType_ORDER_TYPE_MARKET || !p.GetReduceOnly() || p.GetPrice() != 0 {
+		t.Errorf("sent %v", p)
+	}
+}
+
+func TestSetLeverage_ChecksBeforeAsking(t *testing.T) {
+	t.Parallel()
+	out := &outbox{}
+	s := New(nil, nil, out.publish, fakeEngine{})
+	for _, tt := range []struct {
+		user     uuid.UUID
+		symbol   string
+		leverage int64
+		want     error
+	}{
+		{uuid.New(), "BTC", 0, ErrLeverage},
+		{uuid.New(), "BTC", 51, ErrLeverage},
+		{uuid.New(), "DOGE", 5, ErrMarket},
+		{withOrder, "BTC", 5, ErrLeverageInUse},
+		{withPosition, "BTC", 5, ErrLeverageInUse},
+		{uuid.New(), "BTC", 50, nil},
+	} {
+		if err := s.SetLeverage(t.Context(), tt.user, tt.symbol, tt.leverage); !errors.Is(err, tt.want) {
+			t.Errorf("%s %dx: error = %v, want %v", tt.symbol, tt.leverage, err, tt.want)
+		}
+	}
+	if len(out.sent) != 1 || out.sent[0].GetSetLeverage().GetLeverage() != 50 {
+		t.Errorf("sent %v, want only the valid change", out.sent)
 	}
 }

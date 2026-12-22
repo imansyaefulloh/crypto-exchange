@@ -29,6 +29,14 @@ message GetAccountResponse {
   int64 in_orders = 3;
   // Sorted by market.
   repeated Position positions = 4;
+  // The markets that the user has used. The others have default leverage.
+  repeated MarketUse markets = 5;
+}
+
+message MarketUse {
+  string symbol = 1;
+  int64 leverage = 2;
+  int32 open_orders = 3;
 }
 
 // Position uses ticks, lots, and millionths of a USDT.

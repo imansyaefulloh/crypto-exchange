@@ -5,6 +5,9 @@ import (
 	"crypto-exchange/internal/fixed"
 )
 
+// reasonNoLiquidity means that nobody offered a price within the band.
+const reasonNoLiquidity = "no_liquidity"
+
 // Repeating an order id within this time does nothing. The API repeats an order
 // for up to ten minutes. A few more leave room for delays.
 const orderMemoryMS = 15 * 60 * 1000
@@ -19,36 +22,52 @@ func (e *Engine) place(userID string, p *exchangev1.PlaceOrder) {
 	}
 	o := &order{
 		ID: p.GetOrderId(), UserID: userID, Symbol: p.GetSymbol(), Side: sideOf(p.GetSide()), Type: p.GetType(),
-		Price: fixed.Price(p.GetPrice()), Qty: fixed.Qty(p.GetQty()), Remaining: fixed.Qty(p.GetQty()), Seq: e.LastCommand,
+		Price: fixed.Price(p.GetPrice()), Qty: fixed.Qty(p.GetQty()), Remaining: fixed.Qty(p.GetQty()),
+		ReduceOnly: p.GetReduceOnly(), Seq: e.LastCommand,
 	}
 	m := e.Markets[o.Symbol]
+	if m != nil && o.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
+		o.Price = m.bandPrice(o.Side)
+	}
 	if reason := e.checkOrder(m, o); reason != "" {
 		e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_REJECTED, reason)
 		return
 	}
 
 	a, h := e.holding(userID, o.Symbol)
-	o.ReservePrice = reservePrice(m, o.Side, o.Price)
-	reserve := reserveFor(m.cfg, o.ReservePrice, o.Qty, h.Leverage)
-	if reserve > a.Available {
-		e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_REJECTED, reasonInsufficientMargin)
-		return
+	if o.ReduceOnly {
+		o.Qty = min(o.Qty, h.closable(o.Side))
+		o.Remaining = o.Qty
+	} else {
+		o.ReservePrice = reservePrice(m, o.Side, o.Price)
+		reserve := reserveFor(m.cfg, o.ReservePrice, o.Qty, h.Leverage)
+		if reserve > a.Available {
+			e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_REJECTED, reasonInsufficientMargin)
+			return
+		}
+		e.setReserve(a, o, reserve)
 	}
-	e.setReserve(a, o, reserve)
 	e.touch(userID)
 
-	switch stopped := e.match(m, o); {
+	stopped := e.match(m, o)
+	if stopped == "" && o.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
+		stopped = reasonNoLiquidity
+	}
+	switch {
 	case o.Remaining == 0:
 		e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_FILLED, "")
 	case stopped != "":
 		e.setReserve(a, o, 0)
 		e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_CANCELLED, stopped)
 	default:
-		// From now on, others come to this order, so it fills at its own price.
-		o.ReservePrice = o.Price
-		e.setReserve(a, o, reserveFor(m.cfg, o.ReservePrice, o.Remaining, h.Leverage))
+		if !o.ReduceOnly {
+			// From now on, others come to this order, so it fills at its own price.
+			o.ReservePrice = o.Price
+			e.setReserve(a, o, reserveFor(m.cfg, o.ReservePrice, o.Remaining, h.Leverage))
+		}
 		e.rest(m, h, o)
 		e.emitOrder(o, o.restingStatus(), "")
+		e.trimReduceOnly(userID, o.Symbol)
 	}
 }
 
@@ -64,7 +83,7 @@ func (e *Engine) checkOrder(m *market, o *order) string {
 	switch {
 	case m == nil:
 		return "unknown_market"
-	case o.Side == 0 || o.Type != exchangev1.OrderType_ORDER_TYPE_LIMIT:
+	case o.Side == 0 || o.Type != exchangev1.OrderType_ORDER_TYPE_LIMIT && o.Type != exchangev1.OrderType_ORDER_TYPE_MARKET:
 		return reasonInvalidCommand
 	case o.Qty <= 0 || o.Qty > m.cfg.MaxQty:
 		return "invalid_quantity"
@@ -75,7 +94,15 @@ func (e *Engine) checkOrder(m *market, o *order) string {
 	case int64(o.Price-m.bandPrice(o.Side))*int64(o.Side) > 0:
 		return "price_band"
 	}
-	if a := e.Accounts[o.UserID]; a != nil && a.Holdings[o.Symbol] != nil && len(a.Holdings[o.Symbol].orders) >= maxOpenOrders {
+	var h *holding
+	if a := e.Accounts[o.UserID]; a != nil {
+		h = a.Holdings[o.Symbol]
+	}
+	if o.ReduceOnly && h.closable(o.Side) == 0 {
+		return reasonReduceOnly
+	}
+	// A market order never waits, so it isn't counted.
+	if h != nil && len(h.orders) >= maxOpenOrders && o.Type == exchangev1.OrderType_ORDER_TYPE_LIMIT {
 		return "too_many_orders"
 	}
 	return ""
@@ -129,8 +156,12 @@ func (s Side) proto() exchangev1.Side {
 }
 
 func (e *Engine) emitOrder(o *order, status exchangev1.OrderStatus, reason string) {
+	price := o.Price
+	if o.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
+		price = 0 // The band is our limit, not the user's.
+	}
 	e.emit(&exchangev1.Event{Kind: &exchangev1.Event_OrderChanged{OrderChanged: &exchangev1.OrderChanged{
 		OrderId: o.ID, UserId: o.UserID, Symbol: o.Symbol, Side: o.Side.proto(), Type: o.Type,
-		Price: int64(o.Price), Qty: int64(o.Qty), Filled: int64(o.Qty - o.Remaining), Status: status, Reason: reason,
+		Price: int64(price), Qty: int64(o.Qty), Filled: int64(o.Qty - o.Remaining), Status: status, Reason: reason, ReduceOnly: o.ReduceOnly,
 	}}})
 }

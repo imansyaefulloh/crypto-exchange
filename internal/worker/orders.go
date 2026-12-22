@@ -35,7 +35,7 @@ func saveOrder(ctx context.Context, q *db.Queries, offset int64, at time.Time, o
 	err = q.SaveOrder(ctx, db.SaveOrderParams{
 		ID: id, UserID: userID, Symbol: o.GetSymbol(), Side: sides[o.GetSide()], Type: types[o.GetType()],
 		Price: o.GetPrice(), Qty: o.GetQty(), Filled: o.GetFilled(), Status: statuses[o.GetStatus()], Reason: o.GetReason(),
-		CommandOffset: offset, At: at,
+		CommandOffset: offset, ReduceOnly: o.GetReduceOnly(), At: at,
 	})
 	if err != nil {
 		return fmt.Errorf("save order: %w", err)

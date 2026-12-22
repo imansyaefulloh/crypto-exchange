@@ -45,6 +45,8 @@ func (e *Engine) trade(m *market, maker, taker *order, qty fixed.Qty) {
 	e.emit(&exchangev1.Event{Kind: &exchangev1.Event_Trade{Trade: event}})
 	e.post("trade", money)
 	e.emitOrder(maker, makerStatus, "")
+	e.trimReduceOnly(maker.UserID, maker.Symbol)
+	e.trimReduceOnly(taker.UserID, taker.Symbol)
 }
 
 // fill changes the position and the money of one user. The order's Remaining is

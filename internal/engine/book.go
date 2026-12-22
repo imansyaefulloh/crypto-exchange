@@ -28,6 +28,8 @@ type order struct {
 	Price     fixed.Price          `json:"price"`
 	Qty       fixed.Qty            `json:"qty"`
 	Remaining fixed.Qty            `json:"remaining"`
+	// ReduceOnly orders can only shrink a position, so they hold no money.
+	ReduceOnly bool `json:"reduce_only"`
 	// Reserved is the part of the user's money that this order holds.
 	Reserved fixed.USDT `json:"reserved"`
 	// ReservePrice is the price for which the money was reserved.

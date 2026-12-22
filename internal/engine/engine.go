@@ -58,6 +58,8 @@ func (e *Engine) Apply(cmd *exchangev1.Command, offset, timeMS int64) *exchangev
 		e.cancelOne(cmd.GetUserId(), action.CancelOrder.GetOrderId())
 	case *exchangev1.Command_CancelAllOrders:
 		e.cancelAll(cmd.GetUserId(), action.CancelAllOrders.GetSymbol(), reasonUser)
+	case *exchangev1.Command_SetLeverage:
+		e.setLeverage(cmd.GetUserId(), action.SetLeverage)
 	default:
 		e.reject(cmd.GetUserId(), "", reasonInvalidCommand)
 	}

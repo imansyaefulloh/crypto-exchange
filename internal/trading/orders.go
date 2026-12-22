@@ -28,6 +28,10 @@ var (
 	ErrQuantity = errors.New("invalid quantity")
 	// ErrOrder means that the side or type of an order is unknown.
 	ErrOrder = errors.New("invalid order")
+	// ErrLeverage means that the leverage is outside the allowed range.
+	ErrLeverage = errors.New("invalid leverage")
+	// ErrLeverageInUse means that a position or order depends on the leverage.
+	ErrLeverageInUse = errors.New("leverage is in use")
 	// ErrKeyReused means that an idempotency key came back with another order.
 	ErrKeyReused = errors.New("idempotency key used for another order")
 	// ErrUnavailable means that the order can't be processed now. Repeating it
@@ -57,12 +61,15 @@ func New(pool *pgxpool.Pool, rdb *redis.Client, publish func(context.Context, *e
 
 // NewOrder is an order as a user writes it.
 type NewOrder struct {
-	Symbol, Side, Type, Price, Qty string
+	Symbol, Side, Type string
+	Price              string // Empty for a market order.
+	Qty                string
+	ReduceOnly         bool
 }
 
 var (
 	sides = map[string]exchangev1.Side{"buy": exchangev1.Side_SIDE_BUY, "sell": exchangev1.Side_SIDE_SELL}
-	types = map[string]exchangev1.OrderType{"limit": exchangev1.OrderType_ORDER_TYPE_LIMIT}
+	types = map[string]exchangev1.OrderType{"limit": exchangev1.OrderType_ORDER_TYPE_LIMIT, "market": exchangev1.OrderType_ORDER_TYPE_MARKET}
 )
 
 // Place sends an order to the engine and returns its id. The engine decides
@@ -85,11 +92,15 @@ func (s *Service) parse(ctx context.Context, o NewOrder) (*exchangev1.PlaceOrder
 	if err != nil {
 		return nil, err
 	}
-	p := &exchangev1.PlaceOrder{Symbol: o.Symbol, Side: sides[o.Side], Type: types[o.Type]}
+	p := &exchangev1.PlaceOrder{Symbol: o.Symbol, Side: sides[o.Side], Type: types[o.Type], ReduceOnly: o.ReduceOnly}
 	if p.Side == 0 || p.Type == 0 {
 		return nil, ErrOrder
 	}
-	if p.Price, err = fixed.Parse(o.Price, int(m.GetPriceDecimals())); err != nil || p.Price == 0 {
+	if p.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
+		if o.Price != "" {
+			return nil, ErrPrice // The user would expect it to matter.
+		}
+	} else if p.Price, err = fixed.Parse(o.Price, int(m.GetPriceDecimals())); err != nil || p.Price == 0 {
 		return nil, ErrPrice
 	}
 	if p.Qty, err = fixed.Parse(o.Qty, int(m.GetQtyDecimals())); err != nil || p.Qty == 0 || p.Qty > m.GetMaxQty() {
@@ -107,7 +118,7 @@ func (s *Service) orderID(ctx context.Context, userID uuid.UUID, o NewOrder, key
 		return hex.EncodeToString(sum[:16])
 	}
 	id := uuid.NewV7()
-	value := id.String() + " " + hash(fmt.Sprintf("%q", o))
+	value := id.String() + " " + hash(fmt.Sprintf("%#v", o))
 	// This stores the value only if the key is new, and returns the old value
 	// otherwise. It is one step, so two requests can't both be first.
 	old, err := s.redis.SetArgs(ctx, "order-key:"+userID.String()+":"+hash(key), value,
