@@ -173,10 +173,10 @@ Add login, logout, and redirects for private pages.
 
 Implement the bucket as one atomic Redis script.
 
-- [ ] **T12 done**
-  - [ ] Parallel requests never exceed the limit
-  - [ ] Tokens refill at the configured rate up to the burst size
-  - [ ] The result includes how long to wait
+- [x] **T12 done**
+  - [x] Parallel requests never exceed the limit
+  - [x] Tokens refill at the configured rate up to the burst size
+  - [x] The result includes how long to wait
 - **Verify:** `go test -race -tags=integration ./internal/ratelimit/...`
 - **Depends on:** T10
 - **Size:** S
