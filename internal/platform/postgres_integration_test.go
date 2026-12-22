@@ -9,15 +9,14 @@ import (
 
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
-)
 
-// Keep this the same as the image in deploy/compose.yml.
-const postgresImage = "timescale/timescaledb:2.32.3-pg18"
+	"crypto-exchange/internal/testkit"
+)
 
 func TestOpenPostgres_PingFollowsTheDatabase(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	db, err := postgres.Run(ctx, postgresImage, postgres.BasicWaitStrategies())
+	db, err := postgres.Run(ctx, testkit.PostgresImage, postgres.BasicWaitStrategies())
 	testcontainers.CleanupContainer(t, db)
 	if err != nil {
 		t.Fatalf("start database: %v", err)
