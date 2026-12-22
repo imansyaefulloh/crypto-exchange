@@ -25,6 +25,8 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make lint-code lint-vulns
+      # Fails when someone forgot to run "make generate".
+      - run: make generate && git diff --exit-code gen
       # This also runs every unit test.
       - run: make test-integration
       - run: go build ./cmd/...

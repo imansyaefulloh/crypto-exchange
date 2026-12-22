@@ -102,10 +102,10 @@ Save the user and the email job in one transaction, as spec section 7 describes.
 
 Add the worker service, Mailpit, and single-use tokens created at sending time.
 
-- [ ] **T07 done**
-  - [ ] A verification email arrives in Mailpit
-  - [ ] Failed sends are retried with growing delays, and other emails still go out
-  - [ ] Only the token's hash is stored, and tokens never appear in logs
+- [x] **T07 done**
+  - [x] A verification email arrives in Mailpit
+  - [x] Failed sends are retried with growing delays, and other emails still go out
+  - [x] Only the token's hash is stored, and tokens never appear in logs
 - **Verify:** `go test -tags=integration ./internal/worker/...`; then see the email in Mailpit
 - **Depends on:** T06
 - **Size:** M

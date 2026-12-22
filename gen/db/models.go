@@ -20,6 +20,15 @@ type EmailJob struct {
 	CreatedAt     time.Time
 }
 
+type EmailToken struct {
+	TokenHash []byte
+	UserID    uuid.UUID
+	Kind      string
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	CreatedAt time.Time
+}
+
 type User struct {
 	ID           uuid.UUID
 	Email        string

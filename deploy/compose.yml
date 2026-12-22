@@ -59,6 +59,38 @@ services:
       timeout: 3s
       retries: 15
 
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: service
+      args:
+        SERVICE: worker
+    environment:
+      METRICS_ADDR: ":9100"
+      DATABASE_URL: *database-url
+      PUBLIC_URL: http://localhost:${WEB_PORT:-3000}
+      SMTP_ADDR: mailpit:1025
+      EMAIL_FROM: Crypto Exchange Simulation <no-reply@exchange.test>
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+    healthcheck: &metrics-healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # Catches every email instead of delivering it. Read them at
+  # http://localhost:8025. Never run this on a public server.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    user: "65532:65532"
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
   web:
     build: ../web
     ports:
