@@ -18,6 +18,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	brokers := s.Settings.Required("KAFKA_BROKERS")
 	topics := platform.NewTopics(s.Settings.Optional("TOPIC_PREFIX"))
 	engineAddr := s.Settings.Addr("ENGINE_ADDR")
+	apiAddr := s.Settings.Addr("API_ADDR")
 	token := s.Settings.Required("SERVICE_TOKEN")
 	// The same seed gives the same prices. 0 means different ones every time.
 	seed := s.Settings.OptionalInt("SIMULATION_SEED", 0)
@@ -38,16 +39,38 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		kafka.Close()
 		return nil, err
 	}
+	apiConn, err := platform.DialGRPC(apiAddr, token)
+	if err != nil {
+		_ = engineConn.Close()
+		kafka.Close()
+		return nil, err
+	}
 	starts := map[string]fixed.Price{}
+	var all []simulator.Market
 	for _, m := range markets.Default() {
+		all = append(all, simulator.Market{Symbol: m.Symbol, MaxQty: m.MaxQty})
 		starts[m.Symbol] = m.IndexPrice
 	}
 	publish := func(ctx context.Context, cmd *exchangev1.Command) error {
 		return platform.Publish(ctx, kafka, topics.Commands, cmd)
 	}
-	prices := simulator.NewPublisher(s.Log, exchangev1.NewEngineQueryServiceClient(engineConn), publish, starts, uint64(seed)) //nolint:gosec // any number is a good seed
+	engine := exchangev1.NewEngineQueryServiceClient(engineConn)
+	gateway := exchangev1.NewOrderGatewayServiceClient(apiConn)
+	board := &simulator.Board{}
+	randomSeed := uint64(seed) //nolint:gosec // any number is a good seed
+	prices := simulator.NewPublisher(s.Log, engine, publish, starts, randomSeed, board)
+	funder := simulator.NewFunder(s.Log, engine, publish, all)
+	maker := simulator.NewMaker(s.Log, gateway, board, all)
+	noise := simulator.NewNoise(s.Log, gateway, board, all, randomSeed)
 	s.Group.Go(func() error { return prices.Run(ctx) })
+	s.Group.Go(func() error {
+		funder.WaitUntilReady(ctx, simulator.MakerID, simulator.NoiseID)
+		s.Group.Go(func() error { return maker.Run(ctx) })
+		s.Group.Go(func() error { return noise.Run(ctx) })
+		return funder.Run(ctx, simulator.MakerID, simulator.NoiseID)
+	})
 	return func() {
+		_ = apiConn.Close()
 		_ = engineConn.Close()
 		kafka.Close()
 	}, nil

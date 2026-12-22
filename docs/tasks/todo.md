@@ -817,10 +817,10 @@ Module: `simulation` · Tag: `slice-13-bots`
 
 Serve `PlaceOrder`, `CancelOrder`, and `StreamAccount` to the simulator.
 
-- [ ] **T55 done**
-  - [ ] Bot orders follow the same checks as REST orders, except the limits named in the spec
-  - [ ] Only a valid service token can act, and only for bot accounts
-  - [ ] Trace context passes through gRPC to Kafka
+- [x] **T55 done**
+  - [x] Bot orders follow the same checks as REST orders, except the limits named in the spec
+  - [x] Only a valid service token can act, and only for bot accounts
+  - [x] Trace context passes through gRPC to Kafka
 - **Verify:** `go test -race ./internal/api/...`
 - **Depends on:** T48, T32, T41
 - **Size:** M
@@ -830,10 +830,10 @@ Serve `PlaceOrder`, `CancelOrder`, and `StreamAccount` to the simulator.
 
 Cancel old quotes and place new ones in one command.
 
-- [ ] **T56 done**
-  - [ ] Other commands never see a half-replaced set
-  - [ ] One bad quote is rejected without removing the good ones
-  - [ ] Normal users can't send this command
+- [x] **T56 done**
+  - [x] Other commands never see a half-replaced set
+  - [x] One bad quote is rejected without removing the good ones
+  - [x] Normal users can't send this command
 - **Verify:** `go test ./internal/engine ./internal/api/...`
 - **Depends on:** T55
 - **Size:** S
@@ -843,10 +843,10 @@ Cancel old quotes and place new ones in one command.
 
 Add two verified system accounts and fund them through deposit commands.
 
-- [ ] **T57 done**
-  - [ ] Restarting never funds a bot twice by accident, and low balances are topped up
-  - [ ] Nobody can log in as a bot
-  - [ ] Bot orders without fills aren't saved to the database
+- [x] **T57 done**
+  - [x] Restarting never funds a bot twice by accident, and low balances are topped up
+  - [x] Nobody can log in as a bot
+  - [x] Bot orders without fills aren't saved to the database
 - **Verify:** `go test -tags=integration ./internal/simulator/... ./internal/worker/...`
 - **Depends on:** T54, T22, T33
 - **Size:** M
@@ -856,10 +856,10 @@ Add two verified system accounts and fund them through deposit commands.
 
 Quote five levels on each side around the index price.
 
-- [ ] **T58 done**
-  - [ ] Both books stay two-sided and refresh at most once per second
-  - [ ] Quotes shift to reduce the bot's inventory
-  - [ ] The bot recovers after losing its connection to the API
+- [x] **T58 done**
+  - [x] Both books stay two-sided and refresh at most once per second
+  - [x] Quotes shift to reduce the bot's inventory
+  - [x] The bot recovers after losing its connection to the API
 - **Verify:** `go test ./internal/simulator/...`; then watch both books
 - **Depends on:** T56, T57
 - **Size:** M
@@ -869,10 +869,10 @@ Quote five levels on each side around the index price.
 
 Send small market orders so the chart keeps moving.
 
-- [ ] **T59 done**
-  - [ ] Each market gets a trade about every five seconds
-  - [ ] The bot leans against its position, which stays small
-  - [ ] The seed makes its decisions repeatable in tests
+- [x] **T59 done**
+  - [x] Each market gets a trade about every five seconds
+  - [x] The bot leans against its position, which stays small
+  - [x] The seed makes its decisions repeatable in tests
 - **Verify:** `go test ./internal/simulator/...`; then watch the chart for five minutes
 - **Depends on:** T58
 - **Size:** S

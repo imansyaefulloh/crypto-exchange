@@ -48,13 +48,6 @@ export async function deposit(page: Page, amount: string) {
   await expect(page.getByLabel('History').getByText(/^\+/).first()).toBeVisible()
 }
 
-/** Reads the current mark price of the open market, for example 3012.34. */
-export async function markPrice(page: Page): Promise<number> {
-  const price = page.locator('dt', { hasText: 'Mark price' }).locator('+ dd')
-  await expect(price).toHaveText(/\d/)
-  return Number((await price.innerText()).replaceAll(',', ''))
-}
-
 /** Creates a verified user, logs in, and returns the email. */
 export async function signUp(page: Page): Promise<string> {
   const email = newEmail()

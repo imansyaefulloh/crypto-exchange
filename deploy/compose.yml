@@ -89,6 +89,8 @@ services:
     environment:
       # Listen on every interface of the container, so Docker can reach it.
       HTTP_ADDR: ":8080"
+      # For the bots. Not published either, like the metrics below.
+      GRPC_ADDR: ":9000"
       # Not published below, so only other containers can read metrics.
       METRICS_ADDR: ":9100"
       DATABASE_URL: &database-url postgres://exchange_app:local-only@postgres:5432/exchange?sslmode=disable
@@ -176,9 +178,10 @@ services:
       METRICS_ADDR: ":9100"
       KAFKA_BROKERS: kafka:9092
       ENGINE_ADDR: engine:9000
+      API_ADDR: api:9000
       SERVICE_TOKEN: *service-token
     depends_on:
-      engine:
+      api:
         condition: service_healthy
     healthcheck: *metrics-healthcheck
 
