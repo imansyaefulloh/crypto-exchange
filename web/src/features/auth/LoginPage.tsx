@@ -48,6 +48,11 @@ export function LoginPage() {
           Log in
         </Button>
       </form>
+      <p className="text-sm">
+        <Link to="/forgot-password" className="text-accent underline">
+          Forgot your password?
+        </Link>
+      </p>
       <p className="text-sm text-muted">
         New here?{' '}
         <Link to="/register" className="text-accent underline">

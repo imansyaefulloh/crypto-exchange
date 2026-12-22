@@ -218,10 +218,10 @@ Reuse email jobs and tokens for password resets.
 
 Finish the identity screens and test the full journey, reading links from Mailpit.
 
-- [ ] **T15 done**
-  - [ ] A user can request a reset and log in with the new password
-  - [ ] The test covers register, verify, log in, reset, and log in again
-  - [ ] Reset tokens are removed from the address bar after they are read
+- [x] **T15 done**
+  - [x] A user can request a reset and log in with the new password
+  - [x] The test covers register, verify, log in, reset, and log in again
+  - [x] Reset tokens are removed from the address bar after they are read
 - **Verify:** `make test-e2e`
 - **Depends on:** T14, T11
 - **Size:** M
@@ -229,8 +229,8 @@ Finish the identity screens and test the full journey, reading links from Mailpi
 
 ## Checkpoint 1: Identity works
 
-- [ ] Register, verify, log in, and reset a password in the browser
-- [ ] `make lint test test-integration test-e2e` passes
+- [x] Register, verify, log in, and reset a password in the browser
+- [x] `make lint test test-integration test-e2e` passes
 - [ ] The owner has read slices 1 to 4 and can explain how a session works
 
 ## Slice 05: Deposit fake USDT

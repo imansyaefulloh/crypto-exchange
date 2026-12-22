@@ -16,3 +16,9 @@ export function checkPassword(password: string): string | null {
   if (length > 128) return 'Use a password with at most 128 characters.'
   return null
 }
+
+export const requestPasswordReset = (email: string) =>
+  request('/auth/password/forgot', { method: 'POST', body: { email } })
+
+export const resetPassword = (body: { token: string; password: string }) =>
+  request('/auth/password/reset', { method: 'POST', body })

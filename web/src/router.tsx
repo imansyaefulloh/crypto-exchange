@@ -1,9 +1,11 @@
 import { Link, Outlet, Route, Routes } from 'react-router'
 import { FormPage } from './components/form'
 import { AccountPage } from './features/auth/AccountPage'
+import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { RequireLogin } from './features/auth/RequireLogin'
+import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { useLogout, useSession } from './features/auth/useSession'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { HomePage } from './HomePage'
@@ -15,6 +17,8 @@ export function AppRoutes() {
         <Route index element={<HomePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="verify-email" element={<VerifyEmailPage />} />
         <Route element={<RequireLogin />}>
           <Route path="account" element={<AccountPage />} />
