@@ -18,10 +18,10 @@ Module: `platform` · Tag: `slice-01-skeleton`
 
 Create the Git repository, Go module, Makefile, and the smallest useful API service.
 
-- [ ] **T01 done**
-  - [ ] `GET /healthz` returns 200 as JSON
-  - [ ] A missing or invalid setting stops startup with a clear message
-  - [ ] Ctrl+C shuts the server down cleanly
+- [x] **T01 done**
+  - [x] `GET /healthz` returns 200 as JSON
+  - [x] A missing or invalid setting stops startup with a clear message
+  - [x] Ctrl+C shuts the server down cleanly
 - **Verify:** `make lint build && go test ./internal/platform/...`; then `curl localhost:8080/healthz`
 - **Depends on:** None
 - **Size:** M

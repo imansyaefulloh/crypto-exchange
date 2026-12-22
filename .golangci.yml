@@ -1,0 +1,14 @@
+# "standard" already includes errcheck, govet, ineffassign, staticcheck, and unused.
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose  # HTTP response bodies that are never closed
+    - errorlint  # errors compared in ways that break when they are wrapped
+    - gosec      # common security mistakes
+    - misspell
+
+formatters:
+  enable:
+    - gofmt

@@ -431,7 +431,7 @@ These are starting limits, to be checked under load. The total leaves about 2.6 
 
 ## 10. Tech stack
 
-Go 1.27 and Node 26 match the versions installed on the development machine. For everything else, use the current stable version when it is first added, and pin it exactly in `go.mod`, the npm lockfile, or the image tag.
+Use Go 1.27 and Node 26. `go.mod` pins the exact Go version, and Go downloads it when needed. For everything else, use the current stable version when it is first added, and pin it exactly in `go.mod`, the npm lockfile, or the image tag.
 
 | Area | Choice |
 |---|---|
