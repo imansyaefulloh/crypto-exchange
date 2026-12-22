@@ -23,37 +23,74 @@ import (
 // shutdown.
 const publishTimeout = 8 * time.Second
 
-// Runner feeds commands to an engine and publishes what happens.
-type Runner struct {
-	engine *engine.Engine
-	broker string
-	topics platform.Topics
-	log    *slog.Logger
-	tracer trace.Tracer
-	// queries carries functions that want to read the engine.
-	queries chan func()
+// Config is what a runner needs.
+type Config struct {
+	Brokers string
+	Topics  platform.Topics
+	Store   Store
+	// SnapshotEvery is the time between two snapshots.
+	SnapshotEvery time.Duration
+	Log           *slog.Logger
+	Tracer        trace.TracerProvider
 }
 
-// New returns a runner. Nothing else may use the engine while Run is active.
-func New(e *engine.Engine, broker string, topics platform.Topics, log *slog.Logger, tp trace.TracerProvider) *Runner {
-	return &Runner{engine: e, broker: broker, topics: topics, log: log, tracer: tp.Tracer("crypto-exchange/engine"), queries: make(chan func())}
+// Runner feeds commands to an engine and publishes what happens.
+type Runner struct {
+	cfg    Config
+	tracer trace.Tracer
+	engine *engine.Engine
+	// queries carries functions that want to read the engine.
+	queries chan func()
+
+	// published is the last command whose events were in Kafka at the start.
+	published int64
+	// replayUntil is the last command that was waiting at the start.
+	replayUntil int64
+}
+
+// New returns a runner. Call Run to start it.
+func New(cfg Config) *Runner {
+	return &Runner{cfg: cfg, tracer: cfg.Tracer.Tracer("crypto-exchange/engine"), queries: make(chan func())}
 }
 
 // Engine returns the engine. Use it only after Run has returned.
 func (r *Runner) Engine() *engine.Engine { return r.engine }
 
-// Run applies commands until ctx is cancelled. It returns an error when it
-// can't publish the results. The program must then restart, because the engine
-// in memory is ahead of what the others know.
+// Run restores the engine and applies commands until ctx is cancelled. It
+// returns an error when it can't publish the results. The program must then
+// restart, because the engine in memory is ahead of what the others know.
 func (r *Runner) Run(ctx context.Context) error {
-	client, err := platform.NewKafka(r.broker, kgo.ConsumePartitions(map[string]map[int32]kgo.Offset{
-		r.topics.Commands: {0: kgo.NewOffset().At(r.engine.Offset() + 1)},
+	if err := r.recover(ctx); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return fmt.Errorf("recover: %w", err)
+	}
+	client, err := platform.NewKafka(r.cfg.Brokers, kgo.ConsumePartitions(map[string]map[int32]kgo.Offset{
+		r.cfg.Topics.Commands: {0: kgo.NewOffset().At(r.engine.Offset() + 1)},
 	}))
 	if err != nil {
 		return err
 	}
 	defer client.Close()
+	if err := r.loop(ctx, client); err != nil {
+		return err
+	}
+	// Everything is published now, so this state is safe to continue from.
+	return r.snapshot()
+}
 
+func (r *Runner) snapshot() error {
+	data, err := r.engine.Snapshot()
+	if err != nil {
+		return fmt.Errorf("make snapshot: %w", err)
+	}
+	return r.cfg.Store.Save(data)
+}
+
+func (r *Runner) loop(ctx context.Context, client *kgo.Client) error {
+	tick := time.NewTicker(r.cfg.SnapshotEvery)
+	defer tick.Stop()
 	batches := make(chan kgo.Fetches)
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
@@ -69,10 +106,21 @@ func (r *Runner) Run(ctx context.Context) error {
 	// This is the only goroutine that uses the engine.
 	group.Go(func() error {
 		for {
+			// Until the replay is finished, our balances are old. Nothing can
+			// be received from a nil channel, so queries wait.
+			queries := r.queries
+			if r.engine.Offset() < r.replayUntil {
+				queries = nil
+			}
 			select {
 			case <-ctx.Done():
 				return nil
-			case query := <-r.queries:
+			case <-tick.C:
+				// The old snapshot is still there, so this can wait.
+				if err := r.snapshot(); err != nil {
+					r.cfg.Log.ErrorContext(ctx, "no new snapshot", "error", err)
+				}
+			case query := <-queries:
 				query()
 			case fetches := <-batches:
 				if ctx.Err() != nil {
@@ -117,15 +165,16 @@ func (r *Runner) apply(ctx context.Context, client *kgo.Client, record *kgo.Reco
 	if err := proto.Unmarshal(record.Value, &cmd); err != nil {
 		// The engine rejects an empty command. Skipping the record instead
 		// would leave a gap that looks like a lost message.
-		r.log.ErrorContext(ctx, "unreadable command", "offset", record.Offset, "error", err)
+		r.cfg.Log.ErrorContext(ctx, "unreadable command", "offset", record.Offset, "error", err)
 		cmd.Reset()
 	}
 	events := r.engine.Apply(&cmd, record.Offset, record.Timestamp.UnixMilli())
-	if events == nil {
+	if events == nil || record.Offset <= r.published {
+		// Replayed. Everyone has already seen the result.
 		done(record, nil)
 		return nil
 	}
-	out, err := platform.NewRecord(ctx, r.topics.Events, events)
+	out, err := platform.NewRecord(ctx, r.cfg.Topics.Events, events)
 	if err != nil {
 		done(record, err)
 		return err

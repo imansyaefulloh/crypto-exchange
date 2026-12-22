@@ -3,9 +3,9 @@ package main
 
 import (
 	"context"
+	"time"
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
-	"crypto-exchange/internal/engine"
 	"crypto-exchange/internal/engine/runner"
 	"crypto-exchange/internal/platform"
 )
@@ -16,6 +16,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	brokers := s.Settings.Required("KAFKA_BROKERS")
 	grpcAddr := s.Settings.Addr("GRPC_ADDR")
 	token := s.Settings.Required("SERVICE_TOKEN")
+	snapshotDir := s.Settings.Required("SNAPSHOT_DIR")
 	if err := s.Settings.Err(); err != nil {
 		return nil, err
 	}
@@ -29,7 +30,11 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		return nil, err
 	}
 
-	r := runner.New(engine.New(), brokers, platform.DefaultTopics, s.Log, s.Tracer)
+	r := runner.New(runner.Config{
+		Brokers: brokers, Topics: platform.DefaultTopics,
+		Store: runner.Store{Dir: snapshotDir}, SnapshotEvery: time.Minute,
+		Log: s.Log, Tracer: s.Tracer,
+	})
 	srv := platform.NewGRPCServer(token)
 	exchangev1.RegisterEngineQueryServiceServer(srv, runner.QueryServer{Runner: r})
 	s.ServeGRPC(ctx, grpcAddr, srv)

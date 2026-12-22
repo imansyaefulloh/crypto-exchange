@@ -379,10 +379,10 @@ Write the complete engine state to disk every 60 seconds and at shutdown.
 
 Continue from the latest snapshot, following spec section 3.3.
 
-- [ ] **T26 done**
-  - [ ] Results that were already published aren't published again
-  - [ ] The engine doesn't answer queries until replay is finished
-  - [ ] Missing Kafka commands cause a clear startup error
+- [x] **T26 done**
+  - [x] Results that were already published aren't published again
+  - [x] The engine doesn't answer queries until replay is finished
+  - [x] Missing Kafka commands cause a clear startup error
 - **Verify:** `go test -tags=integration ./internal/engine/runner/...`
 - **Depends on:** T25
 - **Size:** S

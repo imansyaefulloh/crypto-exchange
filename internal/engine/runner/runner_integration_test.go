@@ -14,7 +14,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
-	"crypto-exchange/internal/engine"
 	"crypto-exchange/internal/engine/runner"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/testkit"
@@ -28,6 +27,7 @@ func deposit(id string, amount int64) *exchangev1.Command {
 
 type fixture struct {
 	client *kgo.Client // sends commands and reads events
+	cfg    runner.Config
 	topics platform.Topics
 	runner *runner.Runner
 	stop   func() error
@@ -41,11 +41,23 @@ func start(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(client.Close)
-	r := runner.New(engine.New(), broker, topics, slog.New(slog.DiscardHandler), noop.NewTracerProvider())
+	f := &fixture{client: client, topics: topics, cfg: runner.Config{
+		Brokers: broker, Topics: topics, Store: runner.Store{Dir: t.TempDir()}, SnapshotEvery: time.Hour,
+		Log: slog.New(slog.DiscardHandler), Tracer: noop.NewTracerProvider(),
+	}}
+	f.start(t)
+	return f
+}
+
+// start runs an engine, also after an earlier one has stopped.
+func (f *fixture) start(t *testing.T) {
+	t.Helper()
+	f.runner = runner.New(f.cfg)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
+	r := f.runner
 	go func() { done <- r.Run(ctx) }()
-	stop := func() error {
+	f.stop = func() error {
 		cancel()
 		select {
 		case err := <-done:
@@ -54,7 +66,26 @@ func start(t *testing.T) *fixture {
 			return errors.New("the runner didn't stop")
 		}
 	}
-	return &fixture{client: client, topics: topics, runner: r, stop: stop}
+}
+
+func (f *fixture) send(t *testing.T, cmds ...*exchangev1.Command) {
+	t.Helper()
+	for _, cmd := range cmds {
+		if err := platform.Publish(t.Context(), f.client, f.topics.Commands, cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (f *fixture) available(t *testing.T, user string) int64 {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	a, err := runner.QueryServer{Runner: f.runner}.GetAccount(ctx, &exchangev1.GetAccountRequest{UserId: user})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a.GetAvailable()
 }
 
 func (f *fixture) read(t *testing.T, n int) []*exchangev1.Events {
@@ -136,7 +167,7 @@ func TestRunner_FinishesItsWorkBeforeStopping(t *testing.T) {
 	}
 
 	// Everything the engine applied must have been published.
-	f2, err := platform.NewKafka(f.client.OptValue(kgo.SeedBrokers).([]string)[0], kgo.ConsumeTopics(f.topics.Events))
+	f2, err := platform.NewKafka(f.cfg.Brokers, kgo.ConsumeTopics(f.topics.Events))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -126,8 +126,11 @@ services:
     environment:
       METRICS_ADDR: ":9100"
       GRPC_ADDR: ":9000"
+      SNAPSHOT_DIR: /var/lib/exchange
       SERVICE_TOKEN: *service-token
       KAFKA_BROKERS: kafka:9092
+    volumes:
+      - engine-data:/var/lib/exchange
     depends_on:
       kafka:
         condition: service_healthy
@@ -182,5 +185,6 @@ services:
       retries: 15
 
 volumes:
+  engine-data:
   kafka-data:
   postgres-data:

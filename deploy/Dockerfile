@@ -28,5 +28,7 @@ ENTRYPOINT ["sh", "-c", "goose -dir /migrations up && goose -no-versioning -dir 
 # The final image has the program but not the source code or the compiler.
 FROM alpine:3.25.1 AS service
 COPY --from=build /out/service /usr/local/bin/service
+# A new Docker volume copies the owner of this folder, so the engine can write.
+RUN install -d -o 65532 -g 65532 /var/lib/exchange
 USER 65532:65532
 ENTRYPOINT ["service"]
