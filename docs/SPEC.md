@@ -351,7 +351,7 @@ If Redis is down, login and trading requests are refused, and public market data
 | `POST /orders` | Place an order, with optional `take_profit` and `stop_loss`; needs an `Idempotency-Key` header |
 | `DELETE /orders/{id}`, `DELETE /orders?symbol=` | Cancel one order or all |
 | `PUT /positions/{symbol}/triggers`, `DELETE /positions/{symbol}/triggers` | Set or remove take-profit and stop-loss |
-| `GET /orders`, `/fills`, `/liquidations`, `/ledger` | History, newest first, with cursor paging |
+| `GET /orders`, `/fills`, `/triggers`, `/liquidations`, `/ledger` | History, newest first, with cursor paging |
 | `POST /admin/scenarios`, `GET /admin/status` | Simulation control |
 
 All errors have the same shape:

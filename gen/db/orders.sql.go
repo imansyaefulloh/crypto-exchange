@@ -13,7 +13,7 @@ import (
 )
 
 const listOpenOrders = `-- name: ListOpenOrders :many
-SELECT id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at, reduce_only FROM orders
+SELECT id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at, reduce_only, take_profit, stop_loss FROM orders
 WHERE user_id = $1 AND status IN ('open', 'partially_filled')
   AND ($2::text = '' OR symbol = $2) AND id < $3
 ORDER BY id DESC LIMIT $4
@@ -55,6 +55,8 @@ func (q *Queries) ListOpenOrders(ctx context.Context, arg ListOpenOrdersParams) 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ReduceOnly,
+			&i.TakeProfit,
+			&i.StopLoss,
 		); err != nil {
 			return nil, err
 		}
@@ -67,7 +69,7 @@ func (q *Queries) ListOpenOrders(ctx context.Context, arg ListOpenOrdersParams) 
 }
 
 const listOrders = `-- name: ListOrders :many
-SELECT id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at, reduce_only FROM orders
+SELECT id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, created_at, updated_at, reduce_only, take_profit, stop_loss FROM orders
 WHERE user_id = $1 AND ($2::text = '' OR symbol = $2) AND id < $3
 ORDER BY id DESC LIMIT $4
 `
@@ -108,6 +110,8 @@ func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]Order
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ReduceOnly,
+			&i.TakeProfit,
+			&i.StopLoss,
 		); err != nil {
 			return nil, err
 		}
@@ -120,8 +124,8 @@ func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]Order
 }
 
 const saveOrder = `-- name: SaveOrder :exec
-INSERT INTO orders (id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, reduce_only, created_at, updated_at)
-SELECT $1, $2, $3, $4, $5, $6, $7, $8::bigint, $9, $10, $11, $12, $13, $13
+INSERT INTO orders (id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, reduce_only, take_profit, stop_loss, created_at, updated_at)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8::bigint, $9, $10, $11, $12, $13, $14, $15, $15
 WHERE $8::bigint > 0 OR NOT EXISTS (SELECT FROM users WHERE users.id = $2 AND is_bot)
 ON CONFLICT (id) DO UPDATE
 SET qty = excluded.qty, filled = excluded.filled, status = excluded.status, reason = excluded.reason,
@@ -142,6 +146,8 @@ type SaveOrderParams struct {
 	Reason        string
 	CommandOffset int64
 	ReduceOnly    bool
+	TakeProfit    int64
+	StopLoss      int64
 	At            time.Time
 }
 
@@ -161,6 +167,8 @@ func (q *Queries) SaveOrder(ctx context.Context, arg SaveOrderParams) error {
 		arg.Reason,
 		arg.CommandOffset,
 		arg.ReduceOnly,
+		arg.TakeProfit,
+		arg.StopLoss,
 		arg.At,
 	)
 	return err

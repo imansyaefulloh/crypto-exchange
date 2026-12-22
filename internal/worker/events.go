@@ -162,6 +162,8 @@ func saveEvents(ctx context.Context, q *db.Queries, events *exchangev1.Events) e
 			}
 		case *exchangev1.Event_LiquidationChanged:
 			err = saveLiquidation(ctx, q, events.GetCommandOffset(), at, kind.LiquidationChanged)
+		case *exchangev1.Event_TriggerChanged:
+			err = saveTrigger(ctx, q, events.GetCommandOffset(), at, kind.TriggerChanged)
 		case *exchangev1.Event_MoneyMoved:
 			err = ledger.Record(ctx, q, events.GetCommandOffset(), int32(i), at, kind.MoneyMoved)
 		}

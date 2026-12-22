@@ -41,3 +41,20 @@ func wordFor[T comparable](words map[string]T, value T) string {
 	}
 	return ""
 }
+
+var triggerKinds = map[exchangev1.TriggerKind]string{
+	exchangev1.TriggerKind_TRIGGER_KIND_TAKE_PROFIT: "take_profit",
+	exchangev1.TriggerKind_TRIGGER_KIND_STOP_LOSS:   "stop_loss",
+}
+
+// TriggerKindWord returns take_profit or stop_loss.
+func TriggerKindWord(k exchangev1.TriggerKind) string { return triggerKinds[k] }
+
+var triggerStatuses = map[exchangev1.TriggerStatus]string{
+	exchangev1.TriggerStatus_TRIGGER_STATUS_ACTIVE:    "active",
+	exchangev1.TriggerStatus_TRIGGER_STATUS_TRIGGERED: "triggered",
+	exchangev1.TriggerStatus_TRIGGER_STATUS_CANCELLED: "cancelled",
+}
+
+// TriggerStatusWord returns the state of a trigger, such as active.
+func TriggerStatusWord(s exchangev1.TriggerStatus) string { return triggerStatuses[s] }

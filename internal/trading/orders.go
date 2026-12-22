@@ -65,6 +65,8 @@ type NewOrder struct {
 	Price              string // Empty for a market order.
 	Qty                string
 	ReduceOnly         bool
+	// Both are empty when the order has none.
+	TakeProfit, StopLoss string
 }
 
 // Place sends an order to the engine and returns its id. The engine decides
@@ -96,6 +98,9 @@ func (s *Service) parse(ctx context.Context, o NewOrder) (*exchangev1.PlaceOrder
 	if p.Qty, err = fixed.Parse(o.Qty, int(m.GetQtyDecimals())); err != nil {
 		return nil, ErrQuantity
 	}
+	if p.TakeProfit, p.StopLoss, err = parseTriggers(m, o.TakeProfit, o.StopLoss); err != nil {
+		return nil, err
+	}
 	return p, check(m, p)
 }
 
@@ -112,6 +117,10 @@ func check(m *exchangev1.Market, p *exchangev1.PlaceOrder) error {
 		return ErrPrice
 	case p.GetQty() <= 0 || p.GetQty() > m.GetMaxQty():
 		return ErrQuantity
+	case p.GetReduceOnly() && (p.GetTakeProfit() != 0 || p.GetStopLoss() != 0):
+		return ErrTrigger // It never opens a position that could need them.
+	case !isMarket && !triggersFit(p.GetSide() == exchangev1.Side_SIDE_BUY, p.GetTakeProfit(), p.GetStopLoss(), p.GetPrice()):
+		return ErrTrigger
 	}
 	return nil
 }

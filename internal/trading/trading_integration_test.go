@@ -27,13 +27,17 @@ func (fakeEngine) GetAccount(_ context.Context, r *exchangev1.GetAccountRequest,
 	switch r.GetUserId() {
 	case withOrder.String():
 		return &exchangev1.GetAccountResponse{Markets: []*exchangev1.MarketUse{{Symbol: "BTC", OpenOrders: 1}}}, nil
+	case withShort.String():
+		return &exchangev1.GetAccountResponse{Positions: []*exchangev1.Position{{Symbol: "ETH", Size: 9}, {Symbol: "BTC", Size: -1, MarkPrice: 600_000}}}, nil
+	case withClosing.String():
+		return &exchangev1.GetAccountResponse{Positions: []*exchangev1.Position{{Symbol: "BTC", Size: 1, MarkPrice: 600_000, Closing: true}}}, nil
 	case withPosition.String():
-		return &exchangev1.GetAccountResponse{Positions: []*exchangev1.Position{{Symbol: "BTC", Size: 1}}}, nil
+		return &exchangev1.GetAccountResponse{Positions: []*exchangev1.Position{{Symbol: "BTC", Size: 1, MarkPrice: 600_000}}}, nil
 	}
 	return &exchangev1.GetAccountResponse{Positions: []*exchangev1.Position{{Symbol: "ETH", Size: 1}}}, nil
 }
 
-var withOrder, withPosition = uuid.New(), uuid.New()
+var withOrder, withPosition, withShort, withClosing = uuid.New(), uuid.New(), uuid.New(), uuid.New()
 
 type outbox struct {
 	mu   sync.Mutex
@@ -174,5 +178,67 @@ func TestSetLeverage_ChecksBeforeAsking(t *testing.T) {
 	}
 	if len(out.sent) != 1 || out.sent[0].GetSetLeverage().GetLeverage() != 50 {
 		t.Errorf("sent %v, want only the valid change", out.sent)
+	}
+}
+
+func TestSetTriggers_ChecksBeforeAsking(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		user               uuid.UUID
+		symbol, take, stop string
+		want               error
+		sent               []int64
+	}{
+		{withPosition, "BTC", "61000.5", "59000", nil, []int64{610_005, 590_000}},
+		{withPosition, "BTC", "61000", "", nil, []int64{610_000, 0}},
+		{withPosition, "BTC", "", "", nil, []int64{0, 0}},
+		{withShort, "BTC", "59000", "61000", nil, []int64{590_000, 610_000}},
+		{withPosition, "BTC", "60000", "", ErrTrigger, nil},
+		{withPosition, "BTC", "", "60000", ErrTrigger, nil},
+		{withShort, "BTC", "61000", "", ErrTrigger, nil},
+		{withShort, "BTC", "", "59000", ErrTrigger, nil},
+		{withPosition, "BTC", "61000.55", "", ErrPrice, nil},
+		{withPosition, "BTC", "", "0", ErrPrice, nil},
+		{withPosition, "BTC", "", "-5", ErrPrice, nil},
+		{withClosing, "BTC", "61000", "", ErrClosing, nil},
+		{withOrder, "BTC", "61000", "", ErrNoPosition, nil},
+		{withPosition, "DOGE", "61000", "", ErrMarket, nil},
+	} {
+		out := &outbox{}
+		if err := New(nil, nil, out.publish, fakeEngine{}).SetTriggers(t.Context(), tt.user, tt.symbol, tt.take, tt.stop); !errors.Is(err, tt.want) {
+			t.Errorf("%q/%q: error = %v, want %v", tt.take, tt.stop, err, tt.want)
+		}
+		if (tt.want == nil) != (len(out.sent) == 1) {
+			t.Fatalf("%q/%q: sent %v", tt.take, tt.stop, out.sent)
+		}
+		if tt.want == nil {
+			if c := out.sent[0].GetSetTriggers(); c.GetTakeProfit() != tt.sent[0] || c.GetStopLoss() != tt.sent[1] {
+				t.Errorf("sent %v, want %v", c, tt.sent)
+			}
+		}
+	}
+}
+
+func TestPlace_ChecksTriggers(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		change func(*NewOrder)
+		want   error
+	}{
+		{func(o *NewOrder) { o.TakeProfit, o.StopLoss = "61000", "59000" }, nil},
+		{func(o *NewOrder) { o.TakeProfit = "60000.5" }, ErrTrigger},
+		{func(o *NewOrder) { o.StopLoss = "60001" }, ErrTrigger},
+		{func(o *NewOrder) { o.Side, o.TakeProfit, o.StopLoss = "sell", "59000", "61000" }, nil},
+		{func(o *NewOrder) { o.Side, o.StopLoss = "sell", "59000" }, ErrTrigger},
+		{func(o *NewOrder) { o.ReduceOnly, o.StopLoss = true, "59000" }, ErrTrigger},
+		{func(o *NewOrder) { o.StopLoss = "x" }, ErrPrice},
+		// Only the engine knows the newest price, so it decides about this one.
+		{func(o *NewOrder) { o.Type, o.Price, o.TakeProfit = "market", "", "1" }, nil},
+	} {
+		o, out := order, &outbox{}
+		tt.change(&o)
+		if _, err := New(nil, testkit.Redis(t), out.publish, fakeEngine{}).Place(t.Context(), uuid.New(), o, "k"); !errors.Is(err, tt.want) {
+			t.Errorf("%+v: error = %v, want %v", o, err, tt.want)
+		}
 	}
 }

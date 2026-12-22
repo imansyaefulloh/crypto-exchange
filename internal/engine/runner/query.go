@@ -44,6 +44,7 @@ func (s QueryServer) GetAccount(ctx context.Context, req *exchangev1.GetAccountR
 			resp.Positions = append(resp.Positions, &exchangev1.Position{
 				Symbol: p.Symbol, Size: int64(p.Size), EntryPrice: int64(p.Entry), MarkPrice: int64(p.Mark), Margin: int64(p.Margin),
 				UnrealizedPnl: int64(p.PnL), LiquidationPrice: int64(p.Liquidation), Leverage: p.Leverage,
+				TakeProfit: int64(p.TakeProfit), StopLoss: int64(p.StopLoss), Closing: p.Closing,
 			})
 		}
 	})

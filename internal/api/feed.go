@@ -168,6 +168,7 @@ type accountNews struct {
 	Order       *orderBody       `json:"order,omitempty"`
 	Fill        *liveFillBody    `json:"fill,omitempty"`
 	Liquidation *liquidationBody `json:"liquidation,omitempty"`
+	Trigger     *triggerBody     `json:"trigger,omitempty"`
 }
 
 type liveFillBody struct {
@@ -217,6 +218,9 @@ func (f *Feed) handle(ctx context.Context, events *exchangev1.Events) {
 		case *exchangev1.Event_LiquidationChanged:
 			l := kind.LiquidationChanged
 			f.sendLiquidation(markets[l.GetSymbol()], l, at)
+		case *exchangev1.Event_TriggerChanged:
+			f.watch(kind.TriggerChanged.GetUserId()) // The position shows its triggers.
+			f.sendTrigger(markets[kind.TriggerChanged.GetSymbol()], kind.TriggerChanged, at)
 		case *exchangev1.Event_AccountChanged:
 			f.watch(kind.AccountChanged.GetUserId())
 		case *exchangev1.Event_PositionChanged:
@@ -282,7 +286,7 @@ func (f *Feed) sendOrder(m *exchangev1.Market, o *exchangev1.OrderChanged, offse
 	body := newOrderBody(m, db.Order{
 		ID: id, Symbol: o.GetSymbol(), Side: trading.SideWord(o.GetSide()), Type: trading.TypeWord(o.GetType()),
 		Price: o.GetPrice(), Qty: o.GetQty(), Filled: o.GetFilled(), Status: trading.StatusWord(o.GetStatus()),
-		Reason: o.GetReason(), ReduceOnly: o.GetReduceOnly(), CommandOffset: offset, CreatedAt: at,
+		Reason: o.GetReason(), ReduceOnly: o.GetReduceOnly(), TakeProfit: o.GetTakeProfit(), StopLoss: o.GetStopLoss(), CommandOffset: offset, CreatedAt: at,
 	})
 	f.hub.PublishAccount(o.GetUserId(), accountNews{Type: "order", Order: &body})
 }
@@ -298,6 +302,18 @@ func (f *Feed) sendLiquidation(m *exchangev1.Market, l *exchangev1.LiquidationCh
 		Fee: l.GetFee(), Returned: l.GetReturned(), Finished: l.GetFinished(), CreatedAt: at,
 	})
 	f.hub.PublishAccount(l.GetUserId(), accountNews{Type: "liquidation", Liquidation: &body})
+}
+
+func (f *Feed) sendTrigger(m *exchangev1.Market, t *exchangev1.TriggerChanged, at time.Time) {
+	id, err := uuid.Parse(t.GetTriggerId())
+	if err != nil || !f.hub.Watching(t.GetUserId()) {
+		return
+	}
+	body := newTriggerBody(m, db.Trigger{
+		ID: id, Symbol: t.GetSymbol(), Kind: trading.TriggerKindWord(t.GetKind()), Price: t.GetPrice(),
+		Status: trading.TriggerStatusWord(t.GetStatus()), Reason: t.GetReason(), CreatedAt: at, UpdatedAt: at,
+	})
+	f.hub.PublishAccount(t.GetUserId(), accountNews{Type: "trigger", Trigger: &body})
 }
 
 // refreshPositions notes everyone who holds a position. Its profit depends on

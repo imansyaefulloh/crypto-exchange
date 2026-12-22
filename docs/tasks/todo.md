@@ -1023,10 +1023,10 @@ Accept optional trigger prices with an order.
 
 Add the endpoints, order fields, and history.
 
-- [ ] **T69 done**
-  - [ ] Users can set, replace, and remove triggers on their own positions
-  - [ ] History shows whether each trigger fired or was cancelled, and why
-  - [ ] Changes appear on the private WebSocket channel
+- [x] **T69 done**
+  - [x] Users can set, replace, and remove triggers on their own positions
+  - [x] History shows whether each trigger fired or was cancelled, and why
+  - [x] Changes appear on the private WebSocket channel
 - **Verify:** `go test ./internal/api/... && go test -tags=integration ./internal/worker/...`
 - **Depends on:** T68, T33
 - **Size:** M

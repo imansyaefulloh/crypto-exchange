@@ -17,7 +17,8 @@ import (
 var orderID = uuid.MustParse("0190a5b0-0000-7000-8000-000000000001")
 
 type fakeTrading struct {
-	err error
+	triggers *string // what was set last
+	err      error
 	// asked receives the last filter, when it isn't nil.
 	asked *trading.OrderFilter
 }
@@ -27,6 +28,20 @@ func (f fakeTrading) Place(context.Context, uuid.UUID, trading.NewOrder, string)
 }
 func (f fakeTrading) Cancel(context.Context, uuid.UUID, uuid.UUID) error { return f.err }
 func (f fakeTrading) CancelAll(context.Context, uuid.UUID, string) error { return f.err }
+
+func (f fakeTrading) SetTriggers(_ context.Context, _ uuid.UUID, symbol, takeProfit, stopLoss string) error {
+	if f.triggers != nil {
+		*f.triggers = symbol + " " + takeProfit + "/" + stopLoss
+	}
+	return f.err
+}
+
+func (f fakeTrading) Triggers(context.Context, uuid.UUID, string, uuid.UUID) ([]db.Trigger, error) {
+	return []db.Trigger{{
+		ID: orderID, Symbol: "BTC", Kind: "stop_loss", Price: 590_005, Status: "cancelled", Reason: "position_closed",
+		CreatedAt: time.Unix(0, 0).UTC(), UpdatedAt: time.Unix(1, 0).UTC(),
+	}}, f.err
+}
 
 func (f fakeTrading) SetLeverage(context.Context, uuid.UUID, string, int64) error { return f.err }
 

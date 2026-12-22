@@ -23,6 +23,8 @@ type tradingService interface {
 	SetLeverage(ctx context.Context, userID uuid.UUID, symbol string, leverage int64) error
 	Orders(ctx context.Context, userID uuid.UUID, f trading.OrderFilter) ([]db.Order, error)
 	Fills(ctx context.Context, userID uuid.UUID, symbol string, before int64) ([]db.Fill, error)
+	SetTriggers(ctx context.Context, userID uuid.UUID, symbol, takeProfit, stopLoss string) error
+	Triggers(ctx context.Context, userID uuid.UUID, symbol string, before uuid.UUID) ([]db.Trigger, error)
 	Liquidations(ctx context.Context, userID uuid.UUID, symbol string, before uuid.UUID) ([]db.Liquidation, error)
 	Markets(ctx context.Context) ([]*exchangev1.Market, error)
 	Settings(ctx context.Context) (map[string]*exchangev1.Market, error)
@@ -43,6 +45,8 @@ func (h tradingHandlers) place(w http.ResponseWriter, r *http.Request) {
 		Price      string `json:"price"`
 		Quantity   string `json:"quantity"`
 		ReduceOnly bool   `json:"reduce_only"`
+		TakeProfit string `json:"take_profit"`
+		StopLoss   string `json:"stop_loss"`
 	}
 	user := currentUser(r.Context())
 	if !h.limits.check(w, r, limitOrder, user.ID.String()) {
@@ -54,7 +58,7 @@ func (h tradingHandlers) place(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := h.trading.Place(r.Context(), user.ID, trading.NewOrder{
 		Symbol: body.Symbol, Side: body.Side, Type: body.Type, Price: body.Price, Qty: body.Quantity,
-		ReduceOnly: body.ReduceOnly,
+		ReduceOnly: body.ReduceOnly, TakeProfit: body.TakeProfit, StopLoss: body.StopLoss,
 	}, key)
 	if err != nil {
 		h.fail(w, r, err)
@@ -121,6 +125,9 @@ type orderBody struct {
 	Status     string `json:"status"`
 	Reason     string `json:"reason"`
 	ReduceOnly bool   `json:"reduce_only"`
+	// Both are null when the order has none.
+	TakeProfit *string `json:"take_profit"`
+	StopLoss   *string `json:"stop_loss"`
 	// Version is higher for a newer state of the same order. The live stream
 	// and the database can overtake each other.
 	Version   int64     `json:"version"`
@@ -163,6 +170,7 @@ func newOrderBody(m *exchangev1.Market, o db.Order) orderBody {
 	return orderBody{
 		ID: o.ID.String(), Symbol: o.Symbol, Side: o.Side, Type: o.Type, Price: priceText(m, o.Price),
 		Quantity: qtyText(m, o.Qty), Filled: qtyText(m, o.Filled), Status: o.Status, Reason: o.Reason, ReduceOnly: o.ReduceOnly,
+		TakeProfit: optionalPrice(m, o.TakeProfit), StopLoss: optionalPrice(m, o.StopLoss),
 		Version: o.CommandOffset, CreatedAt: o.CreatedAt,
 	}
 }
@@ -199,6 +207,13 @@ func (h tradingHandlers) fail(w http.ResponseWriter, r *http.Request, err error)
 			"The quantity must be a multiple of the market's quantity step, and not above its maximum.")
 	case errors.Is(err, trading.ErrOrder):
 		writeError(w, r, http.StatusUnprocessableEntity, "invalid_order", "The side must be buy or sell, and the type limit or market.")
+	case errors.Is(err, trading.ErrTrigger):
+		writeError(w, r, http.StatusUnprocessableEntity, "invalid_trigger",
+			"For a long position, the take-profit must be above the price and the stop-loss below it. For a short position, it is the other way round.")
+	case errors.Is(err, trading.ErrNoPosition):
+		writeError(w, r, http.StatusConflict, "no_position", "You have no open position in this market.")
+	case errors.Is(err, trading.ErrClosing):
+		writeError(w, r, http.StatusConflict, "position_closing", "This position is being closed right now.")
 	case errors.Is(err, trading.ErrLeverage):
 		writeError(w, r, http.StatusUnprocessableEntity, "invalid_leverage", "Choose a whole number from 1 to the market's maximum.")
 	case errors.Is(err, trading.ErrLeverageInUse):

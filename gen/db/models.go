@@ -193,6 +193,8 @@ type Order struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	ReduceOnly    bool
+	TakeProfit    int64
+	StopLoss      int64
 }
 
 type Trade struct {
@@ -202,6 +204,19 @@ type Trade struct {
 	Qty       int64
 	TakerSide string
 	CreatedAt time.Time
+}
+
+type Trigger struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Symbol        string
+	Kind          string
+	Price         int64
+	Status        string
+	Reason        string
+	CommandOffset int64
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type User struct {

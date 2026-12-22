@@ -35,6 +35,16 @@ func (s *Service) Orders(ctx context.Context, userID uuid.UUID, f OrderFilter) (
 	return orders, nil
 }
 
+// Triggers returns a page of the user's take-profits and stop-losses, newest
+// first.
+func (s *Service) Triggers(ctx context.Context, userID uuid.UUID, symbol string, before uuid.UUID) ([]db.Trigger, error) {
+	rows, err := db.New(s.db).ListTriggers(ctx, db.ListTriggersParams{UserID: userID, Symbol: symbol, Before: before, PageSize: PageSize})
+	if err != nil {
+		return nil, fmt.Errorf("list triggers: %w", err)
+	}
+	return rows, nil
+}
+
 // Liquidations returns a page of the user's liquidations, newest first.
 func (s *Service) Liquidations(ctx context.Context, userID uuid.UUID, symbol string, before uuid.UUID) ([]db.Liquidation, error) {
 	rows, err := db.New(s.db).ListLiquidations(ctx, db.ListLiquidationsParams{UserID: userID, Symbol: symbol, Before: before, PageSize: PageSize})

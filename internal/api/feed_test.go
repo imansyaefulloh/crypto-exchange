@@ -138,7 +138,7 @@ func TestFeed_UsersGetTheirOwnOrdersAndFills(t *testing.T) {
 		`@` + ana.String() + ` {"type":"fill","fill":{"trade_id":"3","order_id":"` + orderID.String() + `","symbol":"BTC","side":"buy",` +
 			`"price":"60000.5","quantity":"0.100","fee":"0.000005","realized_pnl":"0.000000","role":"maker"}}`,
 		`{"type":"order","order":{"id":"` + orderID.String() + `","symbol":"BTC","side":"buy","type":"limit","price":"60000.5","quantity":"0.200",` +
-			`"filled":"0.100","status":"partially_filled","reason":"","reduce_only":false,"version":7,"created_at":"1970-01-01T00:00:01Z"}}`,
+			`"filled":"0.100","status":"partially_filled","reason":"","reduce_only":false,"take_profit":null,"stop_loss":null,"version":7,"created_at":"1970-01-01T00:00:01Z"}}`,
 	} {
 		if !strings.Contains(private, want) {
 			t.Errorf("missing %s\nin %s", want, private)

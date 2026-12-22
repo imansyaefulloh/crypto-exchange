@@ -23,7 +23,7 @@ func saveOrder(ctx context.Context, q *db.Queries, offset int64, at time.Time, o
 	err = q.SaveOrder(ctx, db.SaveOrderParams{
 		ID: id, UserID: userID, Symbol: o.GetSymbol(), Side: trading.SideWord(o.GetSide()), Type: trading.TypeWord(o.GetType()),
 		Price: o.GetPrice(), Qty: o.GetQty(), Filled: o.GetFilled(), Status: trading.StatusWord(o.GetStatus()), Reason: o.GetReason(),
-		CommandOffset: offset, ReduceOnly: o.GetReduceOnly(), At: at,
+		CommandOffset: offset, ReduceOnly: o.GetReduceOnly(), TakeProfit: o.GetTakeProfit(), StopLoss: o.GetStopLoss(), At: at,
 	})
 	if err != nil {
 		return fmt.Errorf("save order: %w", err)

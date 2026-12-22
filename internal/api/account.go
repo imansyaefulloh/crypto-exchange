@@ -62,6 +62,11 @@ type positionBody struct {
 	// Liquidation is null when the position can't be liquidated.
 	Liquidation *string `json:"liquidation_price"`
 	Leverage    int64   `json:"leverage"`
+	// Both are null when they aren't set.
+	TakeProfit *string `json:"take_profit"`
+	StopLoss   *string `json:"stop_loss"`
+	// Closing means that a trigger or a liquidation is closing the position.
+	Closing bool `json:"closing"`
 }
 
 func newPositionBody(m *exchangev1.Market, p *exchangev1.Position) positionBody {
@@ -74,6 +79,7 @@ func newPositionBody(m *exchangev1.Market, p *exchangev1.Position) positionBody 
 		MarkPrice: priceText(m, p.GetMarkPrice()), Margin: fixed.USDT(p.GetMargin()).String(),
 		Unrealized: fixed.USDT(p.GetUnrealizedPnl()).String(), Leverage: p.GetLeverage(),
 		Liquidation: optionalPrice(m, p.GetLiquidationPrice()),
+		TakeProfit:  optionalPrice(m, p.GetTakeProfit()), StopLoss: optionalPrice(m, p.GetStopLoss()), Closing: p.GetClosing(),
 	}
 }
 
