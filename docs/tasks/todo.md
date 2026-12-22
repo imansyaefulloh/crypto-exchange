@@ -430,10 +430,10 @@ Module: `trading` · Tag: `slice-07-limit-orders`
 
 Store resting orders by best price, then oldest first.
 
-- [ ] **T29 done**
-  - [ ] Orders keep price and time priority after adds and cancels
-  - [ ] Cancelling by id doesn't scan the whole book
-  - [ ] A benchmark records speed and memory use as a starting point
+- [x] **T29 done**
+  - [x] Orders keep price and time priority after adds and cancels
+  - [x] Cancelling by id doesn't scan the whole book
+  - [x] A benchmark records speed and memory use as a starting point
 - **Verify:** `go test ./internal/engine && make bench`
 - **Depends on:** T16
 - **Size:** M

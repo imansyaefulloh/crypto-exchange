@@ -26,6 +26,7 @@ linters:
             - encoding/json
             - errors
             - fmt
+            - iter
             - maps
             - math$
             - slices
