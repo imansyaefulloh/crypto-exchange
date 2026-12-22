@@ -18,7 +18,7 @@ DATABASE_URL ?= postgres://exchange_app:local-only@127.0.0.1:5432/exchange?sslmo
 COMPOSE := docker compose -f deploy/compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help generate dev down migrate run test test-integration test-crash test-e2e bench lint lint-code lint-vulns lint-web build
+.PHONY: help generate dev down admin migrate run test test-integration test-crash test-e2e bench lint lint-code lint-vulns lint-web build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -34,6 +34,9 @@ dev: ## Start everything, then open http://localhost:3000 (other port: make dev 
 down: ## Stop everything and keep the data
 	$(COMPOSE) down
 
+admin: ## Make a user an admin: make admin EMAIL=ana@example.com
+	$(COMPOSE) run --rm --build admin "$(EMAIL)"
+
 migrate: ## Apply new database migrations to the local database
 	$(GOOSE) -dir db/migrations postgres "$(OWNER_DATABASE_URL)" up
 	APP_DATABASE_PASSWORD=local-only $(GOOSE) -no-versioning -dir db/login postgres "$(OWNER_DATABASE_URL)" up
@@ -41,7 +44,7 @@ migrate: ## Apply new database migrations to the local database
 run: ## Run the API on this machine
 	HTTP_ADDR=$(HTTP_ADDR) GRPC_ADDR=127.0.0.1:9001 METRICS_ADDR=127.0.0.1:9100 PUBLIC_URL=http://localhost:5173 \
 	REDIS_ADDR=127.0.0.1:6379 KAFKA_BROKERS=localhost:9094 \
-	ENGINE_ADDR=localhost:9000 SERVICE_TOKEN=local-only DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
+	ENGINE_ADDR=localhost:9000 SIMULATOR_ADDR=localhost:9002 SERVICE_TOKEN=local-only DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
 
 test: ## Run the unit tests, with the race detector for Go
 	go test -race ./...

@@ -12,6 +12,7 @@ import (
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/candles"
+	"crypto-exchange/internal/testkit"
 )
 
 const btc = "BTCUSDT-PERP"
@@ -91,16 +92,9 @@ func TestCandles_DatabaseAndLiveAgree(t *testing.T) {
 		}
 	}
 	compare("before a refresh")
-	conn, err := x.pool.Acquire(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Release()
-	if _, err := conn.Exec(t.Context(), "SET ROLE NONE"); err != nil { // The app may not refresh candles.
-		t.Fatal(err)
-	}
+	owner := testkit.Owner(t, x.pool) // The app may not refresh candles.
 	for _, interval := range candles.Intervals {
-		if _, err := conn.Exec(t.Context(), "CALL refresh_continuous_aggregate('candles_"+interval.Name+"', NULL, now() - $1::interval)", interval.Length); err != nil {
+		if _, err := owner.Exec(t.Context(), "CALL refresh_continuous_aggregate('candles_"+interval.Name+"', NULL, now() - $1::interval)", interval.Length); err != nil {
 			t.Fatal(err)
 		}
 	}

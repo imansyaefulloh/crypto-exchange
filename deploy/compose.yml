@@ -97,6 +97,7 @@ services:
       REDIS_ADDR: redis:6379
       KAFKA_BROKERS: kafka:9092
       ENGINE_ADDR: engine:9000
+      SIMULATOR_ADDR: simulator:9000
       SERVICE_TOKEN: &service-token local-only
       PUBLIC_URL: &public-url http://localhost:${WEB_PORT:-3000}
       # The web container passes on the visitor's address.
@@ -179,11 +180,24 @@ services:
       KAFKA_BROKERS: kafka:9092
       ENGINE_ADDR: engine:9000
       API_ADDR: api:9000
+      GRPC_ADDR: ":9000"
       SERVICE_TOKEN: *service-token
     depends_on:
       api:
         condition: service_healthy
     healthcheck: *metrics-healthcheck
+
+  # Makes a user an admin. "make admin" runs it; it isn't part of "make dev".
+  admin:
+    profiles: [tools]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: service
+      args:
+        SERVICE: admin
+    environment:
+      OWNER_DATABASE_URL: postgres://exchange:local-only@postgres:5432/exchange?sslmode=disable
 
   # Catches every email instead of delivering it. Read them at
   # http://localhost:8025. Never run this on a public server.

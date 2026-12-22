@@ -888,10 +888,10 @@ Module: `simulation` · Tag: `slice-14-scenarios`
 
 Change the price model on request over gRPC.
 
-- [ ] **T60 done**
-  - [ ] A crash falls 15% over 60 seconds, and a pump rises 15%
-  - [ ] A second scenario is refused while one is running
-  - [ ] Prices continue smoothly from the final value
+- [x] **T60 done**
+  - [x] A crash falls 15% over 60 seconds, and a pump rises 15%
+  - [x] A second scenario is refused while one is running
+  - [x] Prices continue smoothly from the final value
 - **Verify:** `go test ./internal/simulator/...`
 - **Depends on:** T59
 - **Size:** M
@@ -901,10 +901,10 @@ Change the price model on request over gRPC.
 
 Add the admin role, its command, and the admin endpoints.
 
-- [ ] **T61 done**
-  - [ ] Normal and logged-out users are refused
-  - [ ] `make admin EMAIL=…` is the only way to grant the role
-  - [ ] Every use is saved with the admin's id and time
+- [x] **T61 done**
+  - [x] Normal and logged-out users are refused
+  - [x] `make admin EMAIL=…` is the only way to grant the role
+  - [x] Every use is saved with the admin's id and time
 - **Verify:** `go test ./internal/api/... && go test -tags=integration ./internal/api/...`
 - **Depends on:** T60, T10
 - **Size:** M
@@ -914,10 +914,10 @@ Add the admin role, its command, and the admin endpoints.
 
 Add scenario buttons and simulator status.
 
-- [ ] **T62 done**
-  - [ ] An admin can start each scenario and see its progress
-  - [ ] Starting a crash asks for confirmation
-  - [ ] Other users never see the page
+- [x] **T62 done**
+  - [x] An admin can start each scenario and see its progress
+  - [x] Starting a crash asks for confirmation
+  - [x] Other users never see the page
 - **Verify:** `npm --prefix web test -- --run`; then start a crash
 - **Depends on:** T61, T52
 - **Size:** S

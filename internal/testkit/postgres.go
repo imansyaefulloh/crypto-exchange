@@ -91,6 +91,20 @@ func Postgres(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
+// Owner returns a connection to the database of pool with all rights, like the
+// one that migrations use.
+func Owner(t *testing.T, pool *pgxpool.Pool) *pgxpool.Pool {
+	t.Helper()
+	config := pool.Config()
+	delete(config.ConnConfig.RuntimeParams, "role")
+	owner, err := pgxpool.NewWithConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(owner.Close)
+	return owner
+}
+
 func migrationsDir() string {
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(file), "../../db/migrations")

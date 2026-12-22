@@ -9,6 +9,7 @@ import (
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/accounts"
+	"crypto-exchange/internal/admin"
 	"crypto-exchange/internal/api"
 	"crypto-exchange/internal/candles"
 	"crypto-exchange/internal/identity"
@@ -28,6 +29,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	brokers := s.Settings.Required("KAFKA_BROKERS")
 	topics := platform.NewTopics(s.Settings.Optional("TOPIC_PREFIX"))
 	engineAddr := s.Settings.Addr("ENGINE_ADDR")
+	simulatorAddr := s.Settings.Addr("SIMULATOR_ADDR")
 	token := s.Settings.Required("SERVICE_TOKEN")
 	grpcAddr := s.Settings.Addr("GRPC_ADDR")
 	redisAddr := s.Settings.Addr("REDIS_ADDR")
@@ -53,6 +55,13 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		db.Close()
 		return nil, err
 	}
+	simulatorConn, err := platform.DialGRPC(simulatorAddr, token)
+	if err != nil {
+		_ = engineConn.Close()
+		kafka.Close()
+		db.Close()
+		return nil, err
+	}
 	engine := exchangev1.NewEngineQueryServiceClient(engineConn)
 	publish := func(ctx context.Context, cmd *exchangev1.Command) error {
 		ctx, cancel := context.WithTimeout(ctx, publishTimeout)
@@ -68,6 +77,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		Accounts:  accounts.New(db, publish, engine),
 		Trading:   orders,
 		Candles:   candles.New(db),
+		Admin:     admin.New(db, exchangev1.NewSimulatorControlServiceClient(simulatorConn)),
 		PublicURL: publicURL,
 		Limiter:   ratelimit.New(rdb, limitScale), TrustedProxies: trustedProxies,
 	}
@@ -81,6 +91,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	s.ServeHTTP(ctx, addr, api.NewHandler(deps))
 	return func() {
 		hub.Close()
+		_ = simulatorConn.Close()
 		_ = engineConn.Close()
 		kafka.Close()
 		db.Close()

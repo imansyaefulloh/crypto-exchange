@@ -30,6 +30,7 @@ type User struct {
 	ID       uuid.UUID
 	Email    string
 	Verified bool
+	Admin    bool
 }
 
 // Two kinds of Redis key: one session, and the set of a user's sessions. The
@@ -75,7 +76,7 @@ func (s *Service) UserBySession(ctx context.Context, token string) (User, error)
 	} else if err != nil {
 		return User{}, fmt.Errorf("find user: %w", err)
 	}
-	return User{ID: u.ID, Email: u.Email, Verified: u.VerifiedAt != nil}, nil
+	return User{ID: u.ID, Email: u.Email, Verified: u.VerifiedAt != nil, Admin: u.IsAdmin}, nil
 }
 
 // Logout ends one session.

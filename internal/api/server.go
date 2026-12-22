@@ -29,6 +29,7 @@ type Deps struct {
 	Accounts accountsService
 	Trading  tradingService
 	Candles  candleService
+	Admin    adminService
 	// PublicURL is the address of the website, such as https://example.com.
 	PublicURL string
 	Limiter   limiter
@@ -53,6 +54,7 @@ func NewHandler(d Deps) http.Handler {
 	account := accountHandlers{log: d.Log, accounts: d.Accounts, trading: d.Trading}
 	orders := tradingHandlers{log: d.Log, trading: d.Trading, limits: limits}
 	candles := candleHandlers{tradingHandlers: orders, service: d.Candles}
+	admins := adminHandlers{log: d.Log, admin: d.Admin}
 	// A connection can last for hours. Without the usual logs and measurements,
 	// it doesn't look like a very slow request.
 	mux.Handle("GET /ws", limits.general(d.Live))
@@ -84,6 +86,8 @@ func NewHandler(d Deps) http.Handler {
 			r.Put("/markets/{symbol}/leverage", orders.setLeverage)
 			r.With(requireVerified).Post("/deposits", account.deposit)
 			r.With(requireVerified).Post("/orders", orders.place)
+			r.With(requireAdmin).Post("/admin/scenarios", admins.startScenario)
+			r.With(requireAdmin).Get("/admin/status", admins.status)
 		})
 	})
 	return mux

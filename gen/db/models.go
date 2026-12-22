@@ -10,6 +10,13 @@ import (
 	"uuid"
 )
 
+type AdminAction struct {
+	ID        int64
+	AdminID   uuid.UUID
+	Action    string
+	CreatedAt time.Time
+}
+
 type Candle struct {
 	Interval string
 	Symbol   string
@@ -185,4 +192,5 @@ type User struct {
 	VerifiedAt   *time.Time
 	CreatedAt    time.Time
 	IsBot        bool
+	IsAdmin      bool
 }

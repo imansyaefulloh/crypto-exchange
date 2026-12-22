@@ -83,7 +83,8 @@ func (h authHandlers) me(w http.ResponseWriter, r *http.Request) {
 		ID       string `json:"id"`
 		Email    string `json:"email"`
 		Verified bool   `json:"verified"`
-	}{user.ID.String(), user.Email, user.Verified})
+		Admin    bool   `json:"admin"`
+	}{user.ID.String(), user.Email, user.Verified, user.Admin})
 }
 
 func (h authHandlers) verifyEmail(w http.ResponseWriter, r *http.Request) {
