@@ -1,0 +1,7 @@
+# Start from nothing, so secrets and local files can't end up in an image.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!db

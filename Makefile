@@ -3,6 +3,7 @@
 # Pinned here, so every machine and CI use the same versions. "go run" downloads
 # and caches them, so nothing has to be installed first.
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+GOOSE         := go run github.com/pressly/goose/v3/cmd/goose@v3.30.2
 GOVULNCHECK   := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
 # Local address of the API. Override it with: make run HTTP_ADDR=127.0.0.1:9000
@@ -11,11 +12,22 @@ HTTP_ADDR ?= 127.0.0.1:8080
 # For local development only. Real passwords never belong in this repository.
 DATABASE_URL ?= postgres://exchange:local-only@127.0.0.1:5432/exchange?sslmode=disable
 
+COMPOSE := docker compose -f deploy/compose.yml
+
 .DEFAULT_GOAL := help
-.PHONY: help run test test-integration lint lint-code lint-vulns build
+.PHONY: help dev down migrate run test test-integration lint lint-code lint-vulns build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+dev: ## Start everything in Docker (if port 8080 is taken: make dev API_PORT=18080)
+	$(COMPOSE) up --build -d --wait
+
+down: ## Stop everything and keep the data
+	$(COMPOSE) down
+
+migrate: ## Apply new database migrations to the local database
+	$(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" up
 
 run: ## Run the API on this machine
 	HTTP_ADDR=$(HTTP_ADDR) DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api

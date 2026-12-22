@@ -31,10 +31,10 @@ Create the Git repository, Go module, Makefile, and the smallest useful API serv
 
 Add PostgreSQL with TimescaleDB, a one-shot migration job, and one Dockerfile for all Go services.
 
-- [ ] **T02 done**
-  - [ ] `make dev` works from a clean checkout
-  - [ ] `GET /readyz` returns 503 when the database is stopped
-  - [ ] Containers run as a non-root user, and the database is not exposed beyond localhost
+- [x] **T02 done**
+  - [x] `make dev` works from a clean checkout
+  - [x] `GET /readyz` returns 503 when the database is stopped
+  - [x] Containers run as a non-root user, and the database is not exposed beyond localhost
 - **Verify:** `make dev && curl localhost:8080/readyz`
 - **Depends on:** T01
 - **Size:** M
