@@ -785,10 +785,10 @@ Module: `simulation` · Tag: `slice-12-index`
 
 Create the seeded random walk from spec section 6.
 
-- [ ] **T53 done**
-  - [ ] The same seed gives the same prices
-  - [ ] Over a long run, prices stay positive and return toward the starting price
-  - [ ] Only the final price is converted to whole ticks, and floats never reach money code
+- [x] **T53 done**
+  - [x] The same seed gives the same prices
+  - [x] Over a long run, prices stay positive and return toward the starting price
+  - [x] Only the final price is converted to whole ticks, and floats never reach money code
 - **Verify:** `go test ./internal/simulator/...`
 - **Depends on:** T16
 - **Size:** S
