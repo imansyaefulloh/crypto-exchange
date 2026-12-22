@@ -70,10 +70,10 @@ Set up `slog`, OpenTelemetry, and Prometheus once, so later services can reuse t
 
 Run the same Make targets in CI that developers run locally.
 
-- [ ] **T05 done**
-  - [ ] CI runs lint, unit tests, integration tests, and builds
-  - [ ] Any failure fails the workflow
-  - [ ] Tool versions are pinned
+- [x] **T05 done**
+  - [x] CI runs lint, unit tests, integration tests, and builds
+  - [x] Any failure fails the workflow
+  - [x] Tool versions are pinned
 - **Verify:** `make lint test test-integration build` locally; check the workflow run after the first approved push
 - **Depends on:** T03, T04
 - **Size:** S
