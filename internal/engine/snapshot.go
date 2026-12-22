@@ -55,6 +55,8 @@ func Restore(markets []Market, data []byte) (*Engine, error) {
 		if e.Markets[o.Symbol] == nil || e.Accounts[o.UserID] == nil || e.Accounts[o.UserID].Holdings[o.Symbol] == nil {
 			return nil, fmt.Errorf("read snapshot: order %s belongs to nobody", o.ID)
 		}
+		// Older snapshots don't have this counter.
+		e.OrderSeq = max(e.OrderSeq, o.Seq)
 		e.rest(e.Markets[o.Symbol], e.Accounts[o.UserID].Holdings[o.Symbol], o)
 	}
 	return e, nil
@@ -77,8 +79,12 @@ func (e *Engine) connect(markets []Market) {
 // doesn't have to be saved.
 type openOrders map[string]*order
 
+// Only older snapshots contain orders with the same number. The id then decides,
+// because a map gives its values in random order.
 func (all openOrders) bySeq() iter.Seq[*order] {
-	return slices.Values(slices.SortedFunc(maps.Values(all), func(a, b *order) int { return cmp.Compare(a.Seq, b.Seq) }))
+	return slices.Values(slices.SortedFunc(maps.Values(all), func(a, b *order) int {
+		return cmp.Or(cmp.Compare(a.Seq, b.Seq), cmp.Compare(a.ID, b.ID))
+	}))
 }
 
 // MarshalJSON saves the orders as a list.

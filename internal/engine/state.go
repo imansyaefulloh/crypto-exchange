@@ -28,6 +28,9 @@ type state struct {
 	// OwnIDs counts the ids that the engine itself has made.
 	// Its saved name is older, and changing it would make snapshots unreadable.
 	OwnIDs int64 `json:"own_orders"`
+	// OrderSeq counts the orders, so that each one has its own number. The
+	// number of the command isn't enough, because one command can place many.
+	OrderSeq int64 `json:"order_seq"`
 }
 
 func newState() state {

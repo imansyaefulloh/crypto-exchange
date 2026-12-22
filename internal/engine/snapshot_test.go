@@ -1,10 +1,15 @@
 package engine
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	exchangev1 "crypto-exchange/gen/exchange/v1"
 )
 
 func TestSnapshot_RestoresIdenticalState(t *testing.T) {
@@ -37,6 +42,24 @@ func TestSnapshot_RestoresIdenticalState(t *testing.T) {
 	restored.Apply(deposit("ana", "d1", 5), h.offset, h.now)
 	if got := restored.Account("ana").Available; got != 900_719_925_474_099 {
 		t.Errorf("available = %d after a repeated deposit", got)
+	}
+}
+
+func TestSnapshot_KeepsTheSequenceOfOrdersFromOneCommand(t *testing.T) {
+	t.Parallel()
+	h := newTraders(t, "bot", "taker")
+	var quotes []*exchangev1.Quote
+	for i := range 10 { // The same price, so only the sequence decides who trades first.
+		quotes = append(quotes, quote(fmt.Sprint("q", i), sell, 601_000, 1))
+	}
+	h.apply(replaceQuotes("bot", btc, quotes...))
+	restarted := restart(t, h.e)
+
+	take := limit("taker", "t", btc, buy, 601_000, 5)
+	want, got := h.e.Apply(take, h.e.Offset()+1, 2000), restarted.Apply(take, restarted.Offset()+1, 2000)
+
+	if !proto.Equal(got, want) {
+		t.Errorf("a restarted engine matched other orders:\n got %v\nwant %v", got, want)
 	}
 }
 

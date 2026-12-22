@@ -20,10 +20,11 @@ func (e *Engine) place(userID string, p *exchangev1.PlaceOrder) {
 	if !e.OrderIDs.add(p.GetOrderId(), e.Now, e.Now+orderMemoryMS) {
 		return
 	}
+	e.OrderSeq++
 	o := &order{
 		ID: p.GetOrderId(), UserID: userID, Symbol: p.GetSymbol(), Side: sideOf(p.GetSide()), Type: p.GetType(),
 		Price: fixed.Price(p.GetPrice()), Qty: fixed.Qty(p.GetQty()), Remaining: fixed.Qty(p.GetQty()),
-		ReduceOnly: p.GetReduceOnly(), TakeProfit: fixed.Price(p.GetTakeProfit()), StopLoss: fixed.Price(p.GetStopLoss()), Seq: e.LastCommand,
+		ReduceOnly: p.GetReduceOnly(), TakeProfit: fixed.Price(p.GetTakeProfit()), StopLoss: fixed.Price(p.GetStopLoss()), Seq: e.OrderSeq,
 	}
 	m := e.Markets[o.Symbol]
 	if m != nil && o.isMarket() {
