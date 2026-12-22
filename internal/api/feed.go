@@ -200,6 +200,8 @@ func (f *Feed) handle(ctx context.Context, events *exchangev1.Events) {
 			f.sendFill(m, t, t.GetMaker(), "maker", trading.OtherSideWord(t.GetTakerSide()))
 			f.sendFill(m, t, t.GetTaker(), "taker", trading.SideWord(t.GetTakerSide()))
 			f.note(func() { f.books[t.GetSymbol()], f.tickers = true, true })
+		case *exchangev1.Event_PricesChanged:
+			f.note(func() { f.tickers = true })
 		case *exchangev1.Event_OrderChanged:
 			o := kind.OrderChanged
 			f.note(func() { f.books[o.GetSymbol()] = true })

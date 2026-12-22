@@ -175,6 +175,21 @@ func TestFeed_AsksTheEngineOnlyAfterAChange(t *testing.T) {
 	}
 }
 
+func TestFeed_IndexTicksRefreshThePrices(t *testing.T) {
+	t.Parallel()
+	f, r, engine := newTestFeed(t)
+	f.flush(t.Context()) // The first one always sends the books too.
+	*engine.books = 0
+	f.handle(t.Context(), &exchangev1.Events{CommandOffset: 9, Events: []*exchangev1.Event{
+		{Kind: &exchangev1.Event_PricesChanged{PricesChanged: &exchangev1.PricesChanged{Symbol: "BTC", IndexPrice: 1, MarkPrice: 1}}},
+	}})
+	r.take()
+	f.flush(t.Context())
+	if sent := strings.Join(r.take(), "\n"); !strings.Contains(sent, "ticker:BTC") || *engine.books != 0 {
+		t.Errorf("sent %q and asked for %d books, want only the ticker", sent, *engine.books)
+	}
+}
+
 func TestFeed_TriesAgainWhenTheEngineIsDown(t *testing.T) {
 	t.Parallel()
 	f, r, engine := newTestFeed(t)

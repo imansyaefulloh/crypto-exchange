@@ -151,6 +151,11 @@ func prepareCommands(t *testing.T, pool *pgxpool.Pool, random *rand.Rand) []*exc
 			commands = append(commands, cmd)
 		}
 		commands = append(commands, randomOrder(random, ids[random.IntN(users)]))
+		if random.IntN(10) == 0 {
+			commands = append(commands, &exchangev1.Command{Action: &exchangev1.Command_IndexTick{IndexTick: &exchangev1.IndexTick{
+				Prices: []*exchangev1.IndexPrice{{Symbol: "BTCUSDT-PERP", Price: 600_000 + random.Int64N(2001) - 1000}},
+			}}})
+		}
 	}
 	return commands
 }

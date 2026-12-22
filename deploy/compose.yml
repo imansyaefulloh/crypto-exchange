@@ -165,6 +165,23 @@ services:
         condition: service_healthy
     healthcheck: *metrics-healthcheck
 
+  simulator:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: service
+      args:
+        SERVICE: simulator
+    environment:
+      METRICS_ADDR: ":9100"
+      KAFKA_BROKERS: kafka:9092
+      ENGINE_ADDR: engine:9000
+      SERVICE_TOKEN: *service-token
+    depends_on:
+      engine:
+        condition: service_healthy
+    healthcheck: *metrics-healthcheck
+
   # Catches every email instead of delivering it. Read them at
   # http://localhost:8025. Never run this on a public server.
   mailpit:

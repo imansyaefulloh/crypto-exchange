@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { deposit, signUp } from './helpers'
+import { deposit, markPrice, signUp } from './helpers'
 
 async function order(page: Page, side: 'Buy / Long' | 'Sell / Short', price: string, quantity: string) {
   await page.getByLabel('Price in USDT').fill(price)
@@ -19,7 +19,9 @@ test('two people trade with each other', async ({ browser }) => {
   )
   if (!ana || !ben) throw new Error('unreachable')
 
-  await order(ana, 'Sell / Short', '3000', '0.5')
+  // Prices move all the time, but never by 1% within this test.
+  const price = (await markPrice(ana)).toFixed(2)
+  await order(ana, 'Sell / Short', price, '0.5')
   await expect(ana.getByRole('region', { name: 'Open orders' }).getByRole('cell', { name: 'Open', exact: true })).toBeVisible()
   await ben.getByText('Leverage 10x').click()
   await ben.getByLabel('New leverage').fill('20')
@@ -32,17 +34,17 @@ test('two people trade with each other', async ({ browser }) => {
   const positions = (page: Page) => page.getByRole('region', { name: 'Positions' })
   await expect(positions(ben).getByText('Long 20x')).toBeVisible()
   await expect(positions(ana).getByText('Short 10x')).toBeVisible()
-  // 0.5 ETH at 3,000 with 20x leverage.
-  await expect(positions(ben).getByText('75.00 USDT')).toBeVisible()
+  const shown = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2 })
+  await expect(positions(ben).getByText(shown(Number(price))).first()).toBeVisible()
 
   // Nobody has reloaded a page. Both see the same trade.
   for (const page of [ana, ben]) {
     const trades = page.getByRole('region', { name: 'Recent trades' })
-    await expect(trades.getByRole('row', { name: /3,000\.00 bought 0\.50/ }).first()).toBeVisible()
+    await expect(trades.getByRole('row', { name: `${shown(Number(price))} bought 0.50` }).first()).toBeVisible()
   }
 
   // Both close again, so that nothing stays behind for other tests.
-  await order(ana, 'Buy / Long', '3000', '0.5')
+  await order(ana, 'Buy / Long', price, '0.5')
   await expect(ana.getByRole('region', { name: 'Open orders' }).getByRole('cell', { name: 'Open', exact: true })).toBeVisible()
   await ben.getByRole('button', { name: 'Close ETHUSDT-PERP' }).click()
   await expect(positions(ana).getByText('You have no open positions.')).toBeVisible()

@@ -106,6 +106,9 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 		return cancelAll(user, symbol)
 	case n < 20:
 		return setLeverage(user, symbol, r.Int64N(52))
+	case n < 30: // The price moves by up to 2%.
+		index := int64(e.Markets[symbol].Index)
+		return indexTick(indexPrice(symbol, index+index*(r.Int64N(41)-20)/1000))
 	}
 	side := buy
 	if r.IntN(2) == 0 {
@@ -138,13 +141,6 @@ func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen int) {
 		if r.IntN(20) == 0 {
 			restarted = restart(t, restarted)
 		}
-		if r.IntN(10) == 0 { // The price moves by up to 2%.
-			symbol := []string{btc, eth}[r.IntN(2)]
-			mark := e.Markets[symbol].Mark
-			mark += mark * fixed.Price(r.IntN(41)-20) / 1000
-			e.Markets[symbol].Mark, restarted.Markets[symbol].Mark = mark, mark
-		}
-
 		now := int64(1000 * i)
 		events, again := e.Apply(cmd, int64(i), now), restarted.Apply(cmd, int64(i), now)
 		if !proto.Equal(events, again) {

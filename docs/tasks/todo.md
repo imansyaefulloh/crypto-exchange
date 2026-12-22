@@ -798,10 +798,10 @@ Create the seeded random walk from spec section 6.
 
 Publish two ticks per second for both markets. Mark price equals the index until the risk module.
 
-- [ ] **T54 done**
-  - [ ] The ticker shows moving index and mark prices
-  - [ ] After a restart, prices continue from the engine's last value
-  - [ ] If the engine falls behind, old ticks don't pile up in the simulator
+- [x] **T54 done**
+  - [x] The ticker shows moving index and mark prices
+  - [x] After a restart, prices continue from the engine's last value
+  - [x] If the engine falls behind, old ticks don't pile up in the simulator
 - **Verify:** `make dev`; then watch the ticker, and run `go test ./internal/engine ./internal/simulator/...`
 - **Depends on:** T53, T19, T34, T47
 - **Size:** M

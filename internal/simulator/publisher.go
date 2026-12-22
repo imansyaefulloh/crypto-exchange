@@ -1,0 +1,90 @@
+package simulator
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	exchangev1 "crypto-exchange/gen/exchange/v1"
+	"crypto-exchange/internal/fixed"
+)
+
+const (
+	retryEvery     = time.Second
+	publishTimeout = 5 * time.Second
+)
+
+// Publisher sends new index prices to the engine.
+type Publisher struct {
+	log     *slog.Logger
+	engine  exchangev1.EngineQueryServiceClient
+	publish func(context.Context, *exchangev1.Command) error
+	starts  map[string]fixed.Price
+	seed    uint64
+}
+
+// NewPublisher returns a publisher. Prices always return to their start, but
+// begin where the engine is now.
+func NewPublisher(log *slog.Logger, engine exchangev1.EngineQueryServiceClient, publish func(context.Context, *exchangev1.Command) error,
+	starts map[string]fixed.Price, seed uint64,
+) *Publisher {
+	return &Publisher{log: log, engine: engine, publish: publish, starts: starts, seed: seed}
+}
+
+// Run sends prices until ctx is cancelled.
+func (p *Publisher) Run(ctx context.Context) error {
+	markets := p.currentMarkets(ctx)
+	prices := make([]*Price, len(markets))
+	for i, m := range markets {
+		current := fixed.Price(m.GetIndexPrice())
+		start, ok := p.starts[m.GetSymbol()]
+		if !ok {
+			start = current
+		}
+		prices[i] = NewPrice(start, current, p.seed, m.GetSymbol())
+	}
+
+	// A ticker drops ticks when we are late. Old prices are of no use to
+	// anyone, so we never catch up.
+	ticker := time.NewTicker(TickEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+		}
+		tick := &exchangev1.IndexTick{}
+		for i, m := range markets {
+			tick.Prices = append(tick.Prices, &exchangev1.IndexPrice{Symbol: m.GetSymbol(), Price: int64(prices[i].Next())})
+		}
+		if err := p.send(ctx, tick); err != nil && ctx.Err() == nil {
+			p.log.WarnContext(ctx, "couldn't send index prices", "error", err)
+		}
+	}
+}
+
+func (p *Publisher) send(ctx context.Context, tick *exchangev1.IndexTick) error {
+	ctx, cancel := context.WithTimeout(ctx, publishTimeout)
+	defer cancel()
+	return p.publish(ctx, &exchangev1.Command{Action: &exchangev1.Command_IndexTick{IndexTick: tick}})
+}
+
+// currentMarkets asks the engine until it answers. It returns nothing when ctx
+// ended first.
+func (p *Publisher) currentMarkets(ctx context.Context) []*exchangev1.Market {
+	for {
+		resp, err := p.engine.GetMarkets(ctx, &exchangev1.GetMarketsRequest{})
+		if err == nil {
+			return resp.GetMarkets()
+		}
+		if ctx.Err() == nil {
+			p.log.WarnContext(ctx, "the engine isn't ready, will retry", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(retryEvery):
+		}
+	}
+}

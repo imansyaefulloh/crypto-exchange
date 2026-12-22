@@ -16,7 +16,19 @@ message Command {
     CancelOrder cancel_order = 4;
     CancelAllOrders cancel_all_orders = 5;
     SetLeverage set_leverage = 6;
+    IndexTick index_tick = 7;
   }
+}
+
+// IndexTick brings new index prices from the simulator.
+message IndexTick {
+  repeated IndexPrice prices = 1;
+}
+
+message IndexPrice {
+  string symbol = 1;
+  // In ticks.
+  int64 price = 2;
 }
 
 message Deposit {
@@ -84,7 +96,15 @@ message Event {
     Trade trade = 6;
     PositionChanged position_changed = 7;
     LeverageChanged leverage_changed = 8;
+    PricesChanged prices_changed = 9;
   }
+}
+
+// PricesChanged holds the prices of a market after an index tick.
+message PricesChanged {
+  string symbol = 1;
+  int64 index_price = 2;
+  int64 mark_price = 3;
 }
 
 message CommandRejected {

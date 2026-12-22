@@ -192,6 +192,7 @@ type Command struct {
 	//	*Command_CancelOrder
 	//	*Command_CancelAllOrders
 	//	*Command_SetLeverage
+	//	*Command_IndexTick
 	Action        isCommand_Action `protobuf_oneof:"action"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -286,6 +287,15 @@ func (x *Command) GetSetLeverage() *SetLeverage {
 	return nil
 }
 
+func (x *Command) GetIndexTick() *IndexTick {
+	if x != nil {
+		if x, ok := x.Action.(*Command_IndexTick); ok {
+			return x.IndexTick
+		}
+	}
+	return nil
+}
+
 type isCommand_Action interface {
 	isCommand_Action()
 }
@@ -310,6 +320,10 @@ type Command_SetLeverage struct {
 	SetLeverage *SetLeverage `protobuf:"bytes,6,opt,name=set_leverage,json=setLeverage,proto3,oneof"`
 }
 
+type Command_IndexTick struct {
+	IndexTick *IndexTick `protobuf:"bytes,7,opt,name=index_tick,json=indexTick,proto3,oneof"`
+}
+
 func (*Command_Deposit) isCommand_Action() {}
 
 func (*Command_PlaceOrder) isCommand_Action() {}
@@ -319,6 +333,106 @@ func (*Command_CancelOrder) isCommand_Action() {}
 func (*Command_CancelAllOrders) isCommand_Action() {}
 
 func (*Command_SetLeverage) isCommand_Action() {}
+
+func (*Command_IndexTick) isCommand_Action() {}
+
+// IndexTick brings new index prices from the simulator.
+type IndexTick struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Prices        []*IndexPrice          `protobuf:"bytes,1,rep,name=prices,proto3" json:"prices,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IndexTick) Reset() {
+	*x = IndexTick{}
+	mi := &file_exchange_v1_events_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IndexTick) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IndexTick) ProtoMessage() {}
+
+func (x *IndexTick) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IndexTick.ProtoReflect.Descriptor instead.
+func (*IndexTick) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *IndexTick) GetPrices() []*IndexPrice {
+	if x != nil {
+		return x.Prices
+	}
+	return nil
+}
+
+type IndexPrice struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Symbol string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	// In ticks.
+	Price         int64 `protobuf:"varint,2,opt,name=price,proto3" json:"price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IndexPrice) Reset() {
+	*x = IndexPrice{}
+	mi := &file_exchange_v1_events_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IndexPrice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IndexPrice) ProtoMessage() {}
+
+func (x *IndexPrice) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IndexPrice.ProtoReflect.Descriptor instead.
+func (*IndexPrice) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *IndexPrice) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *IndexPrice) GetPrice() int64 {
+	if x != nil {
+		return x.Price
+	}
+	return 0
+}
 
 type Deposit struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -331,7 +445,7 @@ type Deposit struct {
 
 func (x *Deposit) Reset() {
 	*x = Deposit{}
-	mi := &file_exchange_v1_events_proto_msgTypes[1]
+	mi := &file_exchange_v1_events_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -343,7 +457,7 @@ func (x *Deposit) String() string {
 func (*Deposit) ProtoMessage() {}
 
 func (x *Deposit) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[1]
+	mi := &file_exchange_v1_events_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -356,7 +470,7 @@ func (x *Deposit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Deposit.ProtoReflect.Descriptor instead.
 func (*Deposit) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{1}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Deposit) GetDepositId() string {
@@ -391,7 +505,7 @@ type PlaceOrder struct {
 
 func (x *PlaceOrder) Reset() {
 	*x = PlaceOrder{}
-	mi := &file_exchange_v1_events_proto_msgTypes[2]
+	mi := &file_exchange_v1_events_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -403,7 +517,7 @@ func (x *PlaceOrder) String() string {
 func (*PlaceOrder) ProtoMessage() {}
 
 func (x *PlaceOrder) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[2]
+	mi := &file_exchange_v1_events_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -416,7 +530,7 @@ func (x *PlaceOrder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceOrder.ProtoReflect.Descriptor instead.
 func (*PlaceOrder) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{2}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PlaceOrder) GetOrderId() string {
@@ -478,7 +592,7 @@ type SetLeverage struct {
 
 func (x *SetLeverage) Reset() {
 	*x = SetLeverage{}
-	mi := &file_exchange_v1_events_proto_msgTypes[3]
+	mi := &file_exchange_v1_events_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -490,7 +604,7 @@ func (x *SetLeverage) String() string {
 func (*SetLeverage) ProtoMessage() {}
 
 func (x *SetLeverage) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[3]
+	mi := &file_exchange_v1_events_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -503,7 +617,7 @@ func (x *SetLeverage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLeverage.ProtoReflect.Descriptor instead.
 func (*SetLeverage) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{3}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SetLeverage) GetSymbol() string {
@@ -529,7 +643,7 @@ type CancelOrder struct {
 
 func (x *CancelOrder) Reset() {
 	*x = CancelOrder{}
-	mi := &file_exchange_v1_events_proto_msgTypes[4]
+	mi := &file_exchange_v1_events_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -541,7 +655,7 @@ func (x *CancelOrder) String() string {
 func (*CancelOrder) ProtoMessage() {}
 
 func (x *CancelOrder) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[4]
+	mi := &file_exchange_v1_events_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -554,7 +668,7 @@ func (x *CancelOrder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOrder.ProtoReflect.Descriptor instead.
 func (*CancelOrder) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{4}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CancelOrder) GetOrderId() string {
@@ -574,7 +688,7 @@ type CancelAllOrders struct {
 
 func (x *CancelAllOrders) Reset() {
 	*x = CancelAllOrders{}
-	mi := &file_exchange_v1_events_proto_msgTypes[5]
+	mi := &file_exchange_v1_events_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -586,7 +700,7 @@ func (x *CancelAllOrders) String() string {
 func (*CancelAllOrders) ProtoMessage() {}
 
 func (x *CancelAllOrders) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[5]
+	mi := &file_exchange_v1_events_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -599,7 +713,7 @@ func (x *CancelAllOrders) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelAllOrders.ProtoReflect.Descriptor instead.
 func (*CancelAllOrders) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{5}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CancelAllOrders) GetSymbol() string {
@@ -624,7 +738,7 @@ type Events struct {
 
 func (x *Events) Reset() {
 	*x = Events{}
-	mi := &file_exchange_v1_events_proto_msgTypes[6]
+	mi := &file_exchange_v1_events_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -636,7 +750,7 @@ func (x *Events) String() string {
 func (*Events) ProtoMessage() {}
 
 func (x *Events) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[6]
+	mi := &file_exchange_v1_events_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -649,7 +763,7 @@ func (x *Events) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Events.ProtoReflect.Descriptor instead.
 func (*Events) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{6}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Events) GetCommandOffset() int64 {
@@ -685,6 +799,7 @@ type Event struct {
 	//	*Event_Trade
 	//	*Event_PositionChanged
 	//	*Event_LeverageChanged
+	//	*Event_PricesChanged
 	Kind          isEvent_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -692,7 +807,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_exchange_v1_events_proto_msgTypes[7]
+	mi := &file_exchange_v1_events_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -704,7 +819,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[7]
+	mi := &file_exchange_v1_events_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -717,7 +832,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{7}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Event) GetKind() isEvent_Kind {
@@ -799,6 +914,15 @@ func (x *Event) GetLeverageChanged() *LeverageChanged {
 	return nil
 }
 
+func (x *Event) GetPricesChanged() *PricesChanged {
+	if x != nil {
+		if x, ok := x.Kind.(*Event_PricesChanged); ok {
+			return x.PricesChanged
+		}
+	}
+	return nil
+}
+
 type isEvent_Kind interface {
 	isEvent_Kind()
 }
@@ -835,6 +959,10 @@ type Event_LeverageChanged struct {
 	LeverageChanged *LeverageChanged `protobuf:"bytes,8,opt,name=leverage_changed,json=leverageChanged,proto3,oneof"`
 }
 
+type Event_PricesChanged struct {
+	PricesChanged *PricesChanged `protobuf:"bytes,9,opt,name=prices_changed,json=pricesChanged,proto3,oneof"`
+}
+
 func (*Event_CommandRejected) isEvent_Kind() {}
 
 func (*Event_DepositCompleted) isEvent_Kind() {}
@@ -851,6 +979,69 @@ func (*Event_PositionChanged) isEvent_Kind() {}
 
 func (*Event_LeverageChanged) isEvent_Kind() {}
 
+func (*Event_PricesChanged) isEvent_Kind() {}
+
+// PricesChanged holds the prices of a market after an index tick.
+type PricesChanged struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	IndexPrice    int64                  `protobuf:"varint,2,opt,name=index_price,json=indexPrice,proto3" json:"index_price,omitempty"`
+	MarkPrice     int64                  `protobuf:"varint,3,opt,name=mark_price,json=markPrice,proto3" json:"mark_price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PricesChanged) Reset() {
+	*x = PricesChanged{}
+	mi := &file_exchange_v1_events_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PricesChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PricesChanged) ProtoMessage() {}
+
+func (x *PricesChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PricesChanged.ProtoReflect.Descriptor instead.
+func (*PricesChanged) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *PricesChanged) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *PricesChanged) GetIndexPrice() int64 {
+	if x != nil {
+		return x.IndexPrice
+	}
+	return 0
+}
+
+func (x *PricesChanged) GetMarkPrice() int64 {
+	if x != nil {
+		return x.MarkPrice
+	}
+	return 0
+}
+
 type CommandRejected struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -863,7 +1054,7 @@ type CommandRejected struct {
 
 func (x *CommandRejected) Reset() {
 	*x = CommandRejected{}
-	mi := &file_exchange_v1_events_proto_msgTypes[8]
+	mi := &file_exchange_v1_events_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -875,7 +1066,7 @@ func (x *CommandRejected) String() string {
 func (*CommandRejected) ProtoMessage() {}
 
 func (x *CommandRejected) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[8]
+	mi := &file_exchange_v1_events_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -888,7 +1079,7 @@ func (x *CommandRejected) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandRejected.ProtoReflect.Descriptor instead.
 func (*CommandRejected) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{8}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CommandRejected) GetUserId() string {
@@ -923,7 +1114,7 @@ type DepositCompleted struct {
 
 func (x *DepositCompleted) Reset() {
 	*x = DepositCompleted{}
-	mi := &file_exchange_v1_events_proto_msgTypes[9]
+	mi := &file_exchange_v1_events_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -935,7 +1126,7 @@ func (x *DepositCompleted) String() string {
 func (*DepositCompleted) ProtoMessage() {}
 
 func (x *DepositCompleted) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[9]
+	mi := &file_exchange_v1_events_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -948,7 +1139,7 @@ func (x *DepositCompleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DepositCompleted.ProtoReflect.Descriptor instead.
 func (*DepositCompleted) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{9}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DepositCompleted) GetDepositId() string {
@@ -986,7 +1177,7 @@ type AccountChanged struct {
 
 func (x *AccountChanged) Reset() {
 	*x = AccountChanged{}
-	mi := &file_exchange_v1_events_proto_msgTypes[10]
+	mi := &file_exchange_v1_events_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -998,7 +1189,7 @@ func (x *AccountChanged) String() string {
 func (*AccountChanged) ProtoMessage() {}
 
 func (x *AccountChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[10]
+	mi := &file_exchange_v1_events_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1011,7 +1202,7 @@ func (x *AccountChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountChanged.ProtoReflect.Descriptor instead.
 func (*AccountChanged) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{10}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AccountChanged) GetUserId() string {
@@ -1046,7 +1237,7 @@ type MoneyMoved struct {
 
 func (x *MoneyMoved) Reset() {
 	*x = MoneyMoved{}
-	mi := &file_exchange_v1_events_proto_msgTypes[11]
+	mi := &file_exchange_v1_events_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1058,7 +1249,7 @@ func (x *MoneyMoved) String() string {
 func (*MoneyMoved) ProtoMessage() {}
 
 func (x *MoneyMoved) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[11]
+	mi := &file_exchange_v1_events_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1071,7 +1262,7 @@ func (x *MoneyMoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoneyMoved.ProtoReflect.Descriptor instead.
 func (*MoneyMoved) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{11}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MoneyMoved) GetReason() string {
@@ -1098,7 +1289,7 @@ type LedgerEntry struct {
 
 func (x *LedgerEntry) Reset() {
 	*x = LedgerEntry{}
-	mi := &file_exchange_v1_events_proto_msgTypes[12]
+	mi := &file_exchange_v1_events_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1301,7 @@ func (x *LedgerEntry) String() string {
 func (*LedgerEntry) ProtoMessage() {}
 
 func (x *LedgerEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[12]
+	mi := &file_exchange_v1_events_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1314,7 @@ func (x *LedgerEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LedgerEntry.ProtoReflect.Descriptor instead.
 func (*LedgerEntry) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{12}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *LedgerEntry) GetAccount() string {
@@ -1161,7 +1352,7 @@ type OrderChanged struct {
 
 func (x *OrderChanged) Reset() {
 	*x = OrderChanged{}
-	mi := &file_exchange_v1_events_proto_msgTypes[13]
+	mi := &file_exchange_v1_events_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1173,7 +1364,7 @@ func (x *OrderChanged) String() string {
 func (*OrderChanged) ProtoMessage() {}
 
 func (x *OrderChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[13]
+	mi := &file_exchange_v1_events_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1186,7 +1377,7 @@ func (x *OrderChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderChanged.ProtoReflect.Descriptor instead.
 func (*OrderChanged) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{13}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *OrderChanged) GetOrderId() string {
@@ -1284,7 +1475,7 @@ type Trade struct {
 
 func (x *Trade) Reset() {
 	*x = Trade{}
-	mi := &file_exchange_v1_events_proto_msgTypes[14]
+	mi := &file_exchange_v1_events_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1296,7 +1487,7 @@ func (x *Trade) String() string {
 func (*Trade) ProtoMessage() {}
 
 func (x *Trade) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[14]
+	mi := &file_exchange_v1_events_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1309,7 +1500,7 @@ func (x *Trade) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Trade.ProtoReflect.Descriptor instead.
 func (*Trade) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{14}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Trade) GetSymbol() string {
@@ -1375,7 +1566,7 @@ type Fill struct {
 
 func (x *Fill) Reset() {
 	*x = Fill{}
-	mi := &file_exchange_v1_events_proto_msgTypes[15]
+	mi := &file_exchange_v1_events_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1387,7 +1578,7 @@ func (x *Fill) String() string {
 func (*Fill) ProtoMessage() {}
 
 func (x *Fill) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[15]
+	mi := &file_exchange_v1_events_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1400,7 +1591,7 @@ func (x *Fill) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Fill.ProtoReflect.Descriptor instead.
 func (*Fill) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{15}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Fill) GetOrderId() string {
@@ -1446,7 +1637,7 @@ type PositionChanged struct {
 
 func (x *PositionChanged) Reset() {
 	*x = PositionChanged{}
-	mi := &file_exchange_v1_events_proto_msgTypes[16]
+	mi := &file_exchange_v1_events_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1458,7 +1649,7 @@ func (x *PositionChanged) String() string {
 func (*PositionChanged) ProtoMessage() {}
 
 func (x *PositionChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[16]
+	mi := &file_exchange_v1_events_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1471,7 +1662,7 @@ func (x *PositionChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PositionChanged.ProtoReflect.Descriptor instead.
 func (*PositionChanged) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{16}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PositionChanged) GetUserId() string {
@@ -1520,7 +1711,7 @@ type LeverageChanged struct {
 
 func (x *LeverageChanged) Reset() {
 	*x = LeverageChanged{}
-	mi := &file_exchange_v1_events_proto_msgTypes[17]
+	mi := &file_exchange_v1_events_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1532,7 +1723,7 @@ func (x *LeverageChanged) String() string {
 func (*LeverageChanged) ProtoMessage() {}
 
 func (x *LeverageChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_exchange_v1_events_proto_msgTypes[17]
+	mi := &file_exchange_v1_events_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1545,7 +1736,7 @@ func (x *LeverageChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeverageChanged.ProtoReflect.Descriptor instead.
 func (*LeverageChanged) Descriptor() ([]byte, []int) {
-	return file_exchange_v1_events_proto_rawDescGZIP(), []int{17}
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LeverageChanged) GetUserId() string {
@@ -1573,7 +1764,7 @@ var File_exchange_v1_events_proto protoreflect.FileDescriptor
 
 const file_exchange_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"\x18exchange/v1/events.proto\x12\vexchange.v1\"\xe4\x02\n" +
+	"\x18exchange/v1/events.proto\x12\vexchange.v1\"\x9d\x03\n" +
 	"\aCommand\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x120\n" +
 	"\adeposit\x18\x02 \x01(\v2\x14.exchange.v1.DepositH\x00R\adeposit\x12:\n" +
@@ -1581,8 +1772,16 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"placeOrder\x12=\n" +
 	"\fcancel_order\x18\x04 \x01(\v2\x18.exchange.v1.CancelOrderH\x00R\vcancelOrder\x12J\n" +
 	"\x11cancel_all_orders\x18\x05 \x01(\v2\x1c.exchange.v1.CancelAllOrdersH\x00R\x0fcancelAllOrders\x12=\n" +
-	"\fset_leverage\x18\x06 \x01(\v2\x18.exchange.v1.SetLeverageH\x00R\vsetLeverageB\b\n" +
-	"\x06action\"@\n" +
+	"\fset_leverage\x18\x06 \x01(\v2\x18.exchange.v1.SetLeverageH\x00R\vsetLeverage\x127\n" +
+	"\n" +
+	"index_tick\x18\a \x01(\v2\x16.exchange.v1.IndexTickH\x00R\tindexTickB\b\n" +
+	"\x06action\"<\n" +
+	"\tIndexTick\x12/\n" +
+	"\x06prices\x18\x01 \x03(\v2\x17.exchange.v1.IndexPriceR\x06prices\":\n" +
+	"\n" +
+	"IndexPrice\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x14\n" +
+	"\x05price\x18\x02 \x01(\x03R\x05price\"@\n" +
 	"\aDeposit\x12\x1d\n" +
 	"\n" +
 	"deposit_id\x18\x01 \x01(\tR\tdepositId\x12\x16\n" +
@@ -1607,7 +1806,7 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\x06Events\x12%\n" +
 	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x12\x17\n" +
 	"\atime_ms\x18\x02 \x01(\x03R\x06timeMs\x12*\n" +
-	"\x06events\x18\x03 \x03(\v2\x12.exchange.v1.EventR\x06events\"\xb0\x04\n" +
+	"\x06events\x18\x03 \x03(\v2\x12.exchange.v1.EventR\x06events\"\xf5\x04\n" +
 	"\x05Event\x12I\n" +
 	"\x10command_rejected\x18\x01 \x01(\v2\x1c.exchange.v1.CommandRejectedH\x00R\x0fcommandRejected\x12L\n" +
 	"\x11deposit_completed\x18\x02 \x01(\v2\x1d.exchange.v1.DepositCompletedH\x00R\x10depositCompleted\x12F\n" +
@@ -1617,8 +1816,15 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\rorder_changed\x18\x05 \x01(\v2\x19.exchange.v1.OrderChangedH\x00R\forderChanged\x12*\n" +
 	"\x05trade\x18\x06 \x01(\v2\x12.exchange.v1.TradeH\x00R\x05trade\x12I\n" +
 	"\x10position_changed\x18\a \x01(\v2\x1c.exchange.v1.PositionChangedH\x00R\x0fpositionChanged\x12I\n" +
-	"\x10leverage_changed\x18\b \x01(\v2\x1c.exchange.v1.LeverageChangedH\x00R\x0fleverageChangedB\x06\n" +
-	"\x04kind\"a\n" +
+	"\x10leverage_changed\x18\b \x01(\v2\x1c.exchange.v1.LeverageChangedH\x00R\x0fleverageChanged\x12C\n" +
+	"\x0eprices_changed\x18\t \x01(\v2\x1a.exchange.v1.PricesChangedH\x00R\rpricesChangedB\x06\n" +
+	"\x04kind\"g\n" +
+	"\rPricesChanged\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1f\n" +
+	"\vindex_price\x18\x02 \x01(\x03R\n" +
+	"indexPrice\x12\x1d\n" +
+	"\n" +
+	"mark_price\x18\x03 \x01(\x03R\tmarkPrice\"a\n" +
 	"\x0fCommandRejected\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1d\n" +
@@ -1708,59 +1914,65 @@ func file_exchange_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_exchange_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_exchange_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_exchange_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_exchange_v1_events_proto_goTypes = []any{
 	(Side)(0),                // 0: exchange.v1.Side
 	(OrderType)(0),           // 1: exchange.v1.OrderType
 	(OrderStatus)(0),         // 2: exchange.v1.OrderStatus
 	(*Command)(nil),          // 3: exchange.v1.Command
-	(*Deposit)(nil),          // 4: exchange.v1.Deposit
-	(*PlaceOrder)(nil),       // 5: exchange.v1.PlaceOrder
-	(*SetLeverage)(nil),      // 6: exchange.v1.SetLeverage
-	(*CancelOrder)(nil),      // 7: exchange.v1.CancelOrder
-	(*CancelAllOrders)(nil),  // 8: exchange.v1.CancelAllOrders
-	(*Events)(nil),           // 9: exchange.v1.Events
-	(*Event)(nil),            // 10: exchange.v1.Event
-	(*CommandRejected)(nil),  // 11: exchange.v1.CommandRejected
-	(*DepositCompleted)(nil), // 12: exchange.v1.DepositCompleted
-	(*AccountChanged)(nil),   // 13: exchange.v1.AccountChanged
-	(*MoneyMoved)(nil),       // 14: exchange.v1.MoneyMoved
-	(*LedgerEntry)(nil),      // 15: exchange.v1.LedgerEntry
-	(*OrderChanged)(nil),     // 16: exchange.v1.OrderChanged
-	(*Trade)(nil),            // 17: exchange.v1.Trade
-	(*Fill)(nil),             // 18: exchange.v1.Fill
-	(*PositionChanged)(nil),  // 19: exchange.v1.PositionChanged
-	(*LeverageChanged)(nil),  // 20: exchange.v1.LeverageChanged
+	(*IndexTick)(nil),        // 4: exchange.v1.IndexTick
+	(*IndexPrice)(nil),       // 5: exchange.v1.IndexPrice
+	(*Deposit)(nil),          // 6: exchange.v1.Deposit
+	(*PlaceOrder)(nil),       // 7: exchange.v1.PlaceOrder
+	(*SetLeverage)(nil),      // 8: exchange.v1.SetLeverage
+	(*CancelOrder)(nil),      // 9: exchange.v1.CancelOrder
+	(*CancelAllOrders)(nil),  // 10: exchange.v1.CancelAllOrders
+	(*Events)(nil),           // 11: exchange.v1.Events
+	(*Event)(nil),            // 12: exchange.v1.Event
+	(*PricesChanged)(nil),    // 13: exchange.v1.PricesChanged
+	(*CommandRejected)(nil),  // 14: exchange.v1.CommandRejected
+	(*DepositCompleted)(nil), // 15: exchange.v1.DepositCompleted
+	(*AccountChanged)(nil),   // 16: exchange.v1.AccountChanged
+	(*MoneyMoved)(nil),       // 17: exchange.v1.MoneyMoved
+	(*LedgerEntry)(nil),      // 18: exchange.v1.LedgerEntry
+	(*OrderChanged)(nil),     // 19: exchange.v1.OrderChanged
+	(*Trade)(nil),            // 20: exchange.v1.Trade
+	(*Fill)(nil),             // 21: exchange.v1.Fill
+	(*PositionChanged)(nil),  // 22: exchange.v1.PositionChanged
+	(*LeverageChanged)(nil),  // 23: exchange.v1.LeverageChanged
 }
 var file_exchange_v1_events_proto_depIdxs = []int32{
-	4,  // 0: exchange.v1.Command.deposit:type_name -> exchange.v1.Deposit
-	5,  // 1: exchange.v1.Command.place_order:type_name -> exchange.v1.PlaceOrder
-	7,  // 2: exchange.v1.Command.cancel_order:type_name -> exchange.v1.CancelOrder
-	8,  // 3: exchange.v1.Command.cancel_all_orders:type_name -> exchange.v1.CancelAllOrders
-	6,  // 4: exchange.v1.Command.set_leverage:type_name -> exchange.v1.SetLeverage
-	0,  // 5: exchange.v1.PlaceOrder.side:type_name -> exchange.v1.Side
-	1,  // 6: exchange.v1.PlaceOrder.type:type_name -> exchange.v1.OrderType
-	10, // 7: exchange.v1.Events.events:type_name -> exchange.v1.Event
-	11, // 8: exchange.v1.Event.command_rejected:type_name -> exchange.v1.CommandRejected
-	12, // 9: exchange.v1.Event.deposit_completed:type_name -> exchange.v1.DepositCompleted
-	13, // 10: exchange.v1.Event.account_changed:type_name -> exchange.v1.AccountChanged
-	14, // 11: exchange.v1.Event.money_moved:type_name -> exchange.v1.MoneyMoved
-	16, // 12: exchange.v1.Event.order_changed:type_name -> exchange.v1.OrderChanged
-	17, // 13: exchange.v1.Event.trade:type_name -> exchange.v1.Trade
-	19, // 14: exchange.v1.Event.position_changed:type_name -> exchange.v1.PositionChanged
-	20, // 15: exchange.v1.Event.leverage_changed:type_name -> exchange.v1.LeverageChanged
-	15, // 16: exchange.v1.MoneyMoved.entries:type_name -> exchange.v1.LedgerEntry
-	0,  // 17: exchange.v1.OrderChanged.side:type_name -> exchange.v1.Side
-	1,  // 18: exchange.v1.OrderChanged.type:type_name -> exchange.v1.OrderType
-	2,  // 19: exchange.v1.OrderChanged.status:type_name -> exchange.v1.OrderStatus
-	0,  // 20: exchange.v1.Trade.taker_side:type_name -> exchange.v1.Side
-	18, // 21: exchange.v1.Trade.maker:type_name -> exchange.v1.Fill
-	18, // 22: exchange.v1.Trade.taker:type_name -> exchange.v1.Fill
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	6,  // 0: exchange.v1.Command.deposit:type_name -> exchange.v1.Deposit
+	7,  // 1: exchange.v1.Command.place_order:type_name -> exchange.v1.PlaceOrder
+	9,  // 2: exchange.v1.Command.cancel_order:type_name -> exchange.v1.CancelOrder
+	10, // 3: exchange.v1.Command.cancel_all_orders:type_name -> exchange.v1.CancelAllOrders
+	8,  // 4: exchange.v1.Command.set_leverage:type_name -> exchange.v1.SetLeverage
+	4,  // 5: exchange.v1.Command.index_tick:type_name -> exchange.v1.IndexTick
+	5,  // 6: exchange.v1.IndexTick.prices:type_name -> exchange.v1.IndexPrice
+	0,  // 7: exchange.v1.PlaceOrder.side:type_name -> exchange.v1.Side
+	1,  // 8: exchange.v1.PlaceOrder.type:type_name -> exchange.v1.OrderType
+	12, // 9: exchange.v1.Events.events:type_name -> exchange.v1.Event
+	14, // 10: exchange.v1.Event.command_rejected:type_name -> exchange.v1.CommandRejected
+	15, // 11: exchange.v1.Event.deposit_completed:type_name -> exchange.v1.DepositCompleted
+	16, // 12: exchange.v1.Event.account_changed:type_name -> exchange.v1.AccountChanged
+	17, // 13: exchange.v1.Event.money_moved:type_name -> exchange.v1.MoneyMoved
+	19, // 14: exchange.v1.Event.order_changed:type_name -> exchange.v1.OrderChanged
+	20, // 15: exchange.v1.Event.trade:type_name -> exchange.v1.Trade
+	22, // 16: exchange.v1.Event.position_changed:type_name -> exchange.v1.PositionChanged
+	23, // 17: exchange.v1.Event.leverage_changed:type_name -> exchange.v1.LeverageChanged
+	13, // 18: exchange.v1.Event.prices_changed:type_name -> exchange.v1.PricesChanged
+	18, // 19: exchange.v1.MoneyMoved.entries:type_name -> exchange.v1.LedgerEntry
+	0,  // 20: exchange.v1.OrderChanged.side:type_name -> exchange.v1.Side
+	1,  // 21: exchange.v1.OrderChanged.type:type_name -> exchange.v1.OrderType
+	2,  // 22: exchange.v1.OrderChanged.status:type_name -> exchange.v1.OrderStatus
+	0,  // 23: exchange.v1.Trade.taker_side:type_name -> exchange.v1.Side
+	21, // 24: exchange.v1.Trade.maker:type_name -> exchange.v1.Fill
+	21, // 25: exchange.v1.Trade.taker:type_name -> exchange.v1.Fill
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_exchange_v1_events_proto_init() }
@@ -1774,8 +1986,9 @@ func file_exchange_v1_events_proto_init() {
 		(*Command_CancelOrder)(nil),
 		(*Command_CancelAllOrders)(nil),
 		(*Command_SetLeverage)(nil),
+		(*Command_IndexTick)(nil),
 	}
-	file_exchange_v1_events_proto_msgTypes[7].OneofWrappers = []any{
+	file_exchange_v1_events_proto_msgTypes[9].OneofWrappers = []any{
 		(*Event_CommandRejected)(nil),
 		(*Event_DepositCompleted)(nil),
 		(*Event_AccountChanged)(nil),
@@ -1784,6 +1997,7 @@ func file_exchange_v1_events_proto_init() {
 		(*Event_Trade)(nil),
 		(*Event_PositionChanged)(nil),
 		(*Event_LeverageChanged)(nil),
+		(*Event_PricesChanged)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1791,7 +2005,7 @@ func file_exchange_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_exchange_v1_events_proto_rawDesc), len(file_exchange_v1_events_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   18,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
