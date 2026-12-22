@@ -12,6 +12,7 @@ func main() { platform.Main("worker", run) }
 
 func run(ctx context.Context, s *platform.Service) (func(), error) {
 	databaseURL := s.Settings.Required("DATABASE_URL")
+	brokers := s.Settings.Required("KAFKA_BROKERS")
 	publicURL := s.Settings.Origin("PUBLIC_URL")
 	mail := worker.SMTP{
 		Addr:     s.Settings.Addr("SMTP_ADDR"),
@@ -29,5 +30,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	}
 	emails := worker.NewEmailSender(db, mail, publicURL, s.Log, s.Metrics)
 	s.Group.Go(func() error { return emails.Run(ctx) })
+	events := worker.NewEventSaver(db, brokers, platform.DefaultTopics, s.Log, s.Metrics)
+	s.Group.Go(func() error { return events.Run(ctx) })
 	return db.Close, nil
 }

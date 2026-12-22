@@ -321,10 +321,10 @@ Create the accounts, transactions, and entries from spec section 5.
 
 Save deposit results, ledger entries, and the applied offset in one transaction.
 
-- [ ] **T22 done**
-  - [ ] Reading the same record twice changes nothing
-  - [ ] A failure halfway through saves nothing
-  - [ ] A bad record stops consumption and raises an error instead of being skipped
+- [x] **T22 done**
+  - [x] Reading the same record twice changes nothing
+  - [x] A failure halfway through saves nothing
+  - [x] A bad record stops consumption and raises an error instead of being skipped
 - **Verify:** `go test -tags=integration ./internal/worker/...`
 - **Depends on:** T19, T21, T20
 - **Size:** M
