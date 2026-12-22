@@ -1,0 +1,135 @@
+{
+    "version": 1,
+    "state": {
+        "last_command": 8,
+        "now": 1000000,
+        "accounts": {
+            "long": {
+                "available": 9397000000,
+                "in_orders": 0,
+                "holdings": {
+                    "BTCUSDT-PERP": {
+                        "leverage": 10,
+                        "position": {
+                            "size": 70,
+                            "entry_cost": 4200000000,
+                            "margin": 435000000
+                        },
+                        "liquidation": {
+                            "id": "0000000f-4240-7000-8000-000000000001",
+                            "tried": 7,
+                            "start": {
+                                "size": 100,
+                                "entry_cost": 6000000000,
+                                "margin": 600000000
+                            },
+                            "mark": 540000,
+                            "value": 1635000000,
+                            "pnl": -165000000,
+                            "insured": 0
+                        }
+                    }
+                }
+            },
+            "other": {
+                "available": 9800998000,
+                "in_orders": 35175000,
+                "holdings": {
+                    "BTCUSDT-PERP": {
+                        "leverage": 10,
+                        "position": {
+                            "size": 30,
+                            "entry_cost": 1635000000,
+                            "margin": 163500000
+                        }
+                    }
+                }
+            },
+            "short": {
+                "available": 9398800000,
+                "in_orders": 0,
+                "holdings": {
+                    "BTCUSDT-PERP": {
+                        "leverage": 10,
+                        "position": {
+                            "size": -100,
+                            "entry_cost": 6000000000,
+                            "margin": 600000000
+                        }
+                    }
+                }
+            }
+        },
+        "deposit_ids": [
+            {
+                "id": "deposit of long",
+                "until": 87400000
+            },
+            {
+                "id": "deposit of short",
+                "until": 87400000
+            },
+            {
+                "id": "deposit of other",
+                "until": 87400000
+            }
+        ],
+        "house": {
+            "house:faucet": -1030000000000,
+            "house:fees": 4527000,
+            "house:insurance": 1000000000000,
+            "house:pnl_clearing": 165000000
+        },
+        "markets": {
+            "BTCUSDT-PERP": {
+                "index": 540000,
+                "mark": 540000,
+                "basis": 0,
+                "last": 545000,
+                "trades": 2
+            },
+            "ETHUSDT-PERP": {
+                "index": 300000,
+                "mark": 300000,
+                "basis": 0,
+                "last": 0,
+                "trades": 0
+            }
+        },
+        "orders": [
+            {
+                "id": "resting",
+                "user_id": "other",
+                "symbol": "BTCUSDT-PERP",
+                "side": 1,
+                "type": 1,
+                "price": 500000,
+                "qty": 7,
+                "remaining": 7,
+                "reduce_only": false,
+                "reserved": 35175000,
+                "reserve_price": 500000,
+                "seq": 8
+            }
+        ],
+        "order_ids": [
+            {
+                "id": "s",
+                "until": 1900000
+            },
+            {
+                "id": "l",
+                "until": 1900000
+            },
+            {
+                "id": "o",
+                "until": 1900000
+            },
+            {
+                "id": "resting",
+                "until": 1900000
+            }
+        ],
+        "own_orders": 1
+    }
+}

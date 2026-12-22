@@ -26,7 +26,8 @@ type state struct {
 	// OrderIDs are the orders of the last ten minutes, finished or not.
 	OrderIDs recentIDs `json:"order_ids"`
 	// OwnIDs counts the ids that the engine itself has made.
-	OwnIDs int64 `json:"own_ids"`
+	// Its saved name is older, and changing it would make snapshots unreadable.
+	OwnIDs int64 `json:"own_orders"`
 }
 
 func newState() state {

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -55,4 +56,31 @@ func TestRestore_RefusesWhatItCannotRead(t *testing.T) {
 			t.Errorf("%s: error = nil, want an error", name)
 		}
 	}
+}
+
+// The sample was written by an older engine, in the middle of a liquidation. If
+// this fails, a new release couldn't start with the data that is already there.
+func TestRestore_ReadsOlderSnapshots(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile("testdata/snapshot-v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := Restore(testMarkets, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &harness{t: t, e: e, offset: e.LastCommand + 1, now: e.Now}
+	if v := e.Account("long").Positions[0]; v.Size != 70 || !v.Closing {
+		t.Errorf("position = %+v, want the rest of a liquidation", v)
+	}
+	if used := e.Markets[btc].bids.best(); used == nil || used.ID != "resting" {
+		t.Errorf("best order = %+v", used)
+	}
+	if e.newID() != "0000000f-4240-7000-8000-000000000002" {
+		t.Error("the engine would use an id twice")
+	}
+	h.apply(limit("short", "bid", btc, buy, 540_000, 100))
+	h.tick(540_000)
+	h.wantPosition("long", btc, position{})
 }
