@@ -11,6 +11,11 @@ linters:
     - errorlint  # errors compared in ways that break when they are wrapped
     - gosec      # common security mistakes
     - misspell
+  exclusions:
+    rules:
+      # Tests build unsafe requests on purpose.
+      - path: _test\.go
+        linters: [gosec]
 
 formatters:
   enable:

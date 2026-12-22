@@ -12,7 +12,7 @@ func main() { platform.Main("worker", run) }
 
 func run(ctx context.Context, s *platform.Service) (func(), error) {
 	databaseURL := s.Settings.Required("DATABASE_URL")
-	publicURL := s.Settings.Required("PUBLIC_URL")
+	publicURL := s.Settings.Origin("PUBLIC_URL")
 	mail := worker.SMTP{
 		Addr:     s.Settings.Addr("SMTP_ADDR"),
 		From:     s.Settings.Required("EMAIL_FROM"),

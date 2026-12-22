@@ -23,6 +23,19 @@ services:
       timeout: 3s
       retries: 30
 
+  redis:
+    image: redis:8.8.6-alpine
+    user: redis
+    # Everything in here can be lost: users would only have to log in again.
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-lru"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   migrate:
     build:
       context: ..
@@ -48,11 +61,15 @@ services:
       # Not published below, so only other containers can read metrics.
       METRICS_ADDR: ":9100"
       DATABASE_URL: *database-url
+      REDIS_ADDR: redis:6379
+      PUBLIC_URL: &public-url http://localhost:${WEB_PORT:-3000}
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/readyz"]
       interval: 2s
@@ -69,7 +86,7 @@ services:
     environment:
       METRICS_ADDR: ":9100"
       DATABASE_URL: *database-url
-      PUBLIC_URL: http://localhost:${WEB_PORT:-3000}
+      PUBLIC_URL: *public-url
       SMTP_ADDR: mailpit:1025
       EMAIL_FROM: Crypto Exchange Simulation <no-reply@exchange.test>
     depends_on:

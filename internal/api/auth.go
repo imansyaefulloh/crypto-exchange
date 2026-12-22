@@ -13,6 +13,9 @@ import (
 // Defining it here, where it is used, lets tests supply a small fake.
 type identityService interface {
 	Register(ctx context.Context, email, password string) error
+	Login(ctx context.Context, email, password string) (token string, err error)
+	Logout(ctx context.Context, token string) error
+	UserBySession(ctx context.Context, token string) (identity.User, error)
 	VerifyEmail(ctx context.Context, token string) error
 	ResendVerification(ctx context.Context, email string) error
 }
@@ -35,6 +38,43 @@ func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, statusBody{"check_email"})
+}
+
+func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	token, err := h.identity.Login(r.Context(), body.Email, body.Password)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	setSessionCookie(w, token)
+	writeJSON(w, http.StatusOK, statusBody{"logged_in"})
+}
+
+func (h authHandlers) logout(w http.ResponseWriter, r *http.Request) {
+	if token := sessionToken(r); token != "" {
+		if err := h.identity.Logout(r.Context(), token); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+	}
+	clearSessionCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h authHandlers) me(w http.ResponseWriter, r *http.Request) {
+	user := currentUser(r.Context())
+	writeJSON(w, http.StatusOK, struct {
+		ID       string `json:"id"`
+		Email    string `json:"email"`
+		Verified bool   `json:"verified"`
+	}{user.ID.String(), user.Email, user.Verified})
 }
 
 func (h authHandlers) verifyEmail(w http.ResponseWriter, r *http.Request) {
@@ -73,6 +113,11 @@ func (h authHandlers) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusUnprocessableEntity, "invalid_email", "Enter a valid email address.")
 	case errors.Is(err, identity.ErrPasswordLength):
 		writeError(w, r, http.StatusUnprocessableEntity, "invalid_password", "Use a password of 10 to 128 characters.")
+	case errors.Is(err, identity.ErrBadLogin):
+		writeError(w, r, http.StatusUnauthorized, "bad_login", "The email or password is wrong.")
+	case errors.Is(err, identity.ErrUnavailable):
+		h.log.ErrorContext(r.Context(), "sessions unavailable", "error", err)
+		writeUnavailable(w, r)
 	case errors.Is(err, identity.ErrInvalidToken):
 		writeError(w, r, http.StatusUnprocessableEntity, "invalid_link", "This link is no longer valid. Request a new one.")
 	default:

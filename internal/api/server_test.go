@@ -44,10 +44,11 @@ func TestHealthz_ReturnsOKAsJSON(t *testing.T) {
 // testAPI returns the complete API with only the database check replaced.
 func testAPI(pingDB func(context.Context) error) http.Handler {
 	return NewHandler(Deps{
-		Log:     slog.New(slog.DiscardHandler),
-		Metrics: prometheus.NewRegistry(),
-		Tracer:  noop.NewTracerProvider(),
-		PingDB:  pingDB,
+		Log:       slog.New(slog.DiscardHandler),
+		Metrics:   prometheus.NewRegistry(),
+		Tracer:    noop.NewTracerProvider(),
+		PingDB:    pingDB,
+		PublicURL: "https://exchange.test",
 	})
 }
 

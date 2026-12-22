@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
 	"crypto-exchange/gen/db"
 )
@@ -27,12 +28,13 @@ const (
 
 // Service holds what the identity functions need.
 type Service struct {
-	db *pgxpool.Pool
+	db    *pgxpool.Pool
+	redis *redis.Client
 }
 
 // New returns the identity service.
-func New(pool *pgxpool.Pool) *Service {
-	return &Service{db: pool}
+func New(pool *pgxpool.Pool, rdb *redis.Client) *Service {
+	return &Service{db: pool, redis: rdb}
 }
 
 // Register creates an unverified user and queues a verification email.

@@ -80,3 +80,18 @@ func TestSettings_ReportsEveryProblemAtOnce(t *testing.T) {
 		t.Error("an optional setting was reported as missing")
 	}
 }
+
+func TestSettings_Origin(t *testing.T) {
+	t.Parallel()
+	for value, ok := range map[string]bool{
+		"https://example.com": true, "http://localhost:3000": true,
+		"": false, "example.com": false, "https://example.com/": false,
+		"https://example.com/app": false, "ftp://example.com": false,
+	} {
+		s := settings(map[string]string{"URL": value})
+		s.Origin("URL")
+		if (s.Err() == nil) != ok {
+			t.Errorf("Origin(%q): error = %v", value, s.Err())
+		}
+	}
+}

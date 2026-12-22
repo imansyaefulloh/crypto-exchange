@@ -35,3 +35,7 @@ func writeInternalError(w http.ResponseWriter, r *http.Request, log *slog.Logger
 	log.ErrorContext(r.Context(), "request failed", "error", err)
 	writeError(w, r, http.StatusInternalServerError, "internal", "Something went wrong on our side.")
 }
+
+func writeUnavailable(w http.ResponseWriter, r *http.Request) {
+	writeError(w, r, http.StatusServiceUnavailable, "unavailable", "This isn't available right now. Try again in a moment.")
+}

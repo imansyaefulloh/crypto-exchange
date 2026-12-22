@@ -17,7 +17,7 @@ import (
 
 func registerUser(t *testing.T, pool *pgxpool.Pool, email string) uuid.UUID {
 	t.Helper()
-	if err := New(pool).Register(t.Context(), email, password); err != nil {
+	if err := New(pool, nil).Register(t.Context(), email, password); err != nil {
 		t.Fatal(err)
 	}
 	user, err := db.New(pool).GetUserByEmail(t.Context(), email)
@@ -55,7 +55,7 @@ func TestVerifyEmail_WorksOnceEvenWhenRequestsRace(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 5 {
 		wg.Go(func() {
-			switch err := New(pool).VerifyEmail(t.Context(), token); {
+			switch err := New(pool, nil).VerifyEmail(t.Context(), token); {
 			case err == nil:
 				succeeded.Add(1)
 			case !errors.Is(err, ErrInvalidToken):
@@ -87,7 +87,7 @@ func TestVerifyEmail_RejectsBadTokens(t *testing.T) {
 	for name, token := range map[string]string{
 		"empty": "", "unknown": "ABC", "replaced": replaced, "expired": expired, "reset link": reset,
 	} {
-		if err := New(pool).VerifyEmail(t.Context(), token); !errors.Is(err, ErrInvalidToken) {
+		if err := New(pool, nil).VerifyEmail(t.Context(), token); !errors.Is(err, ErrInvalidToken) {
 			t.Errorf("%s: error = %v, want ErrInvalidToken", name, err)
 		}
 	}
@@ -101,12 +101,12 @@ func TestResendVerification_AnswersTheSameForEveryone(t *testing.T) {
 	pool := testkit.Postgres(t)
 	registerUser(t, pool, "new@example.com")
 	done := registerUser(t, pool, "done@example.com")
-	if err := New(pool).VerifyEmail(t.Context(), newToken(t, pool, done, EmailVerify)); err != nil {
+	if err := New(pool, nil).VerifyEmail(t.Context(), newToken(t, pool, done, EmailVerify)); err != nil {
 		t.Fatal(err)
 	}
 
 	for _, email := range []string{"New@example.com", "done@example.com", "nobody@example.com"} {
-		if err := New(pool).ResendVerification(t.Context(), email); err != nil {
+		if err := New(pool, nil).ResendVerification(t.Context(), email); err != nil {
 			t.Errorf("%s: error = %v, want nil", email, err)
 		}
 	}

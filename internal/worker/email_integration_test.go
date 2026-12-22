@@ -36,7 +36,7 @@ func setup(t *testing.T, emails ...string) (*pgxpool.Pool, *fakeMail, *EmailSend
 	t.Helper()
 	db := testkit.Postgres(t)
 	for _, e := range emails {
-		if err := identity.New(db).Register(t.Context(), e, "a long password"); err != nil {
+		if err := identity.New(db, nil).Register(t.Context(), e, "a long password"); err != nil {
 			t.Fatal(err)
 		}
 	}

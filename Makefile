@@ -34,7 +34,8 @@ migrate: ## Apply new database migrations to the local database
 	$(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" up
 
 run: ## Run the API on this machine
-	HTTP_ADDR=$(HTTP_ADDR) METRICS_ADDR=127.0.0.1:9100 DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
+	HTTP_ADDR=$(HTTP_ADDR) METRICS_ADDR=127.0.0.1:9100 PUBLIC_URL=http://localhost:5173 \
+	REDIS_ADDR=127.0.0.1:6379 DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
 
 test: ## Run the unit tests, with the race detector for Go
 	go test -race ./...

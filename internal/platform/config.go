@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"strconv"
 )
 
@@ -47,6 +48,20 @@ func (s *Settings) Addr(key string) string {
 		}
 	}
 	return addr
+}
+
+// Origin returns the required address of a website without a path, such as
+// https://example.com.
+func (s *Settings) Origin(key string) string {
+	origin := s.Required(key)
+	if origin == "" {
+		return ""
+	}
+	u, err := url.Parse(origin)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Scheme+"://"+u.Host != origin {
+		s.errs = append(s.errs, fmt.Errorf("%s: %q must look like https://example.com, without a path", key, origin))
+	}
+	return origin
 }
 
 func checkAddr(addr string) error {

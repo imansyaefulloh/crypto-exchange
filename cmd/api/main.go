@@ -4,6 +4,8 @@ package main
 import (
 	"context"
 
+	"github.com/redis/go-redis/v9"
+
 	"crypto-exchange/internal/api"
 	"crypto-exchange/internal/identity"
 	"crypto-exchange/internal/platform"
@@ -14,6 +16,8 @@ func main() { platform.Main("api", run) }
 func run(ctx context.Context, s *platform.Service) (func(), error) {
 	addr := s.Settings.Addr("HTTP_ADDR")
 	databaseURL := s.Settings.Required("DATABASE_URL")
+	redisAddr := s.Settings.Addr("REDIS_ADDR")
+	publicURL := s.Settings.Origin("PUBLIC_URL")
 	if err := s.Settings.Err(); err != nil {
 		return nil, err
 	}
@@ -22,10 +26,15 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	s.ServeHTTP(ctx, addr, api.NewHandler(api.Deps{
 		Log: s.Log, Metrics: s.Metrics, Tracer: s.Tracer,
-		PingDB:   db.Ping,
-		Identity: identity.New(db),
+		PingDB:    db.Ping,
+		Identity:  identity.New(db, rdb),
+		PublicURL: publicURL,
 	}))
-	return db.Close, nil
+	return func() {
+		db.Close()
+		_ = rdb.Close()
+	}, nil
 }

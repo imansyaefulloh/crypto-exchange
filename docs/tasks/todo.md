@@ -147,10 +147,10 @@ Module: `identity` · Tag: `slice-03-login`
 
 Add Redis, login, logout, `GET /me`, and the allowed-origin check.
 
-- [ ] **T10 done**
-  - [ ] The cookie and stored hash follow spec section 7
-  - [ ] Unknown email and wrong password give the same error with similar timing
-  - [ ] Logout ends the session at once, and other origins can't make changes
+- [x] **T10 done**
+  - [x] The cookie and stored hash follow spec section 7
+  - [x] Unknown email and wrong password give the same error with similar timing
+  - [x] Logout ends the session at once, and other origins can't make changes
 - **Verify:** `go test ./internal/api/... && go test -tags=integration ./internal/identity/...`
 - **Depends on:** T06
 - **Size:** M

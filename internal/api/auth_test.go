@@ -37,6 +37,7 @@ func TestVerifyEmail_Responses(t *testing.T) {
 
 func postJSON(d Deps, path, body string) *httptest.ResponseRecorder {
 	d.Log, d.Metrics, d.Tracer = slog.New(slog.DiscardHandler), prometheus.NewRegistry(), noop.NewTracerProvider()
+	d.PublicURL = "https://exchange.test"
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -78,7 +79,7 @@ func TestRegister_Responses(t *testing.T) {
 
 func TestPosts_MustBeJSON(t *testing.T) {
 	t.Parallel()
-	d := Deps{Log: slog.New(slog.DiscardHandler), Metrics: prometheus.NewRegistry(), Tracer: noop.NewTracerProvider(), Identity: fakeIdentity{}}
+	d := Deps{Log: slog.New(slog.DiscardHandler), Metrics: prometheus.NewRegistry(), Tracer: noop.NewTracerProvider(), Identity: fakeIdentity{}, PublicURL: "https://exchange.test"}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "text/plain")
 	rec := httptest.NewRecorder()

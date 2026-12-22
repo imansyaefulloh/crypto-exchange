@@ -29,7 +29,7 @@ func TestRegister_SavesAnUnverifiedUserAndAnEmailJob(t *testing.T) {
 	t.Parallel()
 	db := testkit.Postgres(t)
 
-	if err := New(db).Register(t.Context(), "Ana@Example.com", password); err != nil {
+	if err := New(db, nil).Register(t.Context(), "Ana@Example.com", password); err != nil {
 		t.Fatal(err)
 	}
 
@@ -54,7 +54,7 @@ func TestRegister_SavesAnUnverifiedUserAndAnEmailJob(t *testing.T) {
 func TestRegister_TellsOnlyTheOwnerAboutAnExistingAccount(t *testing.T) {
 	t.Parallel()
 	db := testkit.Postgres(t)
-	s := New(db)
+	s := New(db, nil)
 	if err := s.Register(t.Context(), "ana@example.com", password); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestRegister_TellsOnlyTheOwnerAboutAnExistingAccount(t *testing.T) {
 func TestRegister_CreatesOneUserWhenRequestsRace(t *testing.T) {
 	t.Parallel()
 	db := testkit.Postgres(t)
-	s := New(db)
+	s := New(db, nil)
 
 	var wg sync.WaitGroup
 	for range 5 {
@@ -107,7 +107,7 @@ func TestRegister_SavesNothingWhenTheEmailJobFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := New(db).Register(t.Context(), "ana@example.com", password); err == nil {
+	if err := New(db, nil).Register(t.Context(), "ana@example.com", password); err == nil {
 		t.Fatal("Register() error = nil, want an error")
 	}
 
@@ -122,7 +122,7 @@ func TestRegister_SavesNothingWhenTheEmailJobFails(t *testing.T) {
 
 func TestRegister_ReportsInvalidInput(t *testing.T) {
 	t.Parallel()
-	s := New(testkit.Postgres(t))
+	s := New(testkit.Postgres(t), nil)
 	if err := s.Register(t.Context(), "not an email", password); !errors.Is(err, ErrInvalidEmail) {
 		t.Errorf("error = %v, want ErrInvalidEmail", err)
 	}

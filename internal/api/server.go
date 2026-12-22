@@ -25,6 +25,8 @@ type Deps struct {
 	// PingDB returns an error when the database doesn't answer.
 	PingDB   func(context.Context) error
 	Identity identityService
+	// PublicURL is the address of the website, such as https://example.com.
+	PublicURL string
 }
 
 // NewHandler returns all the routes served by the API.
@@ -35,9 +37,17 @@ func NewHandler(d Deps) http.Handler {
 
 	auth := authHandlers{log: d.Log, identity: d.Identity}
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(refuseOtherSites(d.PublicURL))
 		r.Post("/auth/register", auth.register)
+		r.Post("/auth/login", auth.login)
+		r.Post("/auth/logout", auth.logout)
 		r.Post("/auth/email/verify", auth.verifyEmail)
 		r.Post("/auth/email/resend", auth.resendVerification)
+
+		r.Group(func(r chi.Router) {
+			r.Use(requireUser(d.Log, d.Identity))
+			r.Get("/me", auth.me)
+		})
 	})
 	return r
 }
@@ -53,6 +63,19 @@ func newRouter(d Deps) *chi.Mux {
 		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "This address doesn't accept that method.")
 	})
 	return r
+}
+
+// refuseOtherSites stops other websites from making changes with a visitor's
+// cookies. Browsers say where a request comes from, and pages can't fake that.
+func refuseOtherSites(publicURL string) func(http.Handler) http.Handler {
+	check := http.NewCrossOriginProtection()
+	if err := check.AddTrustedOrigin(publicURL); err != nil {
+		panic(err) // main has already checked this setting.
+	}
+	check.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, r, http.StatusForbidden, "wrong_origin", "This request came from another website.")
+	}))
+	return check.Handler
 }
 
 // handleHealthz reports only that this process can answer requests. It does
