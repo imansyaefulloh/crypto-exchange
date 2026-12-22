@@ -2,6 +2,8 @@ package engine
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"crypto-exchange/internal/fixed"
 )
@@ -10,8 +12,8 @@ import (
 type Market struct {
 	Symbol          string
 	IndexPrice      fixed.Price // the price at the very beginning
-	PriceDecimals   int
-	QtyDecimals     int
+	PriceDecimals   int32
+	QtyDecimals     int32
 	MaxQty          fixed.Qty // of one order
 	MaxLeverage     int64
 	DefaultLeverage int64
@@ -90,4 +92,29 @@ func notional(p fixed.Price, q fixed.Qty) fixed.USDT {
 
 func fee(value fixed.USDT, rate fixed.PPM) fixed.USDT {
 	return fixed.USDT(mulCeil(int64(value), int64(rate), fixed.PPMScale))
+}
+
+// MarketView is a copy of a market, safe to keep.
+type MarketView struct {
+	Market
+	Index, Mark fixed.Price
+}
+
+// MarketViews returns all markets, sorted by symbol.
+func (e *Engine) MarketViews() []MarketView {
+	views := make([]MarketView, 0, len(e.Markets))
+	for _, symbol := range slices.Sorted(maps.Keys(e.Markets)) {
+		m := e.Markets[symbol]
+		views = append(views, MarketView{Market: *m.cfg, Index: m.Index, Mark: m.Mark})
+	}
+	return views
+}
+
+// Book returns the best prices of a market, or false when it doesn't exist.
+func (e *Engine) Book(symbol string, depth int) (bids, asks []Level, ok bool) {
+	m := e.Markets[symbol]
+	if m == nil {
+		return nil, nil, false
+	}
+	return m.bids.top(depth), m.asks.top(depth), true
 }

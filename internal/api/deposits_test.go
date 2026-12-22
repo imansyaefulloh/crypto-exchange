@@ -18,6 +18,10 @@ func (f fakeAccounts) Deposit(_ context.Context, _ uuid.UUID, amount fixed.USDT,
 	return db.Deposit{Amount: int64(amount), Status: "pending"}, f.err
 }
 
+func (f fakeAccounts) Deposits(context.Context, uuid.UUID, uuid.UUID) ([]db.Deposit, error) {
+	return []db.Deposit{{Amount: 5, Status: "completed"}}, f.err
+}
+
 func (f fakeAccounts) Balance(context.Context, uuid.UUID) (accounts.Balance, error) {
 	return accounts.Balance{Available: 1_500_000, InOrders: 1}, f.err
 }
@@ -43,6 +47,14 @@ func TestAccount_ShowsMoneyAsText(t *testing.T) {
 	d.Accounts = fakeAccounts{err: accounts.ErrUnavailable}
 	if rec := sendTo(d, "GET", "/api/v1/account", "", withSession("good-token")); rec.Code != 503 {
 		t.Errorf("status = %d without the engine, want 503", rec.Code)
+	}
+}
+
+func TestDeposits_List(t *testing.T) {
+	t.Parallel()
+	rec := send("GET", "/api/v1/deposits", "", withSession("good-token"))
+	if !strings.Contains(rec.Body.String(), `"amount":"0.000005","status":"completed"`) || !strings.Contains(rec.Body.String(), `"next":null`) {
+		t.Errorf("got %s", rec.Body)
 	}
 }
 

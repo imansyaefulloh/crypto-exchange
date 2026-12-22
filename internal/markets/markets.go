@@ -28,8 +28,8 @@ func parse(data []byte) ([]engine.Market, error) {
 	var file []struct {
 		Symbol          string    `json:"symbol"`
 		IndexPrice      string    `json:"index_price"`
-		PriceDecimals   int       `json:"price_decimals"`
-		QtyDecimals     int       `json:"qty_decimals"`
+		PriceDecimals   int32     `json:"price_decimals"`
+		QtyDecimals     int32     `json:"qty_decimals"`
 		MaxOrder        string    `json:"max_order"`
 		MaxLeverage     int64     `json:"max_leverage"`
 		DefaultLeverage int64     `json:"default_leverage"`
@@ -55,11 +55,11 @@ func parse(data []byte) ([]engine.Market, error) {
 		if f.PriceDecimals < 0 || f.QtyDecimals < 0 || f.PriceDecimals+f.QtyDecimals != 4 {
 			return nil, fail("price and quantity need 4 decimals together")
 		}
-		price, err := fixed.Parse(f.IndexPrice, f.PriceDecimals)
+		price, err := fixed.Parse(f.IndexPrice, int(f.PriceDecimals))
 		if err != nil || price == 0 {
 			return nil, fail("bad index price")
 		}
-		maxQty, err := fixed.Parse(f.MaxOrder, f.QtyDecimals)
+		maxQty, err := fixed.Parse(f.MaxOrder, int(f.QtyDecimals))
 		if err != nil || maxQty == 0 {
 			return nil, fail("bad maximum order")
 		}

@@ -1,0 +1,122 @@
+//go:build integration
+
+package trading
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"uuid"
+
+	"google.golang.org/grpc"
+
+	exchangev1 "crypto-exchange/gen/exchange/v1"
+	"crypto-exchange/internal/testkit"
+)
+
+type fakeEngine struct {
+	exchangev1.EngineQueryServiceClient
+}
+
+func (fakeEngine) GetMarkets(context.Context, *exchangev1.GetMarketsRequest, ...grpc.CallOption) (*exchangev1.GetMarketsResponse, error) {
+	return &exchangev1.GetMarketsResponse{Markets: []*exchangev1.Market{{Symbol: "BTC", PriceDecimals: 1, QtyDecimals: 3, MaxQty: 1000}}}, nil
+}
+
+type outbox struct {
+	mu   sync.Mutex
+	sent []*exchangev1.Command
+	err  error
+}
+
+func (o *outbox) publish(_ context.Context, cmd *exchangev1.Command) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.err == nil {
+		o.sent = append(o.sent, cmd)
+	}
+	return o.err
+}
+
+var order = NewOrder{Symbol: "BTC", Side: "buy", Type: "limit", Price: "60000.5", Qty: "0.1"}
+
+func TestPlace_SendsTicksAndLots(t *testing.T) {
+	t.Parallel()
+	out := &outbox{}
+	user := uuid.New()
+	id, err := New(nil, testkit.Redis(t), out.publish, fakeEngine{}).Place(t.Context(), user, order, "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := out.sent[0].GetPlaceOrder()
+	if out.sent[0].GetUserId() != user.String() || p.GetOrderId() != id.String() || p.GetPrice() != 600_005 || p.GetQty() != 100 ||
+		p.GetSide() != exchangev1.Side_SIDE_BUY || p.GetType() != exchangev1.OrderType_ORDER_TYPE_LIMIT {
+		t.Errorf("sent %v", out.sent[0])
+	}
+}
+
+func TestPlace_RefusesNumbersBetweenTwoSteps(t *testing.T) {
+	t.Parallel()
+	s := New(nil, testkit.Redis(t), (&outbox{}).publish, fakeEngine{})
+	for want, change := range map[error]func(*NewOrder){
+		ErrPrice:    func(o *NewOrder) { o.Price = "60000.55" },
+		ErrQuantity: func(o *NewOrder) { o.Qty = "0.0001" },
+		ErrMarket:   func(o *NewOrder) { o.Symbol = "DOGE" },
+		ErrOrder:    func(o *NewOrder) { o.Side = "hold" },
+	} {
+		o := order
+		change(&o)
+		if _, err := s.Place(t.Context(), uuid.New(), o, "k"); !errors.Is(err, want) {
+			t.Errorf("error = %v, want %v", err, want)
+		}
+	}
+}
+
+func TestPlace_RepeatingAKeyReturnsTheFirstOrder(t *testing.T) {
+	t.Parallel()
+	out := &outbox{}
+	s := New(nil, testkit.Redis(t), out.publish, fakeEngine{})
+	user := uuid.New()
+	ids := make(chan uuid.UUID, 10)
+	var wg sync.WaitGroup
+	for range cap(ids) {
+		wg.Go(func() {
+			id, err := s.Place(t.Context(), user, order, "k")
+			if err != nil {
+				t.Error(err)
+			}
+			ids <- id
+		})
+	}
+	wg.Wait()
+	close(ids)
+	first := <-ids
+	for id := range ids {
+		if id != first {
+			t.Errorf("one key created orders %s and %s", first, id)
+		}
+	}
+	changed := order
+	changed.Qty = "0.2"
+	if _, err := s.Place(t.Context(), user, changed, "k"); !errors.Is(err, ErrKeyReused) {
+		t.Errorf("another order: error = %v, want ErrKeyReused", err)
+	}
+	if id, err := s.Place(t.Context(), uuid.New(), order, "k"); err != nil || id == first {
+		t.Errorf("another user got %s, %v", id, err)
+	}
+}
+
+func TestPlace_NeedsRedisAndKafka(t *testing.T) {
+	t.Parallel()
+	out := &outbox{}
+	if _, err := New(nil, testkit.BrokenRedis(t), out.publish, fakeEngine{}).Place(t.Context(), uuid.New(), order, "k"); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("without Redis: error = %v, want ErrUnavailable", err)
+	}
+	if len(out.sent) != 0 {
+		t.Error("an order was sent without protection against repeats")
+	}
+	out.err = errors.New("kafka is down")
+	if _, err := New(nil, testkit.Redis(t), out.publish, fakeEngine{}).Place(t.Context(), uuid.New(), order, "k"); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("without Kafka: error = %v, want ErrUnavailable", err)
+	}
+}

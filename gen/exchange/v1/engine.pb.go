@@ -215,6 +215,386 @@ func (x *GetBalancesResponse) GetBalances() []*LedgerEntry {
 	return nil
 }
 
+type GetMarketsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMarketsRequest) Reset() {
+	*x = GetMarketsRequest{}
+	mi := &file_exchange_v1_engine_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMarketsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMarketsRequest) ProtoMessage() {}
+
+func (x *GetMarketsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_engine_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMarketsRequest.ProtoReflect.Descriptor instead.
+func (*GetMarketsRequest) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_engine_proto_rawDescGZIP(), []int{4}
+}
+
+type GetMarketsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Markets       []*Market              `protobuf:"bytes,1,rep,name=markets,proto3" json:"markets,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMarketsResponse) Reset() {
+	*x = GetMarketsResponse{}
+	mi := &file_exchange_v1_engine_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMarketsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMarketsResponse) ProtoMessage() {}
+
+func (x *GetMarketsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_engine_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMarketsResponse.ProtoReflect.Descriptor instead.
+func (*GetMarketsResponse) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_engine_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GetMarketsResponse) GetMarkets() []*Market {
+	if x != nil {
+		return x.Markets
+	}
+	return nil
+}
+
+// Market prices are in ticks, quantities in lots, and rates in parts per
+// million.
+type Market struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Symbol          string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	PriceDecimals   int32                  `protobuf:"varint,2,opt,name=price_decimals,json=priceDecimals,proto3" json:"price_decimals,omitempty"`
+	QtyDecimals     int32                  `protobuf:"varint,3,opt,name=qty_decimals,json=qtyDecimals,proto3" json:"qty_decimals,omitempty"`
+	MaxQty          int64                  `protobuf:"varint,4,opt,name=max_qty,json=maxQty,proto3" json:"max_qty,omitempty"`
+	MaxLeverage     int64                  `protobuf:"varint,5,opt,name=max_leverage,json=maxLeverage,proto3" json:"max_leverage,omitempty"`
+	DefaultLeverage int64                  `protobuf:"varint,6,opt,name=default_leverage,json=defaultLeverage,proto3" json:"default_leverage,omitempty"`
+	Maintenance     int64                  `protobuf:"varint,7,opt,name=maintenance,proto3" json:"maintenance,omitempty"`
+	MakerFee        int64                  `protobuf:"varint,8,opt,name=maker_fee,json=makerFee,proto3" json:"maker_fee,omitempty"`
+	TakerFee        int64                  `protobuf:"varint,9,opt,name=taker_fee,json=takerFee,proto3" json:"taker_fee,omitempty"`
+	LiquidationFee  int64                  `protobuf:"varint,10,opt,name=liquidation_fee,json=liquidationFee,proto3" json:"liquidation_fee,omitempty"`
+	IndexPrice      int64                  `protobuf:"varint,11,opt,name=index_price,json=indexPrice,proto3" json:"index_price,omitempty"`
+	MarkPrice       int64                  `protobuf:"varint,12,opt,name=mark_price,json=markPrice,proto3" json:"mark_price,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *Market) Reset() {
+	*x = Market{}
+	mi := &file_exchange_v1_engine_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Market) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Market) ProtoMessage() {}
+
+func (x *Market) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_engine_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Market.ProtoReflect.Descriptor instead.
+func (*Market) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_engine_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Market) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *Market) GetPriceDecimals() int32 {
+	if x != nil {
+		return x.PriceDecimals
+	}
+	return 0
+}
+
+func (x *Market) GetQtyDecimals() int32 {
+	if x != nil {
+		return x.QtyDecimals
+	}
+	return 0
+}
+
+func (x *Market) GetMaxQty() int64 {
+	if x != nil {
+		return x.MaxQty
+	}
+	return 0
+}
+
+func (x *Market) GetMaxLeverage() int64 {
+	if x != nil {
+		return x.MaxLeverage
+	}
+	return 0
+}
+
+func (x *Market) GetDefaultLeverage() int64 {
+	if x != nil {
+		return x.DefaultLeverage
+	}
+	return 0
+}
+
+func (x *Market) GetMaintenance() int64 {
+	if x != nil {
+		return x.Maintenance
+	}
+	return 0
+}
+
+func (x *Market) GetMakerFee() int64 {
+	if x != nil {
+		return x.MakerFee
+	}
+	return 0
+}
+
+func (x *Market) GetTakerFee() int64 {
+	if x != nil {
+		return x.TakerFee
+	}
+	return 0
+}
+
+func (x *Market) GetLiquidationFee() int64 {
+	if x != nil {
+		return x.LiquidationFee
+	}
+	return 0
+}
+
+func (x *Market) GetIndexPrice() int64 {
+	if x != nil {
+		return x.IndexPrice
+	}
+	return 0
+}
+
+func (x *Market) GetMarkPrice() int64 {
+	if x != nil {
+		return x.MarkPrice
+	}
+	return 0
+}
+
+type GetBookRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Symbol string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	// Number of prices on each side.
+	Depth         int32 `protobuf:"varint,2,opt,name=depth,proto3" json:"depth,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookRequest) Reset() {
+	*x = GetBookRequest{}
+	mi := &file_exchange_v1_engine_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBookRequest) ProtoMessage() {}
+
+func (x *GetBookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_engine_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBookRequest.ProtoReflect.Descriptor instead.
+func (*GetBookRequest) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_engine_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetBookRequest) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *GetBookRequest) GetDepth() int32 {
+	if x != nil {
+		return x.Depth
+	}
+	return 0
+}
+
+type GetBookResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CommandOffset int64                  `protobuf:"varint,1,opt,name=command_offset,json=commandOffset,proto3" json:"command_offset,omitempty"`
+	// Best price first.
+	Bids          []*BookLevel `protobuf:"bytes,2,rep,name=bids,proto3" json:"bids,omitempty"`
+	Asks          []*BookLevel `protobuf:"bytes,3,rep,name=asks,proto3" json:"asks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookResponse) Reset() {
+	*x = GetBookResponse{}
+	mi := &file_exchange_v1_engine_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBookResponse) ProtoMessage() {}
+
+func (x *GetBookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_engine_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBookResponse.ProtoReflect.Descriptor instead.
+func (*GetBookResponse) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_engine_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetBookResponse) GetCommandOffset() int64 {
+	if x != nil {
+		return x.CommandOffset
+	}
+	return 0
+}
+
+func (x *GetBookResponse) GetBids() []*BookLevel {
+	if x != nil {
+		return x.Bids
+	}
+	return nil
+}
+
+func (x *GetBookResponse) GetAsks() []*BookLevel {
+	if x != nil {
+		return x.Asks
+	}
+	return nil
+}
+
+type BookLevel struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Price         int64                  `protobuf:"varint,1,opt,name=price,proto3" json:"price,omitempty"`
+	Qty           int64                  `protobuf:"varint,2,opt,name=qty,proto3" json:"qty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BookLevel) Reset() {
+	*x = BookLevel{}
+	mi := &file_exchange_v1_engine_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BookLevel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BookLevel) ProtoMessage() {}
+
+func (x *BookLevel) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_engine_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BookLevel.ProtoReflect.Descriptor instead.
+func (*BookLevel) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_engine_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *BookLevel) GetPrice() int64 {
+	if x != nil {
+		return x.Price
+	}
+	return 0
+}
+
+func (x *BookLevel) GetQty() int64 {
+	if x != nil {
+		return x.Qty
+	}
+	return 0
+}
+
 var File_exchange_v1_engine_proto protoreflect.FileDescriptor
 
 const file_exchange_v1_engine_proto_rawDesc = "" +
@@ -229,10 +609,42 @@ const file_exchange_v1_engine_proto_rawDesc = "" +
 	"\x12GetBalancesRequest\"r\n" +
 	"\x13GetBalancesResponse\x12%\n" +
 	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x124\n" +
-	"\bbalances\x18\x02 \x03(\v2\x18.exchange.v1.LedgerEntryR\bbalances2\xb5\x01\n" +
+	"\bbalances\x18\x02 \x03(\v2\x18.exchange.v1.LedgerEntryR\bbalances\"\x13\n" +
+	"\x11GetMarketsRequest\"C\n" +
+	"\x12GetMarketsResponse\x12-\n" +
+	"\amarkets\x18\x01 \x03(\v2\x13.exchange.v1.MarketR\amarkets\"\x96\x03\n" +
+	"\x06Market\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12%\n" +
+	"\x0eprice_decimals\x18\x02 \x01(\x05R\rpriceDecimals\x12!\n" +
+	"\fqty_decimals\x18\x03 \x01(\x05R\vqtyDecimals\x12\x17\n" +
+	"\amax_qty\x18\x04 \x01(\x03R\x06maxQty\x12!\n" +
+	"\fmax_leverage\x18\x05 \x01(\x03R\vmaxLeverage\x12)\n" +
+	"\x10default_leverage\x18\x06 \x01(\x03R\x0fdefaultLeverage\x12 \n" +
+	"\vmaintenance\x18\a \x01(\x03R\vmaintenance\x12\x1b\n" +
+	"\tmaker_fee\x18\b \x01(\x03R\bmakerFee\x12\x1b\n" +
+	"\ttaker_fee\x18\t \x01(\x03R\btakerFee\x12'\n" +
+	"\x0fliquidation_fee\x18\n" +
+	" \x01(\x03R\x0eliquidationFee\x12\x1f\n" +
+	"\vindex_price\x18\v \x01(\x03R\n" +
+	"indexPrice\x12\x1d\n" +
+	"\n" +
+	"mark_price\x18\f \x01(\x03R\tmarkPrice\">\n" +
+	"\x0eGetBookRequest\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x14\n" +
+	"\x05depth\x18\x02 \x01(\x05R\x05depth\"\x90\x01\n" +
+	"\x0fGetBookResponse\x12%\n" +
+	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x12*\n" +
+	"\x04bids\x18\x02 \x03(\v2\x16.exchange.v1.BookLevelR\x04bids\x12*\n" +
+	"\x04asks\x18\x03 \x03(\v2\x16.exchange.v1.BookLevelR\x04asks\"3\n" +
+	"\tBookLevel\x12\x14\n" +
+	"\x05price\x18\x01 \x01(\x03R\x05price\x12\x10\n" +
+	"\x03qty\x18\x02 \x01(\x03R\x03qty2\xca\x02\n" +
 	"\x12EngineQueryService\x12M\n" +
 	"\n" +
-	"GetAccount\x12\x1e.exchange.v1.GetAccountRequest\x1a\x1f.exchange.v1.GetAccountResponse\x12P\n" +
+	"GetAccount\x12\x1e.exchange.v1.GetAccountRequest\x1a\x1f.exchange.v1.GetAccountResponse\x12M\n" +
+	"\n" +
+	"GetMarkets\x12\x1e.exchange.v1.GetMarketsRequest\x1a\x1f.exchange.v1.GetMarketsResponse\x12D\n" +
+	"\aGetBook\x12\x1b.exchange.v1.GetBookRequest\x1a\x1c.exchange.v1.GetBookResponse\x12P\n" +
 	"\vGetBalances\x12\x1f.exchange.v1.GetBalancesRequest\x1a .exchange.v1.GetBalancesResponseB,Z*crypto-exchange/gen/exchange/v1;exchangev1b\x06proto3"
 
 var (
@@ -247,25 +659,38 @@ func file_exchange_v1_engine_proto_rawDescGZIP() []byte {
 	return file_exchange_v1_engine_proto_rawDescData
 }
 
-var file_exchange_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_exchange_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_exchange_v1_engine_proto_goTypes = []any{
 	(*GetAccountRequest)(nil),   // 0: exchange.v1.GetAccountRequest
 	(*GetAccountResponse)(nil),  // 1: exchange.v1.GetAccountResponse
 	(*GetBalancesRequest)(nil),  // 2: exchange.v1.GetBalancesRequest
 	(*GetBalancesResponse)(nil), // 3: exchange.v1.GetBalancesResponse
-	(*LedgerEntry)(nil),         // 4: exchange.v1.LedgerEntry
+	(*GetMarketsRequest)(nil),   // 4: exchange.v1.GetMarketsRequest
+	(*GetMarketsResponse)(nil),  // 5: exchange.v1.GetMarketsResponse
+	(*Market)(nil),              // 6: exchange.v1.Market
+	(*GetBookRequest)(nil),      // 7: exchange.v1.GetBookRequest
+	(*GetBookResponse)(nil),     // 8: exchange.v1.GetBookResponse
+	(*BookLevel)(nil),           // 9: exchange.v1.BookLevel
+	(*LedgerEntry)(nil),         // 10: exchange.v1.LedgerEntry
 }
 var file_exchange_v1_engine_proto_depIdxs = []int32{
-	4, // 0: exchange.v1.GetBalancesResponse.balances:type_name -> exchange.v1.LedgerEntry
-	0, // 1: exchange.v1.EngineQueryService.GetAccount:input_type -> exchange.v1.GetAccountRequest
-	2, // 2: exchange.v1.EngineQueryService.GetBalances:input_type -> exchange.v1.GetBalancesRequest
-	1, // 3: exchange.v1.EngineQueryService.GetAccount:output_type -> exchange.v1.GetAccountResponse
-	3, // 4: exchange.v1.EngineQueryService.GetBalances:output_type -> exchange.v1.GetBalancesResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	10, // 0: exchange.v1.GetBalancesResponse.balances:type_name -> exchange.v1.LedgerEntry
+	6,  // 1: exchange.v1.GetMarketsResponse.markets:type_name -> exchange.v1.Market
+	9,  // 2: exchange.v1.GetBookResponse.bids:type_name -> exchange.v1.BookLevel
+	9,  // 3: exchange.v1.GetBookResponse.asks:type_name -> exchange.v1.BookLevel
+	0,  // 4: exchange.v1.EngineQueryService.GetAccount:input_type -> exchange.v1.GetAccountRequest
+	4,  // 5: exchange.v1.EngineQueryService.GetMarkets:input_type -> exchange.v1.GetMarketsRequest
+	7,  // 6: exchange.v1.EngineQueryService.GetBook:input_type -> exchange.v1.GetBookRequest
+	2,  // 7: exchange.v1.EngineQueryService.GetBalances:input_type -> exchange.v1.GetBalancesRequest
+	1,  // 8: exchange.v1.EngineQueryService.GetAccount:output_type -> exchange.v1.GetAccountResponse
+	5,  // 9: exchange.v1.EngineQueryService.GetMarkets:output_type -> exchange.v1.GetMarketsResponse
+	8,  // 10: exchange.v1.EngineQueryService.GetBook:output_type -> exchange.v1.GetBookResponse
+	3,  // 11: exchange.v1.EngineQueryService.GetBalances:output_type -> exchange.v1.GetBalancesResponse
+	8,  // [8:12] is the sub-list for method output_type
+	4,  // [4:8] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_exchange_v1_engine_proto_init() }
@@ -280,7 +705,7 @@ func file_exchange_v1_engine_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_exchange_v1_engine_proto_rawDesc), len(file_exchange_v1_engine_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -24,6 +24,8 @@ var (
 	limitResendIP      = ratelimit.Rule{Name: "resend-ip", Burst: 10, Refill: time.Hour / 10}
 	limitResendEmail   = ratelimit.Rule{Name: "resend-email", Burst: 3, Refill: time.Hour / 3}
 	limitPasswordIP    = ratelimit.Rule{Name: "password-ip", Burst: 10, Refill: time.Hour / 10}
+	limitOrder         = ratelimit.Rule{Name: "order-user", Burst: 20, Refill: time.Second / 10}
+	limitCancel        = ratelimit.Rule{Name: "cancel-user", Burst: 40, Refill: time.Second / 20}
 	limitPasswordEmail = ratelimit.Rule{Name: "password-email", Burst: 3, Refill: time.Hour / 3}
 )
 

@@ -27,6 +27,7 @@ type Deps struct {
 	PingDB   func(context.Context) error
 	Identity identityService
 	Accounts accountsService
+	Trading  tradingService
 	// PublicURL is the address of the website, such as https://example.com.
 	PublicURL string
 	Limiter   limiter
@@ -43,6 +44,7 @@ func NewHandler(d Deps) http.Handler {
 	limits := limits{limiter: d.Limiter, trusted: d.TrustedProxies, log: d.Log}
 	auth := authHandlers{log: d.Log, identity: d.Identity, limits: limits}
 	account := accountHandlers{log: d.Log, accounts: d.Accounts}
+	orders := tradingHandlers{log: d.Log, trading: d.Trading, limits: limits}
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(refuseOtherSites(d.PublicURL), limits.general)
 		r.Post("/auth/register", auth.register)
@@ -53,12 +55,20 @@ func NewHandler(d Deps) http.Handler {
 		r.Post("/auth/password/forgot", auth.forgotPassword)
 		r.Post("/auth/password/reset", auth.resetPassword)
 
+		r.Get("/markets", orders.markets)
+		r.Get("/markets/{symbol}/book", orders.book)
+
 		r.Group(func(r chi.Router) {
 			r.Use(requireUser(d.Log, d.Identity))
 			r.Get("/me", auth.me)
 			r.Get("/account", account.balance)
 			r.Get("/ledger", account.ledger)
+			r.Get("/deposits", account.deposits)
+			r.Get("/orders", orders.list)
+			r.Delete("/orders", orders.cancelAll)
+			r.Delete("/orders/{id}", orders.cancel)
 			r.With(requireVerified).Post("/deposits", account.deposit)
+			r.With(requireVerified).Post("/orders", orders.place)
 		})
 	})
 	return r

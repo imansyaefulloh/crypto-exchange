@@ -42,3 +42,12 @@ func (s *Service) Ledger(ctx context.Context, userID uuid.UUID, before int64) ([
 	}
 	return rows, nil
 }
+
+// Deposits returns a page of the user's deposits, newest first.
+func (s *Service) Deposits(ctx context.Context, userID, before uuid.UUID) ([]db.Deposit, error) {
+	rows, err := db.New(s.db).ListDeposits(ctx, db.ListDepositsParams{UserID: userID, Before: before, PageSize: PageSize})
+	if err != nil {
+		return nil, fmt.Errorf("list deposits: %w", err)
+	}
+	return rows, nil
+}

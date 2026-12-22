@@ -66,6 +66,22 @@ type LedgerTransaction struct {
 	CreatedAt     time.Time
 }
 
+type Order struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Symbol        string
+	Side          string
+	Type          string
+	Price         int64
+	Qty           int64
+	Filled        int64
+	Status        string
+	Reason        string
+	CommandOffset int64
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type User struct {
 	ID           uuid.UUID
 	Email        string

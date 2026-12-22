@@ -13,6 +13,7 @@ import (
 	"crypto-exchange/internal/identity"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/ratelimit"
+	"crypto-exchange/internal/trading"
 )
 
 // publishTimeout limits how long a user waits for Kafka.
@@ -50,6 +51,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		db.Close()
 		return nil, err
 	}
+	engine := exchangev1.NewEngineQueryServiceClient(engineConn)
 	publish := func(ctx context.Context, cmd *exchangev1.Command) error {
 		ctx, cancel := context.WithTimeout(ctx, publishTimeout)
 		defer cancel()
@@ -60,7 +62,8 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		Log: s.Log, Metrics: s.Metrics, Tracer: s.Tracer,
 		PingDB:    db.Ping,
 		Identity:  identity.New(db, rdb),
-		Accounts:  accounts.New(db, publish, exchangev1.NewEngineQueryServiceClient(engineConn)),
+		Accounts:  accounts.New(db, publish, engine),
+		Trading:   trading.New(db, rdb, publish, engine),
 		PublicURL: publicURL,
 		Limiter:   ratelimit.New(rdb, limitScale), TrustedProxies: trustedProxies,
 	}))

@@ -16,3 +16,6 @@ RETURNING *;
 
 -- name: FinishDeposit :exec
 UPDATE deposits SET status = @status, completed_at = @at WHERE id = @id;
+
+-- name: ListDeposits :many
+SELECT * FROM deposits WHERE user_id = @user_id AND id < @before ORDER BY id DESC LIMIT @page_size;

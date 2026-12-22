@@ -1,0 +1,36 @@
+package trading
+
+import (
+	"context"
+	"fmt"
+	"uuid"
+
+	"crypto-exchange/gen/db"
+)
+
+// PageSize is the number of rows in one page of history.
+const PageSize = 50
+
+// OrderFilter chooses which orders to list. Empty fields mean everything.
+type OrderFilter struct {
+	Symbol   string
+	OpenOnly bool
+	// Before is the id of the last order that the reader already has.
+	Before uuid.UUID
+}
+
+// Orders returns a page of the user's orders, newest first.
+func (s *Service) Orders(ctx context.Context, userID uuid.UUID, f OrderFilter) ([]db.Order, error) {
+	q := db.New(s.db)
+	var orders []db.Order
+	var err error
+	if f.OpenOnly {
+		orders, err = q.ListOpenOrders(ctx, db.ListOpenOrdersParams{UserID: userID, Symbol: f.Symbol, Before: f.Before, PageSize: PageSize})
+	} else {
+		orders, err = q.ListOrders(ctx, db.ListOrdersParams{UserID: userID, Symbol: f.Symbol, Before: f.Before, PageSize: PageSize})
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list orders: %w", err)
+	}
+	return orders, nil
+}

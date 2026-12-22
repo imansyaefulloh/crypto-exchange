@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
@@ -53,4 +54,52 @@ func (s QueryServer) GetBalances(ctx context.Context, _ *exchangev1.GetBalancesR
 		return nil, status.FromContextError(err).Err()
 	}
 	return resp, nil
+}
+
+// GetMarkets returns all markets.
+func (s QueryServer) GetMarkets(ctx context.Context, _ *exchangev1.GetMarketsRequest) (*exchangev1.GetMarketsResponse, error) {
+	var views []engine.MarketView
+	if err := s.Runner.Query(ctx, func(e *engine.Engine) { views = e.MarketViews() }); err != nil {
+		return nil, status.FromContextError(err).Err()
+	}
+	resp := &exchangev1.GetMarketsResponse{}
+	for _, m := range views {
+		resp.Markets = append(resp.Markets, &exchangev1.Market{
+			Symbol: m.Symbol, PriceDecimals: m.PriceDecimals, QtyDecimals: m.QtyDecimals,
+			MaxQty: int64(m.MaxQty), MaxLeverage: m.MaxLeverage, DefaultLeverage: m.DefaultLeverage,
+			Maintenance: int64(m.Maintenance), MakerFee: int64(m.MakerFee), TakerFee: int64(m.TakerFee),
+			LiquidationFee: int64(m.LiquidationFee), IndexPrice: int64(m.Index), MarkPrice: int64(m.Mark),
+		})
+	}
+	return resp, nil
+}
+
+// maxDepth is the largest number of prices that anyone can ask for.
+const maxDepth = 100
+
+// GetBook returns the best prices of one market.
+func (s QueryServer) GetBook(ctx context.Context, req *exchangev1.GetBookRequest) (*exchangev1.GetBookResponse, error) {
+	resp := &exchangev1.GetBookResponse{}
+	var bids, asks []engine.Level
+	var ok bool
+	err := s.Runner.Query(ctx, func(e *engine.Engine) {
+		resp.CommandOffset = e.Offset()
+		bids, asks, ok = e.Book(req.GetSymbol(), min(max(int(req.GetDepth()), 0), maxDepth))
+	})
+	if err != nil {
+		return nil, status.FromContextError(err).Err()
+	}
+	if !ok {
+		return nil, status.Error(codes.NotFound, "no such market")
+	}
+	resp.Bids, resp.Asks = bookLevels(bids), bookLevels(asks)
+	return resp, nil
+}
+
+func bookLevels(levels []engine.Level) []*exchangev1.BookLevel {
+	out := make([]*exchangev1.BookLevel, 0, len(levels))
+	for _, l := range levels {
+		out = append(out, &exchangev1.BookLevel{Price: int64(l.Price), Qty: int64(l.Qty)})
+	}
+	return out
 }

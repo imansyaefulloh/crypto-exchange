@@ -20,6 +20,8 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	EngineQueryService_GetAccount_FullMethodName  = "/exchange.v1.EngineQueryService/GetAccount"
+	EngineQueryService_GetMarkets_FullMethodName  = "/exchange.v1.EngineQueryService/GetMarkets"
+	EngineQueryService_GetBook_FullMethodName     = "/exchange.v1.EngineQueryService/GetBook"
 	EngineQueryService_GetBalances_FullMethodName = "/exchange.v1.EngineQueryService/GetBalances"
 )
 
@@ -31,6 +33,10 @@ const (
 // change anything: every change goes through Kafka, or a replay would miss it.
 type EngineQueryServiceClient interface {
 	GetAccount(ctx context.Context, in *GetAccountRequest, opts ...grpc.CallOption) (*GetAccountResponse, error)
+	// GetMarkets returns the settings and current prices of all markets.
+	GetMarkets(ctx context.Context, in *GetMarketsRequest, opts ...grpc.CallOption) (*GetMarketsResponse, error)
+	// GetBook returns the best prices of one market.
+	GetBook(ctx context.Context, in *GetBookRequest, opts ...grpc.CallOption) (*GetBookResponse, error)
 	// GetBalances returns what every ledger account should contain.
 	GetBalances(ctx context.Context, in *GetBalancesRequest, opts ...grpc.CallOption) (*GetBalancesResponse, error)
 }
@@ -47,6 +53,26 @@ func (c *engineQueryServiceClient) GetAccount(ctx context.Context, in *GetAccoun
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetAccountResponse)
 	err := c.cc.Invoke(ctx, EngineQueryService_GetAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *engineQueryServiceClient) GetMarkets(ctx context.Context, in *GetMarketsRequest, opts ...grpc.CallOption) (*GetMarketsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMarketsResponse)
+	err := c.cc.Invoke(ctx, EngineQueryService_GetMarkets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *engineQueryServiceClient) GetBook(ctx context.Context, in *GetBookRequest, opts ...grpc.CallOption) (*GetBookResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBookResponse)
+	err := c.cc.Invoke(ctx, EngineQueryService_GetBook_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -71,6 +97,10 @@ func (c *engineQueryServiceClient) GetBalances(ctx context.Context, in *GetBalan
 // change anything: every change goes through Kafka, or a replay would miss it.
 type EngineQueryServiceServer interface {
 	GetAccount(context.Context, *GetAccountRequest) (*GetAccountResponse, error)
+	// GetMarkets returns the settings and current prices of all markets.
+	GetMarkets(context.Context, *GetMarketsRequest) (*GetMarketsResponse, error)
+	// GetBook returns the best prices of one market.
+	GetBook(context.Context, *GetBookRequest) (*GetBookResponse, error)
 	// GetBalances returns what every ledger account should contain.
 	GetBalances(context.Context, *GetBalancesRequest) (*GetBalancesResponse, error)
 	mustEmbedUnimplementedEngineQueryServiceServer()
@@ -85,6 +115,12 @@ type UnimplementedEngineQueryServiceServer struct{}
 
 func (UnimplementedEngineQueryServiceServer) GetAccount(context.Context, *GetAccountRequest) (*GetAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAccount not implemented")
+}
+func (UnimplementedEngineQueryServiceServer) GetMarkets(context.Context, *GetMarketsRequest) (*GetMarketsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMarkets not implemented")
+}
+func (UnimplementedEngineQueryServiceServer) GetBook(context.Context, *GetBookRequest) (*GetBookResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBook not implemented")
 }
 func (UnimplementedEngineQueryServiceServer) GetBalances(context.Context, *GetBalancesRequest) (*GetBalancesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetBalances not implemented")
@@ -128,6 +164,42 @@ func _EngineQueryService_GetAccount_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineQueryService_GetMarkets_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMarketsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineQueryServiceServer).GetMarkets(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineQueryService_GetMarkets_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineQueryServiceServer).GetMarkets(ctx, req.(*GetMarketsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EngineQueryService_GetBook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineQueryServiceServer).GetBook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineQueryService_GetBook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineQueryServiceServer).GetBook(ctx, req.(*GetBookRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EngineQueryService_GetBalances_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetBalancesRequest)
 	if err := dec(in); err != nil {
@@ -156,6 +228,14 @@ var EngineQueryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetAccount",
 			Handler:    _EngineQueryService_GetAccount_Handler,
+		},
+		{
+			MethodName: "GetMarkets",
+			Handler:    _EngineQueryService_GetMarkets_Handler,
+		},
+		{
+			MethodName: "GetBook",
+			Handler:    _EngineQueryService_GetBook_Handler,
 		},
 		{
 			MethodName: "GetBalances",

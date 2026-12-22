@@ -5,8 +5,9 @@ import (
 	"crypto-exchange/internal/fixed"
 )
 
-// Repeating an order id within this time does nothing.
-const orderMemoryMS = 10 * 60 * 1000
+// Repeating an order id within this time does nothing. The API repeats an order
+// for up to ten minutes. A few more leave room for delays.
+const orderMemoryMS = 15 * 60 * 1000
 
 func (e *Engine) place(userID string, p *exchangev1.PlaceOrder) {
 	if userID == "" || p.GetOrderId() == "" {

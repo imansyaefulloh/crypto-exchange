@@ -10,6 +10,10 @@ option go_package = "crypto-exchange/gen/exchange/v1;exchangev1";
 // change anything: every change goes through Kafka, or a replay would miss it.
 service EngineQueryService {
   rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  // GetMarkets returns the settings and current prices of all markets.
+  rpc GetMarkets(GetMarketsRequest) returns (GetMarketsResponse);
+  // GetBook returns the best prices of one market.
+  rpc GetBook(GetBookRequest) returns (GetBookResponse);
   // GetBalances returns what every ledger account should contain.
   rpc GetBalances(GetBalancesRequest) returns (GetBalancesResponse);
 }
@@ -31,4 +35,45 @@ message GetBalancesResponse {
   int64 command_offset = 1;
   // Sorted by account. Empty accounts are left out.
   repeated LedgerEntry balances = 2;
+}
+
+message GetMarketsRequest {}
+
+message GetMarketsResponse {
+  repeated Market markets = 1;
+}
+
+// Market prices are in ticks, quantities in lots, and rates in parts per
+// million.
+message Market {
+  string symbol = 1;
+  int32 price_decimals = 2;
+  int32 qty_decimals = 3;
+  int64 max_qty = 4;
+  int64 max_leverage = 5;
+  int64 default_leverage = 6;
+  int64 maintenance = 7;
+  int64 maker_fee = 8;
+  int64 taker_fee = 9;
+  int64 liquidation_fee = 10;
+  int64 index_price = 11;
+  int64 mark_price = 12;
+}
+
+message GetBookRequest {
+  string symbol = 1;
+  // Number of prices on each side.
+  int32 depth = 2;
+}
+
+message GetBookResponse {
+  int64 command_offset = 1;
+  // Best price first.
+  repeated BookLevel bids = 2;
+  repeated BookLevel asks = 3;
+}
+
+message BookLevel {
+  int64 price = 1;
+  int64 qty = 2;
 }

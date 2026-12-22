@@ -469,10 +469,10 @@ Remove resting orders and release their reserves.
 
 Send place and cancel commands to the engine.
 
-- [ ] **T32 done**
-  - [ ] A valid order returns 202 with its id
-  - [ ] Unverified users are refused, and order rate limits apply
-  - [ ] Order repeats use the shared idempotency check, and trading is refused when Redis is down
+- [x] **T32 done**
+  - [x] A valid order returns 202 with its id
+  - [x] Unverified users are refused, and order rate limits apply
+  - [x] Order repeats use the shared idempotency check, and trading is refused when Redis is down
 - **Verify:** `go test ./internal/api/... && go test -tags=integration ./internal/api/...`
 - **Depends on:** T31, T20
 - **Size:** M
@@ -482,10 +482,10 @@ Send place and cancel commands to the engine.
 
 Save order changes from engine events and add `GET /orders`.
 
-- [ ] **T33 done**
-  - [ ] Accepted, rejected, and cancelled orders show the right state and reason
-  - [ ] Old events can't replace a newer state
-  - [ ] Results can be filtered by market and state, with paging
+- [x] **T33 done**
+  - [x] Accepted, rejected, and cancelled orders show the right state and reason
+  - [x] Old events can't replace a newer state
+  - [x] Results can be filtered by market and state, with paging
 - **Verify:** `go test -tags=integration ./internal/worker/... ./internal/api/...`
 - **Depends on:** T32, T22
 - **Size:** M
@@ -495,10 +495,10 @@ Save order changes from engine events and add `GET /orders`.
 
 Add `GetMarkets` and `GetBook`, with their REST endpoints.
 
-- [ ] **T34 done**
-  - [ ] Both markets and their settings are returned
-  - [ ] The book shows totals per price for the top 20 levels
-  - [ ] These endpoints work without logging in
+- [x] **T34 done**
+  - [x] Both markets and their settings are returned
+  - [x] The book shows totals per price for the top 20 levels
+  - [x] These endpoints work without logging in
 - **Verify:** `go test ./internal/engine/runner/... ./internal/api/...`
 - **Depends on:** T29, T23
 - **Size:** S

@@ -95,6 +95,44 @@ func (q *Queries) GetDepositByKey(ctx context.Context, arg GetDepositByKeyParams
 	return i, err
 }
 
+const listDeposits = `-- name: ListDeposits :many
+SELECT id, user_id, idempotency_key, amount, status, created_at, completed_at FROM deposits WHERE user_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
+`
+
+type ListDepositsParams struct {
+	UserID   uuid.UUID
+	Before   uuid.UUID
+	PageSize int32
+}
+
+func (q *Queries) ListDeposits(ctx context.Context, arg ListDepositsParams) ([]Deposit, error) {
+	rows, err := q.db.Query(ctx, listDeposits, arg.UserID, arg.Before, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Deposit{}
+	for rows.Next() {
+		var i Deposit
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.IdempotencyKey,
+			&i.Amount,
+			&i.Status,
+			&i.CreatedAt,
+			&i.CompletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockUser = `-- name: LockUser :one
 SELECT id FROM users WHERE id = $1 FOR UPDATE
 `

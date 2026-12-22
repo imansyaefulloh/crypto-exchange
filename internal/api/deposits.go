@@ -15,6 +15,7 @@ import (
 
 type accountsService interface {
 	Deposit(ctx context.Context, userID uuid.UUID, amount fixed.USDT, key string) (db.Deposit, error)
+	Deposits(ctx context.Context, userID, before uuid.UUID) ([]db.Deposit, error)
 	Balance(ctx context.Context, userID uuid.UUID) (accounts.Balance, error)
 	Ledger(ctx context.Context, userID uuid.UUID, before int64) ([]db.ListLedgerEntriesRow, error)
 }
@@ -56,6 +57,26 @@ func (h accountHandlers) deposit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, newDepositBody(d))
+}
+
+func (h accountHandlers) deposits(w http.ResponseWriter, r *http.Request) {
+	before, ok := idCursor(w, r)
+	if !ok {
+		return
+	}
+	rows, err := h.accounts.Deposits(r.Context(), currentUser(r.Context()).ID, before)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	p := page[depositBody]{Items: make([]depositBody, 0, len(rows))}
+	for _, d := range rows {
+		p.Items = append(p.Items, newDepositBody(d))
+	}
+	if len(rows) == accounts.PageSize {
+		p.Next = &p.Items[len(p.Items)-1].ID
+	}
+	writeJSON(w, http.StatusOK, p)
 }
 
 func (h accountHandlers) fail(w http.ResponseWriter, r *http.Request, err error) {
