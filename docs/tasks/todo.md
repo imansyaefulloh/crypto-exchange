@@ -676,10 +676,10 @@ Module: `market-data` · Tag: `slice-10-live`
 
 Manage connections and channel subscriptions.
 
-- [ ] **T46 done**
-  - [ ] Clients can subscribe and unsubscribe, and bad messages get an error
-  - [ ] A slow client is disconnected without delaying others
-  - [ ] Unknown origins are refused, and closing leaves no goroutines behind
+- [x] **T46 done**
+  - [x] Clients can subscribe and unsubscribe, and bad messages get an error
+  - [x] A slow client is disconnected without delaying others
+  - [x] Unknown origins are refused, and closing leaves no goroutines behind
 - **Verify:** `go test -race ./internal/api/ws/...`
 - **Depends on:** T10, T04
 - **Size:** M

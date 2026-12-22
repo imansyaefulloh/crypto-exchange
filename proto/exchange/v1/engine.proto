@@ -50,7 +50,7 @@ message Position {
   int64 unrealized_pnl = 6;
   // Zero when the position can't be liquidated.
   int64 liquidation_price = 7;
-  int64 leverage = 8;
+  int64 leverage = 8;s
 }
 
 message GetBalancesRequest {}
