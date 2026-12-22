@@ -1088,10 +1088,10 @@ Sample the premium and apply the formula in spec section 4.7.
 
 Move funding between longs and shorts at each settlement time.
 
-- [ ] **T73 done**
-  - [ ] The spec example pays exactly 0.60 USDT, and payments, receipts, and rounding sum to zero
-  - [ ] A missed settlement runs once on the next tick
-  - [ ] The insurance fund covers payments beyond the margin, and unsafe positions are then liquidated
+- [x] **T73 done**
+  - [x] The spec example pays exactly 0.60 USDT, and payments, receipts, and rounding sum to zero
+  - [x] A missed settlement runs once on the next tick
+  - [x] The insurance fund covers payments beyond the margin, and unsafe positions are then liquidated
 - **Verify:** `go test -cover ./internal/engine && go test -fuzz=Fuzz -fuzztime=60s ./internal/engine`
 - **Depends on:** T72, T67
 - **Size:** M

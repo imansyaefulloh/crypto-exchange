@@ -29,6 +29,9 @@ func (e *Engine) tick(userID string, c *exchangev1.IndexTick) {
 			Symbol: p.GetSymbol(), IndexPrice: int64(m.Index), MarkPrice: int64(m.Mark),
 			FundingRate: int64(m.fundingRate()), NextFundingMs: m.FundingAt,
 		}}})
+		if m.FundingAt != 0 && e.Now >= m.FundingAt {
+			e.settleFunding(m)
+		}
 		e.checkPositions(p.GetSymbol())
 	}
 	e.liquidateUnsafe()

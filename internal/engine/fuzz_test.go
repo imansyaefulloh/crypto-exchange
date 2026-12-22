@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -158,10 +159,15 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 // runRandom sends random commands to an engine and checks every rule after each
 // one. A second engine is restarted from a snapshot now and then, and must
 // still produce exactly the same events.
-func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated, fired int) {
+func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated, fired, paid int) {
 	t.Helper()
 	r := rand.New(rand.NewPCG(seed, 0))
-	e, restarted := New(testMarkets), New(testMarkets)
+	// A settlement every 20 commands, so that it meets every other situation.
+	often := slices.Clone(testMarkets)
+	for i := range often {
+		often[i].FundingEvery = 20_000
+	}
+	e, restarted := New(often), New(often)
 	balances := map[string]int64{}
 	for i := range commands {
 		cmd := randomCommand(r, e, i)
@@ -190,6 +196,9 @@ func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated,
 			if ev.GetTriggerChanged().GetStatus() == exchangev1.TriggerStatus_TRIGGER_STATUS_TRIGGERED {
 				fired++
 			}
+			if ev.GetFundingPaid() != nil {
+				paid++
+			}
 		}
 		if err := checkRules(e, balances); err != nil {
 			t.Fatalf("seed %d, command %d (%v): %v", seed, i, cmd, err)
@@ -200,7 +209,7 @@ func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated,
 	if err1 != nil || err2 != nil || !bytes.Equal(first, second) {
 		t.Fatalf("seed %d: the final snapshots differ (%v, %v)", seed, err1, err2)
 	}
-	return tradesSeen, liquidated, fired
+	return tradesSeen, liquidated, fired, paid
 }
 
 func restart(t *testing.T, e *Engine) *Engine {
@@ -209,7 +218,11 @@ func restart(t *testing.T, e *Engine) *Engine {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err = Restore(testMarkets, data)
+	var markets []Market
+	for _, m := range e.Markets {
+		markets = append(markets, *m.cfg)
+	}
+	e, err = Restore(markets, data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,15 +231,15 @@ func restart(t *testing.T, e *Engine) *Engine {
 
 func TestEngine_RandomCommandsKeepEveryRule(t *testing.T) {
 	t.Parallel()
-	trades, liquidated, fired := 0, 0, 0
+	trades, liquidated, fired, paid := 0, 0, 0, 0
 	for seed := range uint64(40) {
-		n, l, f := runRandom(t, seed, 500)
-		trades, liquidated, fired = trades+n, liquidated+l, fired+f
+		n, l, f, p := runRandom(t, seed, 500)
+		trades, liquidated, fired, paid = trades+n, liquidated+l, fired+f, paid+p
 	}
-	if trades < 2000 || liquidated < 50 || fired < 30 {
-		t.Errorf("only %d trades, %d liquidations, and %d triggers happened, so this test proves little", trades, liquidated, fired)
+	if trades < 2000 || liquidated < 50 || fired < 30 || paid < 500 {
+		t.Errorf("only %d trades, %d liquidations, %d triggers, and %d funding payments happened, so this test proves little", trades, liquidated, fired, paid)
 	}
-	t.Logf("%d trades, %d liquidations, %d triggers", trades, liquidated, fired)
+	t.Logf("%d trades, %d liquidations, %d triggers, %d funding payments", trades, liquidated, fired, paid)
 }
 
 func FuzzEngine(f *testing.F) {
