@@ -347,10 +347,10 @@ Let the API ask the engine for an account, and return it from `GET /account`.
 
 Add the deposit form, balances, and `GET /ledger` with cursor paging.
 
-- [ ] **T24 done**
-  - [ ] A new deposit appears without a manual refresh
-  - [ ] Paging doesn't skip or repeat entries when new ones arrive
-  - [ ] A user can only see their own entries
+- [x] **T24 done**
+  - [x] A new deposit appears without a manual refresh
+  - [x] Paging doesn't skip or repeat entries when new ones arrive
+  - [x] A user can only see their own entries
 - **Verify:** `npm --prefix web test -- --run && go test -tags=integration ./internal/api/...`; then deposit through the browser
 - **Depends on:** T22, T23, T11
 - **Size:** M

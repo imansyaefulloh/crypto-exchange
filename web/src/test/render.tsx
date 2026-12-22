@@ -27,16 +27,22 @@ type Reply = [status: number, body: unknown]
  */
 export function fakeApi(routes: Record<string, Reply | Reply[]>) {
   const calls: { route: string; body: unknown; headers: Headers }[] = []
+  const loggedOut: Reply = [401, apiError('not_logged_in', 'Log in to continue.')]
   const queues = new Map(
-    Object.entries({ [ME]: [401, apiError('not_logged_in', 'Log in.')] as Reply, ...routes }).map(([route, r]) => [route, Array.isArray(r[0]) ? [...(r as Reply[])] : [r as Reply]]),
+    Object.entries({ [ME]: loggedOut, ...routes }).map(([route, r]) => [
+      route,
+      Array.isArray(r[0]) ? [...(r as Reply[])] : [r as Reply],
+    ]),
   )
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     const route = `${init?.method ?? 'GET'} ${url}`
-    if (!route.startsWith('GET ')) calls.push({
-      route,
-      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
-      headers: new Headers(init?.headers),
-    })
+    if (!route.startsWith('GET ')) {
+      calls.push({
+        route,
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+        headers: new Headers(init?.headers),
+      })
+    }
     const queue = queues.get(route)
     const reply = queue && queue.length > 1 ? queue.shift() : queue?.[0]
     if (!reply) return Promise.reject(new TypeError(`no fake reply for ${route}`))

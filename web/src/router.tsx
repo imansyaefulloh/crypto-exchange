@@ -8,6 +8,7 @@ import { RequireLogin } from './features/auth/RequireLogin'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { useLogout, useSession } from './features/auth/useSession'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
+import { WalletPage } from './features/wallet/WalletPage'
 import { HomePage } from './HomePage'
 
 export function AppRoutes() {
@@ -21,6 +22,7 @@ export function AppRoutes() {
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="verify-email" element={<VerifyEmailPage />} />
         <Route element={<RequireLogin />}>
+          <Route path="wallet" element={<WalletPage />} />
           <Route path="account" element={<AccountPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
@@ -64,6 +66,7 @@ function Navigation() {
   }
   return (
     <nav className="flex items-center gap-4">
+      <Link to="/wallet">Wallet</Link>
       <Link to="/account" className="max-w-40 truncate text-muted">
         {user.email}
       </Link>
