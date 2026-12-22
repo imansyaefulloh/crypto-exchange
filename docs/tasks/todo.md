@@ -89,10 +89,10 @@ Module: `identity` · Tag: `slice-02-register`
 
 Save the user and the email job in one transaction, as spec section 7 describes.
 
-- [ ] **T06 done**
-  - [ ] Passwords follow the length rule and are stored with argon2id
-  - [ ] New and existing emails get the same response, and an existing owner gets a notice job
-  - [ ] If saving the email job fails, no user is created
+- [x] **T06 done**
+  - [x] Passwords follow the length rule and are stored with argon2id
+  - [x] New and existing emails get the same response, and an existing owner gets a notice job
+  - [x] If saving the email job fails, no user is created
 - **Verify:** `go test ./internal/identity/... && go test -tags=integration ./internal/identity/...`
 - **Depends on:** T02, T04
 - **Size:** M

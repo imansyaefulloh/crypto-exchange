@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"crypto-exchange/internal/api"
+	"crypto-exchange/internal/identity"
 	"crypto-exchange/internal/platform"
 )
 
@@ -64,6 +65,7 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 	metrics := platform.NewMetrics()
 	handler := api.NewHandler(api.Deps{
 		Log: slog.Default(), Metrics: metrics, Tracer: tracer, PingDB: db.Ping,
+		Identity: identity.New(db),
 	})
 
 	// If one server fails, the group cancels ctx and the other stops too.

@@ -6,6 +6,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
+COPY gen ./gen
 COPY internal ./internal
 ARG SERVICE
 # Without CGO the program needs no system libraries.

@@ -23,7 +23,8 @@ type Deps struct {
 	Metrics prometheus.Registerer
 	Tracer  trace.TracerProvider
 	// PingDB returns an error when the database doesn't answer.
-	PingDB func(context.Context) error
+	PingDB   func(context.Context) error
+	Identity identityService
 }
 
 // NewHandler returns all the routes served by the API.
@@ -31,6 +32,11 @@ func NewHandler(d Deps) http.Handler {
 	r := newRouter(d)
 	r.Get("/healthz", handleHealthz)
 	r.Get("/readyz", handleReadyz(d.Log, d.PingDB))
+
+	auth := authHandlers{log: d.Log, identity: d.Identity}
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Post("/auth/register", auth.register)
+	})
 	return r
 }
 

@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 
 	"go.opentelemetry.io/otel/trace"
@@ -27,4 +28,10 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.WriteHeader(status)
 	// An error here means the client has gone away, so nobody is left to tell.
 	_ = json.NewEncoder(w).Encode(body)
+}
+
+// writeInternalError logs err and tells the client only that we failed.
+func writeInternalError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
+	log.ErrorContext(r.Context(), "request failed", "error", err)
+	writeError(w, r, http.StatusInternalServerError, "internal", "Something went wrong on our side.")
 }
