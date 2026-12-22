@@ -151,6 +151,8 @@ services:
       METRICS_ADDR: ":9100"
       DATABASE_URL: *database-url
       KAFKA_BROKERS: kafka:9092
+      ENGINE_ADDR: engine:9000
+      SERVICE_TOKEN: *service-token
       PUBLIC_URL: *public-url
       SMTP_ADDR: mailpit:1025
       EMAIL_FROM: Crypto Exchange Simulation <no-reply@exchange.test>

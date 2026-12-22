@@ -10,6 +10,45 @@ import (
 	"time"
 )
 
+const balancesAt = `-- name: BalancesAt :many
+SELECT a.name, (a.balance - coalesce(later.amount, 0))::bigint AS balance
+FROM ledger_accounts a
+LEFT JOIN (
+    SELECT e.account_id, sum(e.amount) AS amount
+    FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id = t.id
+    WHERE t.command_offset > $1
+    GROUP BY e.account_id
+) later ON later.account_id = a.id
+ORDER BY a.name
+`
+
+type BalancesAtRow struct {
+	Name    string
+	Balance int64
+}
+
+// The balance of every account right after one command. The table has the
+// newest balances, so later entries are taken off again.
+func (q *Queries) BalancesAt(ctx context.Context, commandOffset int64) ([]BalancesAtRow, error) {
+	rows, err := q.db.Query(ctx, balancesAt, commandOffset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BalancesAtRow{}
+	for rows.Next() {
+		var i BalancesAtRow
+		if err := rows.Scan(&i.Name, &i.Balance); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ledgerBalance = `-- name: LedgerBalance :one
 SELECT balance FROM ledger_accounts WHERE name = $1
 `
@@ -109,4 +148,49 @@ func (q *Queries) RecordTransaction(ctx context.Context, arg RecordTransactionPa
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const savedCommand = `-- name: SavedCommand :one
+SELECT coalesce(max(command_offset), -1)::bigint FROM event_progress WHERE consumer = $1
+`
+
+func (q *Queries) SavedCommand(ctx context.Context, consumer string) (int64, error) {
+	row := q.db.QueryRow(ctx, savedCommand, consumer)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const wrongBalances = `-- name: WrongBalances :many
+SELECT a.name, a.balance, coalesce(sum(e.amount), 0)::bigint AS entries
+FROM ledger_accounts a LEFT JOIN ledger_entries e ON e.account_id = a.id
+GROUP BY a.id
+HAVING a.balance <> coalesce(sum(e.amount), 0)
+`
+
+type WrongBalancesRow struct {
+	Name    string
+	Balance int64
+	Entries int64
+}
+
+// Adds up all entries, which takes a while when there are many.
+func (q *Queries) WrongBalances(ctx context.Context) ([]WrongBalancesRow, error) {
+	rows, err := q.db.Query(ctx, wrongBalances)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WrongBalancesRow{}
+	for rows.Next() {
+		var i WrongBalancesRow
+		if err := rows.Scan(&i.Name, &i.Balance, &i.Entries); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

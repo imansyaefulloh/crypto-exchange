@@ -405,10 +405,10 @@ Kill each service at random points while deposits are being processed.
 
 Run ledger checks 1 and 4 every minute. The position checks come later.
 
-- [ ] **T28 done**
-  - [ ] Balances are compared at the same command offset, so normal delay isn't reported as an error
-  - [ ] A deliberate mismatch is logged and counted in a metric
-  - [ ] The job never changes balances
+- [x] **T28 done**
+  - [x] Balances are compared at the same command offset, so normal delay isn't reported as an error
+  - [x] A deliberate mismatch is logged and counted in a metric
+  - [x] The job never changes balances
 - **Verify:** `go test -tags=integration ./internal/ledger/... ./internal/worker/...`
 - **Depends on:** T22, T23
 - **Size:** S

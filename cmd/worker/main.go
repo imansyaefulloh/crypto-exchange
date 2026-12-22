@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 
+	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/worker"
 )
@@ -13,6 +14,9 @@ func main() { platform.Main("worker", run) }
 func run(ctx context.Context, s *platform.Service) (func(), error) {
 	databaseURL := s.Settings.Required("DATABASE_URL")
 	brokers := s.Settings.Required("KAFKA_BROKERS")
+	topics := platform.NewTopics(s.Settings.Optional("TOPIC_PREFIX"))
+	engineAddr := s.Settings.Addr("ENGINE_ADDR")
+	token := s.Settings.Required("SERVICE_TOKEN")
 	publicURL := s.Settings.Origin("PUBLIC_URL")
 	mail := worker.SMTP{
 		Addr:     s.Settings.Addr("SMTP_ADDR"),
@@ -28,9 +32,19 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
+	engineConn, err := platform.DialGRPC(engineAddr, token)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
 	emails := worker.NewEmailSender(db, mail, publicURL, s.Log, s.Metrics)
 	s.Group.Go(func() error { return emails.Run(ctx) })
-	events := worker.NewEventSaver(db, brokers, platform.DefaultTopics, s.Log, s.Metrics)
+	events := worker.NewEventSaver(db, brokers, topics, s.Log, s.Metrics)
 	s.Group.Go(func() error { return events.Run(ctx) })
-	return db.Close, nil
+	checks := worker.NewReconciler(db, exchangev1.NewEngineQueryServiceClient(engineConn), s.Log, s.Metrics)
+	s.Group.Go(func() error { return checks.Run(ctx) })
+	return func() {
+		_ = engineConn.Close()
+		db.Close()
+	}, nil
 }

@@ -26,6 +26,7 @@ CREATE TABLE ledger_entries (
 
 CREATE INDEX ledger_entries_transaction ON ledger_entries (transaction_id);
 CREATE INDEX ledger_entries_history ON ledger_entries (account_id, id DESC);
+-- (command_offset, event_index) is unique above, which also makes it an index.
 
 -- Money may move, but never appear or disappear.
 -- +goose StatementBegin

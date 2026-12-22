@@ -27,3 +27,26 @@ JOIN ledger_transactions t ON t.id = e.transaction_id
 WHERE a.name = ANY (@accounts::text[]) AND e.id < @before
 ORDER BY e.id DESC
 LIMIT @page_size;
+
+-- name: BalancesAt :many
+-- The balance of every account right after one command. The table has the
+-- newest balances, so later entries are taken off again.
+SELECT a.name, (a.balance - coalesce(later.amount, 0))::bigint AS balance
+FROM ledger_accounts a
+LEFT JOIN (
+    SELECT e.account_id, sum(e.amount) AS amount
+    FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id = t.id
+    WHERE t.command_offset > @command_offset
+    GROUP BY e.account_id
+) later ON later.account_id = a.id
+ORDER BY a.name;
+
+-- name: WrongBalances :many
+-- Adds up all entries, which takes a while when there are many.
+SELECT a.name, a.balance, coalesce(sum(e.amount), 0)::bigint AS entries
+FROM ledger_accounts a LEFT JOIN ledger_entries e ON e.account_id = a.id
+GROUP BY a.id
+HAVING a.balance <> coalesce(sum(e.amount), 0);
+
+-- name: SavedCommand :one
+SELECT coalesce(max(command_offset), -1)::bigint FROM event_progress WHERE consumer = @consumer;
