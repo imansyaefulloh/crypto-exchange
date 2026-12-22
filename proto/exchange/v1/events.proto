@@ -112,6 +112,7 @@ message Event {
     PositionChanged position_changed = 7;
     LeverageChanged leverage_changed = 8;
     PricesChanged prices_changed = 9;
+    LiquidationChanged liquidation_changed = 10;
   }
 }
 
@@ -216,4 +217,30 @@ message LeverageChanged {
   string user_id = 1;
   string symbol = 2;
   int64 leverage = 3;
+}
+
+// LiquidationChanged describes the complete liquidation after a change. The
+// first one comes when it starts. If nobody takes the whole position, more
+// follow with the same id.
+message LiquidationChanged {
+  // Also the id of the order that closes the position.
+  string liquidation_id = 1;
+  string user_id = 2;
+  string symbol = 3;
+  // The position at the start.
+  int64 size = 4;
+  int64 entry_cost = 5;
+  int64 margin = 6;
+  // The mark price that caused it.
+  int64 mark_price = 7;
+  // What has been closed so far, and its value.
+  int64 closed_qty = 8;
+  int64 closed_value = 9;
+  int64 realized_pnl = 10;
+  // Paid by the insurance fund, because the margin wasn't enough.
+  int64 insured = 11;
+  // Both are known only at the end.
+  int64 fee = 12;
+  int64 returned = 13;
+  bool finished = 14;
 }

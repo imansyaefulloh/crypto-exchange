@@ -26,5 +26,6 @@ func (e *Engine) tick(userID string, c *exchangev1.IndexTick) {
 		e.emit(&exchangev1.Event{Kind: &exchangev1.Event_PricesChanged{PricesChanged: &exchangev1.PricesChanged{
 			Symbol: p.GetSymbol(), IndexPrice: int64(m.Index), MarkPrice: int64(m.Mark),
 		}}})
+		e.checkPositions(p.GetSymbol())
 	}
 }

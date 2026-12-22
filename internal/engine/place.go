@@ -27,7 +27,7 @@ func (e *Engine) place(userID string, p *exchangev1.PlaceOrder) {
 	}
 	m := e.Markets[o.Symbol]
 	if m != nil && o.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
-		o.Price = m.bandPrice(o.Side)
+		o.Price = m.bandPrice(o.Side, priceBand)
 	}
 	if reason := e.checkOrder(m, o); reason != "" {
 		e.emitOrder(o, exchangev1.OrderStatus_ORDER_STATUS_REJECTED, reason)
@@ -91,12 +91,15 @@ func (e *Engine) checkOrder(m *market, o *order) string {
 		return "invalid_price"
 	case int64(max(o.Price-m.Mark, m.Mark-o.Price)) > mulFloor(int64(m.Mark), int64(farLimit), fixed.PPMScale):
 		return "price_too_far"
-	case int64(o.Price-m.bandPrice(o.Side))*int64(o.Side) > 0:
+	case int64(o.Price-m.bandPrice(o.Side, priceBand))*int64(o.Side) > 0:
 		return "price_band"
 	}
 	var h *holding
 	if a := e.Accounts[o.UserID]; a != nil {
 		h = a.Holdings[o.Symbol]
+	}
+	if h != nil && h.Liquidation != nil {
+		return reasonLiquidating
 	}
 	if o.ReduceOnly && h.closable(o.Side) == 0 {
 		return reasonReduceOnly

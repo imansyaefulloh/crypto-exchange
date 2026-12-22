@@ -71,7 +71,10 @@ func (e *Engine) fill(m *market, money *posting, o *order, price fixed.Price, qt
 	if int64(h.Position.Size)*int64(o.Side) < 0 {
 		closing = min(qty, h.Position.abs())
 	}
-	if closing > 0 {
+	switch {
+	case h.Liquidation != nil:
+		f.RealizedPnl = int64(e.reduceByForce(money, h, o, price, closing))
+	case closing > 0:
 		pnl, paid := e.reducePosition(money, a, h, o, price, closing, rate)
 		f.RealizedPnl, f.Fee = int64(pnl), int64(paid)
 	}
@@ -80,5 +83,6 @@ func (e *Engine) fill(m *market, money *posting, o *order, price fixed.Price, qt
 	}
 	e.touch(o.UserID)
 	e.movePosition(o.UserID, o.Symbol)
+	e.unchecked = append(e.unchecked, positionKey{o.UserID, o.Symbol})
 	return f
 }

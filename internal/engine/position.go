@@ -59,14 +59,8 @@ func (e *Engine) increasePosition(money *posting, a *account, h *holding, o *ord
 // the user's other money. That is what "isolated margin" means.
 func (e *Engine) reducePosition(money *posting, a *account, h *holding, o *order, price fixed.Price, qty fixed.Qty, rate fixed.PPM) (pnl, paid fixed.USDT) {
 	p := &h.Position
-	size, side := int64(p.abs()), p.side()
-	margin := fixed.USDT(mulFloor(int64(p.Margin), int64(qty), size))
-	cost := fixed.USDT(mulFloor(int64(p.EntryCost), int64(qty), size))
-	value := notional(price, qty)
-	pnl = (value - cost) * fixed.USDT(side)
-
-	p.Size -= qty * fixed.Qty(side)
-	p.EntryCost -= cost
+	margin := fixed.USDT(mulFloor(int64(p.Margin), int64(qty), int64(p.abs())))
+	pnl = p.shrink(price, qty)
 	p.Margin -= margin
 
 	proceeds := margin + pnl
@@ -78,7 +72,7 @@ func (e *Engine) reducePosition(money *posting, a *account, h *holding, o *order
 		p.Margin -= extra
 	}
 	// The fee comes last, and only from what is left.
-	paid = min(fee(value, rate), proceeds)
+	paid = min(fee(notional(price, qty), rate), proceeds)
 	a.Available += proceeds - paid
 
 	money.add(ledgerMargin(o.UserID, o.Symbol), -margin-extra)
@@ -87,6 +81,16 @@ func (e *Engine) reducePosition(money *posting, a *account, h *holding, o *order
 	money.add(ledgerFees, paid)
 	money.add(ledgerWallet(o.UserID), proceeds-paid)
 	return pnl, paid
+}
+
+// shrink closes a part of the position at this price and returns the profit or
+// loss. The margin stays the same.
+func (p *position) shrink(price fixed.Price, qty fixed.Qty) fixed.USDT {
+	side := p.side()
+	cost := fixed.USDT(mulFloor(int64(p.EntryCost), int64(qty), int64(p.abs())))
+	p.Size -= qty * fixed.Qty(side)
+	p.EntryCost -= cost
+	return (notional(price, qty) - cost) * fixed.USDT(side)
 }
 
 type positionKey struct{ userID, symbol string }

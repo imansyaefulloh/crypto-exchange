@@ -952,10 +952,10 @@ Replace the temporary mark price with the formula in spec section 4.5.
 
 Follow the five steps in spec section 4.6.
 
-- [ ] **T64 done**
-  - [ ] Both worked examples in section 4.6 pass exactly, with matching short examples
-  - [ ] With too little liquidity, the position is blocked and retried on each tick
-  - [ ] Fuzz tests include price jumps, and all money checks still hold
+- [x] **T64 done**
+  - [x] Both worked examples in section 4.6 pass exactly, with matching short examples
+  - [x] With too little liquidity, the position is blocked and retried on each tick
+  - [x] Fuzz tests include price jumps, and all money checks still hold
 - **Verify:** `go test -cover ./internal/engine && go test -fuzz=Fuzz -fuzztime=60s ./internal/engine`
 - **Depends on:** T63
 - **Size:** M

@@ -62,12 +62,13 @@ func (m *market) own(s Side) *bookSide {
 	return &m.asks
 }
 
-// bandPrice is the worst price that a new order may accept.
-func (m *market) bandPrice(s Side) fixed.Price {
+// bandPrice is the worst price that an order may accept, if it may go this far
+// beyond the mark price.
+func (m *market) bandPrice(s Side, band fixed.PPM) fixed.Price {
 	if s == Buy {
-		return fixed.Price(mulFloor(int64(m.Mark), fixed.PPMScale+int64(priceBand), fixed.PPMScale))
+		return fixed.Price(mulFloor(int64(m.Mark), fixed.PPMScale+int64(band), fixed.PPMScale))
 	}
-	return fixed.Price(mulCeil(int64(m.Mark), fixed.PPMScale-int64(priceBand), fixed.PPMScale))
+	return fixed.Price(mulCeil(int64(m.Mark), fixed.PPMScale-int64(band), fixed.PPMScale))
 }
 
 // mulFloor and mulCeil are for numbers that were checked before: quantities,

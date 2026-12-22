@@ -23,6 +23,8 @@ type Engine struct {
 	touched []string
 	// moved lists the positions that it has changed.
 	moved []positionKey
+	// unchecked lists the positions that may have become unsafe.
+	unchecked []positionKey
 }
 
 // New returns an exchange without any users.
@@ -44,7 +46,7 @@ func (e *Engine) Apply(cmd *exchangev1.Command, offset, timeMS int64) *exchangev
 	first := e.LastCommand < 0
 	e.LastCommand = offset
 	e.Now = max(e.Now, timeMS) // Clocks can be set back, but our time can't.
-	e.events, e.touched, e.moved = nil, nil, nil
+	e.events, e.touched, e.moved, e.unchecked = nil, nil, nil, nil
 	if first {
 		e.moveMoney("insurance_seed", ledgerFaucet, ledgerInsurance, insuranceSeed)
 	}
@@ -67,6 +69,7 @@ func (e *Engine) Apply(cmd *exchangev1.Command, offset, timeMS int64) *exchangev
 	default:
 		e.reject(cmd.GetUserId(), "", reasonInvalidCommand)
 	}
+	e.liquidateUnsafe()
 	for _, key := range e.moved {
 		e.emitPosition(key)
 	}
