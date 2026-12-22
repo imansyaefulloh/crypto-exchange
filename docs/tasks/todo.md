@@ -772,7 +772,7 @@ Use TradingView Lightweight Charts with volume and its required attribution.
 ## Checkpoint 4: The market is live
 
 - [x] The trading screen updates in two browsers at once
-- [ ] Restarting the API reconnects both browsers automatically
+- [x] Restarting the API reconnects both browsers automatically
 - [ ] The owner has read slices 10 and 11 and can explain goroutines and channels in the WebSocket hub
 
 ## Slice 12: Moving prices
@@ -925,9 +925,9 @@ Add scenario buttons and simulator status.
 
 ## Checkpoint 5: The market runs itself
 
-- [ ] The local exchange runs for 30 minutes with moving charts and two-sided books
+- [x] The local exchange runs for 30 minutes with moving charts and two-sided books
 - [x] An admin can crash the price, and the market maker keeps quoting
-- [ ] All four ledger checks still pass
+- [x] All four ledger checks still pass
 
 ## Slice 15: Liquidation
 
@@ -1268,10 +1268,10 @@ Build once in CI, so the VPS never compiles anything.
 
 Explain the project to a recruiter in five minutes.
 
-- [ ] **T85 done**
-  - [ ] The demo GIF shows trading and a liquidation
-  - [ ] Setup works from the written steps alone
-  - [ ] A guide lists every slice tag and what it teaches
+- [x] **T85 done**
+  - [x] The demo GIF shows trading and a liquidation
+  - [x] Setup works from the written steps alone
+  - [x] A guide lists every slice tag and what it teaches
 - **Verify:** Follow the README on a clean checkout
 - **Depends on:** T71, T79
 - **Size:** M

@@ -74,6 +74,8 @@ nano deploy/.env   # set VERSION to the new commit
 dc pull && dc up -d --wait
 ```
 
+Update only while the engine is healthy (`dc ps`). It saves its state when it stops, so the new version never repeats old commands with new rules.
+
 Write down the old `VERSION`. You need it to go back.
 
 ## Roll back

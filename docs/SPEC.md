@@ -475,6 +475,7 @@ docker compose -f deploy/compose.prod.yml pull && docker compose -f deploy/compo
 ```
 cmd/
   api/ engine/ worker/ simulator/   → One small main.go per service
+  admin/ loadtest/                  → Commands: make an admin, and measure the exchange
 internal/
   engine/                           → Pure core: book, margin, liquidation, funding
   engine/runner/                    → Kafka loop, snapshots, and recovery
@@ -489,6 +490,7 @@ internal/
 proto/                              → gRPC and Kafka message definitions
 gen/                                → Generated Go code; never edited by hand
 db/migrations/  db/queries/         → goose migrations and sqlc queries
+scripts/                            → Checks used by the Makefile and CI
 web/src/                            → React app, grouped by feature
 web/e2e/                            → Playwright tests
 deploy/                             → Compose files, Nginx example, dashboards
@@ -582,30 +584,30 @@ Write the failing test first for engine, ledger, and identity code.
 **Product**
 
 - [ ] A new visitor can register, verify their email, deposit, and open a leveraged position within 3 minutes, without instructions.
-- [ ] Limit, market, reduce-only, and cancel all work in both markets, and the UI updates without a refresh.
-- [ ] An unverified user can't deposit or trade; using the emailed link unlocks both, and the link works only once.
-- [ ] A password reset works from email to new login, and old sessions stop working.
-- [ ] A crash scenario liquidates a 10x long, and the user can see the liquidation, fee, and ledger entries.
-- [ ] Take-profit and stop-loss each close a long and a short at the right trigger, and the other one is cancelled.
-- [ ] Funding settles on schedule, and total payments, receipts, and rounding balance to zero.
+- [x] Limit, market, reduce-only, and cancel all work in both markets, and the UI updates without a refresh.
+- [x] An unverified user can't deposit or trade; using the emailed link unlocks both, and the link works only once.
+- [x] A password reset works from email to new login, and old sessions stop working.
+- [x] A crash scenario liquidates a 10x long, and the user can see the liquidation, fee, and ledger entries.
+- [x] Take-profit and stop-loss each close a long and a short at the right trigger, and the other one is cancelled.
+- [x] Funding settles on schedule, and total payments, receipts, and rounding balance to zero.
 
 **Correctness**
 
 - [x] The four ledger checks hold after 1,000,000 random commands.
-- [ ] Killing the engine during a load test loses no accepted command, creates no duplicate, and ends in the same state as an uninterrupted run.
-- [ ] Killing the worker during a load test leaves no missing or repeated ledger entries.
-- [ ] The examples in sections 4.6 and 4.7 exist as passing tests.
+- [x] Killing the engine during a load test loses no accepted command, creates no duplicate, and ends in the same state as an uninterrupted run.
+- [x] Killing the worker during a load test leaves no missing or repeated ledger entries.
+- [x] The examples in sections 4.6 and 4.7 exist as passing tests.
 
 **Performance**
 
-- [ ] The engine core handles at least 100,000 orders per second in a single-threaded benchmark on the development machine.
+- [x] The engine core handles at least 100,000 orders per second in a single-threaded benchmark on the development machine.
 - [ ] On the VPS at 100 orders per second, the time from API request to WebSocket result is under 150 ms for 99% of orders.
 - [ ] All containers stay within their memory limits during a 24-hour run.
 
 **Operations**
 
 - [ ] On a clean machine with Docker, `make dev` starts a working local exchange.
-- [ ] One order can be followed through API, Kafka, engine, and worker in a single Grafana trace, with matching logs.
+- [x] One order can be followed through API, Kafka, engine, and worker in a single Grafana trace, with matching logs.
 - [ ] The public site runs over HTTPS behind the existing Nginx, and only the site itself is reachable from the internet.
 
 **Learning**
