@@ -24,6 +24,8 @@ import (
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/engine"
+	"crypto-exchange/internal/engine/runner"
+	"crypto-exchange/internal/ledger"
 	"crypto-exchange/internal/markets"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/testkit"
@@ -88,9 +90,8 @@ func TestCrash_LosesAndRepeatsNothing(t *testing.T) {
 		defer p.kill()
 	}
 
-	// Send deposits all the time, and some of them twice.
-	want := map[string]int64{}
-	commands := prepareDeposits(t, pool, random, want)
+	// Send deposits and orders all the time, and some of them twice.
+	commands := prepareCommands(t, pool, random)
 	sent := make(chan error, 1)
 	go func() {
 		for _, cmd := range commands {
@@ -118,13 +119,14 @@ func TestCrash_LosesAndRepeatsNothing(t *testing.T) {
 	last := lastOffset(t, client, topics.Commands)
 	waitForWorker(t, pool, last, programs)
 
-	checkDatabase(t, pool, want)
-	checkEngine(t, engineAddr, broker, topics, last)
+	calm, trades := replay(t, broker, topics, last)
+	checkDatabase(t, pool, calm, trades)
+	checkEngine(t, engineAddr, calm)
 }
 
-// prepareDeposits saves pending deposits, like the API does, and returns their
-// commands. want collects the money of each user.
-func prepareDeposits(t *testing.T, pool *pgxpool.Pool, random *rand.Rand, want map[string]int64) []*exchangev1.Command {
+// prepareCommands saves pending deposits, like the API does, and returns their
+// commands mixed with orders.
+func prepareCommands(t *testing.T, pool *pgxpool.Pool, random *rand.Rand) []*exchangev1.Command {
 	t.Helper()
 	ids := make([]uuid.UUID, users)
 	for i := range ids {
@@ -135,13 +137,12 @@ func prepareDeposits(t *testing.T, pool *pgxpool.Pool, random *rand.Rand, want m
 	}
 	var commands []*exchangev1.Command
 	for range deposits {
-		user, amount := ids[random.IntN(users)], 1+random.Int64N(1_000_000)
+		user, amount := ids[random.IntN(users)], 1+random.Int64N(100_000_000)
 		var id uuid.UUID
 		if err := pool.QueryRow(t.Context(), `INSERT INTO deposits (user_id, idempotency_key, amount)
 			VALUES ($1, gen_random_uuid(), $2) RETURNING id`, user, amount).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		want[user.String()] += amount
 		cmd := &exchangev1.Command{UserId: user.String(), Action: &exchangev1.Command_Deposit{
 			Deposit: &exchangev1.Deposit{DepositId: id.String(), Amount: amount},
 		}}
@@ -149,49 +150,76 @@ func prepareDeposits(t *testing.T, pool *pgxpool.Pool, random *rand.Rand, want m
 		if random.IntN(10) == 0 {
 			commands = append(commands, cmd)
 		}
+		commands = append(commands, randomOrder(random, ids[random.IntN(users)]))
 	}
 	return commands
 }
 
-func checkDatabase(t *testing.T, pool *pgxpool.Pool, want map[string]int64) {
-	t.Helper()
-	for user, amount := range want {
-		var got int64
-		if err := pool.QueryRow(t.Context(), "SELECT balance FROM ledger_accounts WHERE name = $1",
-			"user:"+user+":wallet").Scan(&got); err != nil || got != amount {
-			t.Errorf("ledger balance = %d, %v; want %d", got, err, amount)
-		}
+func randomOrder(random *rand.Rand, user uuid.UUID) *exchangev1.Command {
+	o := &exchangev1.PlaceOrder{
+		OrderId: uuid.NewV7().String(), Symbol: "BTCUSDT-PERP", Side: exchangev1.Side_SIDE_BUY, Type: exchangev1.OrderType_ORDER_TYPE_LIMIT,
+		Price: 600_000 + random.Int64N(21) - 10, Qty: 1 + random.Int64N(5), ReduceOnly: random.IntN(5) == 0,
 	}
-	var completed, transactions int
-	if err := pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM deposits WHERE status = 'completed'),
-		(SELECT count(*) FROM ledger_transactions WHERE reason = 'deposit')`).Scan(&completed, &transactions); err != nil {
-		t.Fatal(err)
+	if random.IntN(2) == 0 {
+		o.Side = exchangev1.Side_SIDE_SELL
 	}
-	if completed != deposits || transactions != deposits {
-		t.Errorf("%d deposits completed with %d ledger transactions, want %d of both", completed, transactions, deposits)
-	}
+	return &exchangev1.Command{UserId: user.String(), Action: &exchangev1.Command_PlaceOrder{PlaceOrder: o}}
 }
 
-// checkEngine compares the engine that was killed many times with one that
-// applies the same commands without any interruption.
-func checkEngine(t *testing.T, addr, broker string, topics platform.Topics, last int64) {
+// replay applies the same commands in a calm engine, without any interruption.
+func replay(t *testing.T, broker string, topics platform.Topics, last int64) (calm *engine.Engine, trades int) {
 	t.Helper()
 	reader, err := platform.NewKafka(broker, kgo.ConsumeTopics(topics.Commands), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	calm := engine.New(markets.Default())
+	calm = engine.New(markets.Default())
 	for calm.Offset() < last {
 		for _, record := range reader.PollFetches(t.Context()).Records() {
 			var cmd exchangev1.Command
 			if err := proto.Unmarshal(record.Value, &cmd); err != nil {
 				t.Fatal(err)
 			}
-			calm.Apply(&cmd, record.Offset, record.Timestamp.UnixMilli())
+			for _, ev := range calm.Apply(&cmd, record.Offset, record.Timestamp.UnixMilli()).GetEvents() {
+				if ev.GetTrade() != nil {
+					trades++
+				}
+			}
 		}
 	}
+	return calm, trades
+}
 
+func checkDatabase(t *testing.T, pool *pgxpool.Pool, calm *engine.Engine, trades int) {
+	t.Helper()
+	if trades < 100 {
+		t.Errorf("only %d trades happened, so this test proves little", trades)
+	}
+	problems, err := ledger.Compare(t.Context(), pool, runner.Balances(calm))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range problems {
+		t.Error("ledger:", p)
+	}
+	var completed, transactions, fills int
+	if err := pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM deposits WHERE status = 'completed'),
+		(SELECT count(*) FROM ledger_transactions WHERE reason = 'deposit'), (SELECT count(*) FROM fills)`).Scan(&completed, &transactions, &fills); err != nil {
+		t.Fatal(err)
+	}
+	if completed != deposits || transactions != deposits {
+		t.Errorf("%d deposits completed with %d ledger transactions, want %d of both", completed, transactions, deposits)
+	}
+	if fills != 2*trades {
+		t.Errorf("%d fills saved for %d trades", fills, trades)
+	}
+	t.Logf("%d trades", trades)
+}
+
+// checkEngine compares the engine that was killed many times with the calm one.
+func checkEngine(t *testing.T, addr string, calm *engine.Engine) {
+	t.Helper()
 	conn, err := platform.DialGRPC(addr, token)
 	if err != nil {
 		t.Fatal(err)
@@ -203,14 +231,8 @@ func checkEngine(t *testing.T, addr, broker string, topics platform.Topics, last
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := calm.Balances()
-	if got.GetCommandOffset() != last || len(got.GetBalances()) != len(want) {
-		t.Fatalf("got %d balances at command %d, want %d at %d", len(got.GetBalances()), got.GetCommandOffset(), len(want), last)
-	}
-	for i, b := range got.GetBalances() {
-		if !proto.Equal(b, want[i]) {
-			t.Errorf("got %v, want %v", b, want[i])
-		}
+	if want := runner.Balances(calm); !proto.Equal(got, want) {
+		t.Errorf("the engine has %v\nwant %v", got, want)
 	}
 }
 
