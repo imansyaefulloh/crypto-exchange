@@ -16,7 +16,7 @@ alias dc='docker compose -f deploy/compose.prod.yml'
 2. Get the files. Docker reads the settings from `deploy/`.
 
    ```bash
-   git clone https://github.com/your-github-name/crypto-exchange.git && cd crypto-exchange
+   git clone https://github.com/imansyaefulloh/crypto-exchange.git && cd crypto-exchange
    ```
 
 3. Create the settings and fill them in. `VERSION` is the full id of a commit whose release workflow has finished.
