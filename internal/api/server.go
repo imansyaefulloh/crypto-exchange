@@ -4,50 +4,70 @@ package api
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // readyTimeout limits how long a readiness check waits for the database.
 const readyTimeout = 2 * time.Second
 
-// NewHandler returns the routes served by the API. pingDB reports whether the
-// database answers. It is a function rather than a database pool, because that
-// is all this package needs and it keeps the tests simple.
-func NewHandler(pingDB func(context.Context) error) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", handleHealthz)
-	mux.HandleFunc("GET /readyz", handleReadyz(pingDB))
-	return mux
+// Deps are the things the API needs from outside. main supplies the real ones
+// and tests supply simple replacements.
+type Deps struct {
+	Log     *slog.Logger
+	Metrics prometheus.Registerer
+	Tracer  trace.TracerProvider
+	// PingDB returns an error when the database doesn't answer.
+	PingDB func(context.Context) error
+}
+
+// NewHandler returns all the routes served by the API.
+func NewHandler(d Deps) http.Handler {
+	r := newRouter(d)
+	r.Get("/healthz", handleHealthz)
+	r.Get("/readyz", handleReadyz(d.Log, d.PingDB))
+	return r
+}
+
+// newRouter returns a router with the parts every request passes through.
+func newRouter(d Deps) *chi.Mux {
+	r := chi.NewRouter()
+	r.Use(traced(d.Tracer), recordRequests(d.Log, d.Metrics), recoverPanics(d.Log))
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, r, http.StatusNotFound, "not_found", "There is nothing at this address.")
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "This address doesn't accept that method.")
+	})
+	return r
 }
 
 // handleHealthz reports only that this process can answer requests. It does
 // not check other systems, because restarting the API can't repair them.
 func handleHealthz(w http.ResponseWriter, _ *http.Request) {
-	writeStatus(w, http.StatusOK, "ok")
+	writeJSON(w, http.StatusOK, statusBody{"ok"})
 }
 
 // handleReadyz reports whether the API can do useful work right now, which
 // also needs the database.
-func handleReadyz(pingDB func(context.Context) error) http.HandlerFunc {
+func handleReadyz(log *slog.Logger, pingDB func(context.Context) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
 		defer cancel()
 		if err := pingDB(ctx); err != nil {
-			slog.WarnContext(ctx, "database not ready", "error", err)
-			writeStatus(w, http.StatusServiceUnavailable, "unavailable")
+			log.WarnContext(ctx, "database not ready", "error", err)
+			writeJSON(w, http.StatusServiceUnavailable, statusBody{"unavailable"})
 			return
 		}
-		writeStatus(w, http.StatusOK, "ok")
+		writeJSON(w, http.StatusOK, statusBody{"ok"})
 	}
 }
 
-func writeStatus(w http.ResponseWriter, code int, status string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(code)
-	// A write error means the client has gone away, so nobody is left to tell.
-	_, _ = fmt.Fprintf(w, "{\"status\":%q}\n", status)
+type statusBody struct {
+	Status string `json:"status"`
 }

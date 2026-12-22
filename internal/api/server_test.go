@@ -4,19 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 func TestHealthz_ReturnsOKAsJSON(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()
 
-	NewHandler(databaseUp).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	testAPI(databaseUp).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -37,6 +41,16 @@ func TestHealthz_ReturnsOKAsJSON(t *testing.T) {
 	}
 }
 
+// testAPI returns the complete API with only the database check replaced.
+func testAPI(pingDB func(context.Context) error) http.Handler {
+	return NewHandler(Deps{
+		Log:     slog.New(slog.DiscardHandler),
+		Metrics: prometheus.NewRegistry(),
+		Tracer:  noop.NewTracerProvider(),
+		PingDB:  pingDB,
+	})
+}
+
 func databaseUp(context.Context) error { return nil }
 
 func TestHealthz_IgnoresTheDatabase(t *testing.T) {
@@ -44,7 +58,7 @@ func TestHealthz_IgnoresTheDatabase(t *testing.T) {
 	rec := httptest.NewRecorder()
 	databaseDown := func(context.Context) error { return errors.New("down") }
 
-	NewHandler(databaseDown).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	testAPI(databaseDown).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -74,7 +88,7 @@ func TestReadyz_ReportsWhetherTheDatabaseAnswers(t *testing.T) {
 			t.Parallel()
 			rec := httptest.NewRecorder()
 
-			NewHandler(tt.ping).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+			testAPI(tt.ping).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 
 			if rec.Code != tt.wantCode {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantCode)
@@ -101,7 +115,7 @@ func TestReadyz_LimitsHowLongItWaits(t *testing.T) {
 		rec := httptest.NewRecorder()
 		start := time.Now()
 
-		NewHandler(stuck).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+		testAPI(stuck).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Errorf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
@@ -128,7 +142,7 @@ func TestHandler_RejectsOtherRequests(t *testing.T) {
 			t.Parallel()
 			rec := httptest.NewRecorder()
 
-			NewHandler(databaseUp).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+			testAPI(databaseUp).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
 
 			if rec.Code != tt.want {
 				t.Errorf("%s %s: status = %d, want %d", tt.method, tt.path, rec.Code, tt.want)

@@ -28,6 +28,7 @@ func TestRun_ReportsAPortInUse(t *testing.T) {
 	err = run(t.Context(), func(key string) string {
 		return map[string]string{
 			"HTTP_ADDR":    addr,
+			"METRICS_ADDR": "127.0.0.1:9100",
 			"DATABASE_URL": "postgres://app@localhost/exchange",
 		}[key]
 	})

@@ -12,6 +12,11 @@ import (
 type Config struct {
 	// HTTPAddr is the host and port the HTTP server listens on.
 	HTTPAddr string
+	// MetricsAddr is where Prometheus reads metrics. Keep it off the internet.
+	MetricsAddr string
+	// TraceURL is where traces are sent. It is optional: when empty, they
+	// aren't sent anywhere.
+	TraceURL string
 	// DatabaseURL contains a password, so never log it.
 	DatabaseURL string
 }
@@ -19,18 +24,25 @@ type Config struct {
 // LoadConfig reads and checks all settings. It takes the lookup function as a
 // parameter (os.Getenv in production) so tests can supply their own values.
 //
-// Settings have no hidden defaults: a service with a missing setting should
-// fail at startup, not later while handling a request.
+// Required settings have no hidden defaults: a service with a missing setting
+// should fail at startup, not later while handling a request.
 func LoadConfig(getenv func(string) string) (Config, error) {
-	addr := getenv("HTTP_ADDR")
-	if err := checkAddr(addr); err != nil {
+	cfg := Config{
+		HTTPAddr:    getenv("HTTP_ADDR"),
+		MetricsAddr: getenv("METRICS_ADDR"),
+		TraceURL:    getenv("TRACE_URL"),
+		DatabaseURL: getenv("DATABASE_URL"),
+	}
+	if err := checkAddr(cfg.HTTPAddr); err != nil {
 		return Config{}, fmt.Errorf("HTTP_ADDR: %w", err)
 	}
-	databaseURL := getenv("DATABASE_URL")
-	if databaseURL == "" {
+	if err := checkAddr(cfg.MetricsAddr); err != nil {
+		return Config{}, fmt.Errorf("METRICS_ADDR: %w", err)
+	}
+	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL: is required")
 	}
-	return Config{HTTPAddr: addr, DatabaseURL: databaseURL}, nil
+	return cfg, nil
 }
 
 func checkAddr(addr string) error {

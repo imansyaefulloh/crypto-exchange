@@ -28,7 +28,7 @@ func TestLoadConfig_AcceptsValidAddresses(t *testing.T) {
 			t.Parallel()
 
 			cfg, err := LoadConfig(env(map[string]string{
-				"HTTP_ADDR": addr, "DATABASE_URL": testDatabaseURL,
+				"HTTP_ADDR": addr, "DATABASE_URL": testDatabaseURL, "METRICS_ADDR": ":9100",
 			}))
 			if err != nil {
 				t.Fatalf("LoadConfig() error = %v, want nil", err)
@@ -62,7 +62,7 @@ func TestLoadConfig_RejectsBadAddresses(t *testing.T) {
 			t.Parallel()
 
 			_, err := LoadConfig(env(map[string]string{
-				"HTTP_ADDR": tt.addr, "DATABASE_URL": testDatabaseURL,
+				"HTTP_ADDR": tt.addr, "DATABASE_URL": testDatabaseURL, "METRICS_ADDR": ":9100",
 			}))
 			if err == nil {
 				t.Fatalf("LoadConfig() with HTTP_ADDR=%q: error = nil, want an error", tt.addr)
@@ -81,7 +81,7 @@ func TestLoadConfig_ReadsDatabaseURL(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := LoadConfig(env(map[string]string{
-		"HTTP_ADDR": ":8080", "DATABASE_URL": testDatabaseURL,
+		"HTTP_ADDR": ":8080", "DATABASE_URL": testDatabaseURL, "METRICS_ADDR": ":9100",
 	}))
 	if err != nil {
 		t.Fatalf("LoadConfig() error = %v, want nil", err)
@@ -91,12 +91,22 @@ func TestLoadConfig_ReadsDatabaseURL(t *testing.T) {
 	}
 }
 
-func TestLoadConfig_RequiresDatabaseURL(t *testing.T) {
+func TestLoadConfig_NamesTheMissingSetting(t *testing.T) {
 	t.Parallel()
 
-	_, err := LoadConfig(env(map[string]string{"HTTP_ADDR": ":8080"}))
+	for _, missing := range []string{"HTTP_ADDR", "METRICS_ADDR", "DATABASE_URL"} {
+		t.Run(missing, func(t *testing.T) {
+			t.Parallel()
+			values := map[string]string{
+				"HTTP_ADDR": ":8080", "METRICS_ADDR": ":9100", "DATABASE_URL": testDatabaseURL,
+			}
+			delete(values, missing)
 
-	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL: is required") {
-		t.Errorf("error = %v, want it to say DATABASE_URL is required", err)
+			_, err := LoadConfig(env(values))
+
+			if err == nil || !strings.Contains(err.Error(), missing+": is required") {
+				t.Errorf("error = %v, want it to say %s is required", err, missing)
+			}
+		})
 	}
 }

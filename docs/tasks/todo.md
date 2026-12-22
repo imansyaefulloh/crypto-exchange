@@ -57,10 +57,10 @@ Create the React app with TypeScript strict mode, Tailwind, TanStack Query, and 
 
 Set up `slog`, OpenTelemetry, and Prometheus once, so later services can reuse them.
 
-- [ ] **T04 done**
-  - [ ] Each request logs one JSON line with its status, duration, and trace id
-  - [ ] Errors use the shape in spec section 8.1
-  - [ ] `GET /metrics` reports request counts and latency on an internal port
+- [x] **T04 done**
+  - [x] Each request logs one JSON line with its status, duration, and trace id
+  - [x] Errors use the shape in spec section 8.1
+  - [x] `GET /metrics` reports request counts and latency on an internal port
 - **Verify:** `go test ./internal/platform/... ./internal/api/...`
 - **Depends on:** T01
 - **Size:** M
