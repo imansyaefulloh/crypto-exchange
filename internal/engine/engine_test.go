@@ -23,11 +23,11 @@ type harness struct {
 var testMarkets = []Market{
 	{
 		Symbol: btc, IndexPrice: 600_000, PriceDecimals: 1, QtyDecimals: 3, MaxQty: 10_000, MaxLeverage: 50, DefaultLeverage: 10,
-		Maintenance: 5_000, MakerFee: 200, TakerFee: 500, LiquidationFee: 5_000,
+		Maintenance: 5_000, MakerFee: 200, TakerFee: 500, LiquidationFee: 5_000, FundingEvery: eightHours,
 	},
 	{
 		Symbol: eth, IndexPrice: 300_000, PriceDecimals: 2, QtyDecimals: 2, MaxQty: 20_000, MaxLeverage: 50, DefaultLeverage: 10,
-		Maintenance: 5_000, MakerFee: 200, TakerFee: 500, LiquidationFee: 5_000,
+		Maintenance: 5_000, MakerFee: 200, TakerFee: 500, LiquidationFee: 5_000, FundingEvery: eightHours,
 	},
 }
 

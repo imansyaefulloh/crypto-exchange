@@ -21,6 +21,9 @@ type Market struct {
 	MakerFee        fixed.PPM
 	TakerFee        fixed.PPM
 	LiquidationFee  fixed.PPM
+	// FundingEvery is the time between two settlements, in milliseconds. Zero
+	// means that there are none.
+	FundingEvery int64
 }
 
 // The same limits hold in every market.
@@ -41,6 +44,11 @@ type market struct {
 	Last fixed.Price `json:"last"`
 	// Trades is the number of trades so far.
 	Trades int64 `json:"trades"`
+	// These two give the average premium since the last settlement.
+	PremiumSum   int64 `json:"premium_sum"`
+	PremiumCount int64 `json:"premium_count"`
+	// FundingAt is the time of the next settlement, in milliseconds since 1970.
+	FundingAt int64 `json:"funding_at"`
 
 	cfg  *Market
 	bids bookSide
@@ -106,6 +114,9 @@ func fee(value fixed.USDT, rate fixed.PPM) fixed.USDT {
 type MarketView struct {
 	Market
 	Index, Mark, Last fixed.Price
+	// FundingRate is the estimate for the settlement at NextFunding.
+	FundingRate fixed.PPM
+	NextFunding int64
 }
 
 // MarketViews returns all markets, sorted by symbol.
@@ -113,7 +124,7 @@ func (e *Engine) MarketViews() []MarketView {
 	views := make([]MarketView, 0, len(e.Markets))
 	for _, symbol := range slices.Sorted(maps.Keys(e.Markets)) {
 		m := e.Markets[symbol]
-		views = append(views, MarketView{Market: *m.cfg, Index: m.Index, Mark: m.Mark, Last: m.Last})
+		views = append(views, MarketView{Market: *m.cfg, Index: m.Index, Mark: m.Mark, Last: m.Last, FundingRate: m.fundingRate(), NextFunding: m.FundingAt})
 	}
 	return views
 }

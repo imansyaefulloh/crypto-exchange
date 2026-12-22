@@ -1135,6 +1135,8 @@ type Event struct {
 	//	*Event_PricesChanged
 	//	*Event_LiquidationChanged
 	//	*Event_TriggerChanged
+	//	*Event_FundingSettled
+	//	*Event_FundingPaid
 	Kind          isEvent_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1276,6 +1278,24 @@ func (x *Event) GetTriggerChanged() *TriggerChanged {
 	return nil
 }
 
+func (x *Event) GetFundingSettled() *FundingSettled {
+	if x != nil {
+		if x, ok := x.Kind.(*Event_FundingSettled); ok {
+			return x.FundingSettled
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetFundingPaid() *FundingPaid {
+	if x != nil {
+		if x, ok := x.Kind.(*Event_FundingPaid); ok {
+			return x.FundingPaid
+		}
+	}
+	return nil
+}
+
 type isEvent_Kind interface {
 	isEvent_Kind()
 }
@@ -1324,6 +1344,14 @@ type Event_TriggerChanged struct {
 	TriggerChanged *TriggerChanged `protobuf:"bytes,11,opt,name=trigger_changed,json=triggerChanged,proto3,oneof"`
 }
 
+type Event_FundingSettled struct {
+	FundingSettled *FundingSettled `protobuf:"bytes,12,opt,name=funding_settled,json=fundingSettled,proto3,oneof"`
+}
+
+type Event_FundingPaid struct {
+	FundingPaid *FundingPaid `protobuf:"bytes,13,opt,name=funding_paid,json=fundingPaid,proto3,oneof"`
+}
+
 func (*Event_CommandRejected) isEvent_Kind() {}
 
 func (*Event_DepositCompleted) isEvent_Kind() {}
@@ -1346,12 +1374,21 @@ func (*Event_LiquidationChanged) isEvent_Kind() {}
 
 func (*Event_TriggerChanged) isEvent_Kind() {}
 
+func (*Event_FundingSettled) isEvent_Kind() {}
+
+func (*Event_FundingPaid) isEvent_Kind() {}
+
 // PricesChanged holds the prices of a market after an index tick.
 type PricesChanged struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	IndexPrice    int64                  `protobuf:"varint,2,opt,name=index_price,json=indexPrice,proto3" json:"index_price,omitempty"`
-	MarkPrice     int64                  `protobuf:"varint,3,opt,name=mark_price,json=markPrice,proto3" json:"mark_price,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Symbol     string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	IndexPrice int64                  `protobuf:"varint,2,opt,name=index_price,json=indexPrice,proto3" json:"index_price,omitempty"`
+	MarkPrice  int64                  `protobuf:"varint,3,opt,name=mark_price,json=markPrice,proto3" json:"mark_price,omitempty"`
+	// The estimate for the next settlement, in millionths. Longs pay when it is
+	// positive.
+	FundingRate int64 `protobuf:"varint,4,opt,name=funding_rate,json=fundingRate,proto3" json:"funding_rate,omitempty"`
+	// Zero when there is no funding.
+	NextFundingMs int64 `protobuf:"varint,5,opt,name=next_funding_ms,json=nextFundingMs,proto3" json:"next_funding_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1403,6 +1440,20 @@ func (x *PricesChanged) GetIndexPrice() int64 {
 func (x *PricesChanged) GetMarkPrice() int64 {
 	if x != nil {
 		return x.MarkPrice
+	}
+	return 0
+}
+
+func (x *PricesChanged) GetFundingRate() int64 {
+	if x != nil {
+		return x.FundingRate
+	}
+	return 0
+}
+
+func (x *PricesChanged) GetNextFundingMs() int64 {
+	if x != nil {
+		return x.NextFundingMs
 	}
 	return 0
 }
@@ -2393,6 +2444,154 @@ func (x *TriggerChanged) GetReason() string {
 	return ""
 }
 
+// FundingSettled says which rate was used for all positions in a market.
+type FundingSettled struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Rate          int64                  `protobuf:"varint,2,opt,name=rate,proto3" json:"rate,omitempty"`
+	MarkPrice     int64                  `protobuf:"varint,3,opt,name=mark_price,json=markPrice,proto3" json:"mark_price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FundingSettled) Reset() {
+	*x = FundingSettled{}
+	mi := &file_exchange_v1_events_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FundingSettled) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FundingSettled) ProtoMessage() {}
+
+func (x *FundingSettled) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FundingSettled.ProtoReflect.Descriptor instead.
+func (*FundingSettled) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *FundingSettled) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *FundingSettled) GetRate() int64 {
+	if x != nil {
+		return x.Rate
+	}
+	return 0
+}
+
+func (x *FundingSettled) GetMarkPrice() int64 {
+	if x != nil {
+		return x.MarkPrice
+	}
+	return 0
+}
+
+// FundingPaid is the part of one user in a settlement.
+type FundingPaid struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Symbol string                 `protobuf:"bytes,2,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	// What the user received, or paid when it is negative.
+	Amount int64 `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	// Negative for a short position.
+	Size          int64 `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
+	Rate          int64 `protobuf:"varint,5,opt,name=rate,proto3" json:"rate,omitempty"`
+	MarkPrice     int64 `protobuf:"varint,6,opt,name=mark_price,json=markPrice,proto3" json:"mark_price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FundingPaid) Reset() {
+	*x = FundingPaid{}
+	mi := &file_exchange_v1_events_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FundingPaid) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FundingPaid) ProtoMessage() {}
+
+func (x *FundingPaid) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_events_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FundingPaid.ProtoReflect.Descriptor instead.
+func (*FundingPaid) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_events_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *FundingPaid) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *FundingPaid) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *FundingPaid) GetAmount() int64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *FundingPaid) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *FundingPaid) GetRate() int64 {
+	if x != nil {
+		return x.Rate
+	}
+	return 0
+}
+
+func (x *FundingPaid) GetMarkPrice() int64 {
+	if x != nil {
+		return x.MarkPrice
+	}
+	return 0
+}
+
 var File_exchange_v1_events_proto protoreflect.FileDescriptor
 
 const file_exchange_v1_events_proto_rawDesc = "" +
@@ -2457,7 +2656,7 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\x06Events\x12%\n" +
 	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x12\x17\n" +
 	"\atime_ms\x18\x02 \x01(\x03R\x06timeMs\x12*\n" +
-	"\x06events\x18\x03 \x03(\v2\x12.exchange.v1.EventR\x06events\"\x91\x06\n" +
+	"\x06events\x18\x03 \x03(\v2\x12.exchange.v1.EventR\x06events\"\x98\a\n" +
 	"\x05Event\x12I\n" +
 	"\x10command_rejected\x18\x01 \x01(\v2\x1c.exchange.v1.CommandRejectedH\x00R\x0fcommandRejected\x12L\n" +
 	"\x11deposit_completed\x18\x02 \x01(\v2\x1d.exchange.v1.DepositCompletedH\x00R\x10depositCompleted\x12F\n" +
@@ -2471,14 +2670,18 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\x0eprices_changed\x18\t \x01(\v2\x1a.exchange.v1.PricesChangedH\x00R\rpricesChanged\x12R\n" +
 	"\x13liquidation_changed\x18\n" +
 	" \x01(\v2\x1f.exchange.v1.LiquidationChangedH\x00R\x12liquidationChanged\x12F\n" +
-	"\x0ftrigger_changed\x18\v \x01(\v2\x1b.exchange.v1.TriggerChangedH\x00R\x0etriggerChangedB\x06\n" +
-	"\x04kind\"g\n" +
+	"\x0ftrigger_changed\x18\v \x01(\v2\x1b.exchange.v1.TriggerChangedH\x00R\x0etriggerChanged\x12F\n" +
+	"\x0ffunding_settled\x18\f \x01(\v2\x1b.exchange.v1.FundingSettledH\x00R\x0efundingSettled\x12=\n" +
+	"\ffunding_paid\x18\r \x01(\v2\x18.exchange.v1.FundingPaidH\x00R\vfundingPaidB\x06\n" +
+	"\x04kind\"\xb2\x01\n" +
 	"\rPricesChanged\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1f\n" +
 	"\vindex_price\x18\x02 \x01(\x03R\n" +
 	"indexPrice\x12\x1d\n" +
 	"\n" +
-	"mark_price\x18\x03 \x01(\x03R\tmarkPrice\"a\n" +
+	"mark_price\x18\x03 \x01(\x03R\tmarkPrice\x12!\n" +
+	"\ffunding_rate\x18\x04 \x01(\x03R\vfundingRate\x12&\n" +
+	"\x0fnext_funding_ms\x18\x05 \x01(\x03R\rnextFundingMs\"a\n" +
 	"\x0fCommandRejected\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1d\n" +
@@ -2569,7 +2772,20 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\x04kind\x18\x04 \x01(\x0e2\x18.exchange.v1.TriggerKindR\x04kind\x12\x14\n" +
 	"\x05price\x18\x05 \x01(\x03R\x05price\x122\n" +
 	"\x06status\x18\x06 \x01(\x0e2\x1a.exchange.v1.TriggerStatusR\x06status\x12\x16\n" +
-	"\x06reason\x18\a \x01(\tR\x06reason*9\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\"[\n" +
+	"\x0eFundingSettled\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
+	"\x04rate\x18\x02 \x01(\x03R\x04rate\x12\x1d\n" +
+	"\n" +
+	"mark_price\x18\x03 \x01(\x03R\tmarkPrice\"\x9d\x01\n" +
+	"\vFundingPaid\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12\x16\n" +
+	"\x06amount\x18\x03 \x01(\x03R\x06amount\x12\x12\n" +
+	"\x04size\x18\x04 \x01(\x03R\x04size\x12\x12\n" +
+	"\x04rate\x18\x05 \x01(\x03R\x04rate\x12\x1d\n" +
+	"\n" +
+	"mark_price\x18\x06 \x01(\x03R\tmarkPrice*9\n" +
 	"\x04Side\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bSIDE_BUY\x10\x01\x12\r\n" +
@@ -2608,7 +2824,7 @@ func file_exchange_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_exchange_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_exchange_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_exchange_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_exchange_v1_events_proto_goTypes = []any{
 	(Side)(0),                  // 0: exchange.v1.Side
 	(OrderType)(0),             // 1: exchange.v1.OrderType
@@ -2641,6 +2857,8 @@ var file_exchange_v1_events_proto_goTypes = []any{
 	(*LeverageChanged)(nil),    // 28: exchange.v1.LeverageChanged
 	(*LiquidationChanged)(nil), // 29: exchange.v1.LiquidationChanged
 	(*TriggerChanged)(nil),     // 30: exchange.v1.TriggerChanged
+	(*FundingSettled)(nil),     // 31: exchange.v1.FundingSettled
+	(*FundingPaid)(nil),        // 32: exchange.v1.FundingPaid
 }
 var file_exchange_v1_events_proto_depIdxs = []int32{
 	11, // 0: exchange.v1.Command.deposit:type_name -> exchange.v1.Deposit
@@ -2668,20 +2886,22 @@ var file_exchange_v1_events_proto_depIdxs = []int32{
 	18, // 22: exchange.v1.Event.prices_changed:type_name -> exchange.v1.PricesChanged
 	29, // 23: exchange.v1.Event.liquidation_changed:type_name -> exchange.v1.LiquidationChanged
 	30, // 24: exchange.v1.Event.trigger_changed:type_name -> exchange.v1.TriggerChanged
-	23, // 25: exchange.v1.MoneyMoved.entries:type_name -> exchange.v1.LedgerEntry
-	0,  // 26: exchange.v1.OrderChanged.side:type_name -> exchange.v1.Side
-	1,  // 27: exchange.v1.OrderChanged.type:type_name -> exchange.v1.OrderType
-	2,  // 28: exchange.v1.OrderChanged.status:type_name -> exchange.v1.OrderStatus
-	0,  // 29: exchange.v1.Trade.taker_side:type_name -> exchange.v1.Side
-	26, // 30: exchange.v1.Trade.maker:type_name -> exchange.v1.Fill
-	26, // 31: exchange.v1.Trade.taker:type_name -> exchange.v1.Fill
-	3,  // 32: exchange.v1.TriggerChanged.kind:type_name -> exchange.v1.TriggerKind
-	4,  // 33: exchange.v1.TriggerChanged.status:type_name -> exchange.v1.TriggerStatus
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	31, // 25: exchange.v1.Event.funding_settled:type_name -> exchange.v1.FundingSettled
+	32, // 26: exchange.v1.Event.funding_paid:type_name -> exchange.v1.FundingPaid
+	23, // 27: exchange.v1.MoneyMoved.entries:type_name -> exchange.v1.LedgerEntry
+	0,  // 28: exchange.v1.OrderChanged.side:type_name -> exchange.v1.Side
+	1,  // 29: exchange.v1.OrderChanged.type:type_name -> exchange.v1.OrderType
+	2,  // 30: exchange.v1.OrderChanged.status:type_name -> exchange.v1.OrderStatus
+	0,  // 31: exchange.v1.Trade.taker_side:type_name -> exchange.v1.Side
+	26, // 32: exchange.v1.Trade.maker:type_name -> exchange.v1.Fill
+	26, // 33: exchange.v1.Trade.taker:type_name -> exchange.v1.Fill
+	3,  // 34: exchange.v1.TriggerChanged.kind:type_name -> exchange.v1.TriggerKind
+	4,  // 35: exchange.v1.TriggerChanged.status:type_name -> exchange.v1.TriggerStatus
+	36, // [36:36] is the sub-list for method output_type
+	36, // [36:36] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_exchange_v1_events_proto_init() }
@@ -2711,6 +2931,8 @@ func file_exchange_v1_events_proto_init() {
 		(*Event_PricesChanged)(nil),
 		(*Event_LiquidationChanged)(nil),
 		(*Event_TriggerChanged)(nil),
+		(*Event_FundingSettled)(nil),
+		(*Event_FundingPaid)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -2718,7 +2940,7 @@ func file_exchange_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_exchange_v1_events_proto_rawDesc), len(file_exchange_v1_events_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   26,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -14,6 +14,9 @@ import (
 //go:embed markets.json
 var source []byte
 
+// eightHours is the usual time between two funding payments, in milliseconds.
+const eightHours = 8 * 60 * 60 * 1000
+
 // Default returns the markets in markets.json. The file is part of the program,
 // so a mistake in it is found by the tests and can't happen on the server.
 func Default() []engine.Market {
@@ -73,6 +76,7 @@ func parse(data []byte) ([]engine.Market, error) {
 			Symbol: f.Symbol, IndexPrice: fixed.Price(price), PriceDecimals: f.PriceDecimals, QtyDecimals: f.QtyDecimals,
 			MaxQty: fixed.Qty(maxQty), MaxLeverage: f.MaxLeverage, DefaultLeverage: f.DefaultLeverage,
 			Maintenance: f.Maintenance, MakerFee: f.MakerFee, TakerFee: f.TakerFee, LiquidationFee: f.LiquidationFee,
+			FundingEvery: eightHours,
 		})
 	}
 	return all, nil

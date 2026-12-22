@@ -125,6 +125,8 @@ message Event {
     PricesChanged prices_changed = 9;
     LiquidationChanged liquidation_changed = 10;
     TriggerChanged trigger_changed = 11;
+    FundingSettled funding_settled = 12;
+    FundingPaid funding_paid = 13;
   }
 }
 
@@ -133,6 +135,11 @@ message PricesChanged {
   string symbol = 1;
   int64 index_price = 2;
   int64 mark_price = 3;
+  // The estimate for the next settlement, in millionths. Longs pay when it is
+  // positive.
+  int64 funding_rate = 4;
+  // Zero when there is no funding.
+  int64 next_funding_ms = 5;
 }
 
 message CommandRejected {
@@ -283,4 +290,23 @@ message TriggerChanged {
   TriggerStatus status = 6;
   // Why it was cancelled.
   string reason = 7;
+}
+
+// FundingSettled says which rate was used for all positions in a market.
+message FundingSettled {
+  string symbol = 1;
+  int64 rate = 2;
+  int64 mark_price = 3;
+}
+
+// FundingPaid is the part of one user in a settlement.
+message FundingPaid {
+  string user_id = 1;
+  string symbol = 2;
+  // What the user received, or paid when it is negative.
+  int64 amount = 3;
+  // Negative for a short position.
+  int64 size = 4;
+  int64 rate = 5;
+  int64 mark_price = 6;
 }

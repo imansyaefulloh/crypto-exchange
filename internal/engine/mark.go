@@ -27,5 +27,5 @@ func (m *market) setIndex(index fixed.Price) {
 	m.Basis += (distance - m.Basis) / basisTicks
 
 	limit := mulFloor(int64(index), int64(basisLimit), fixed.PPMScale)
-	m.Mark = index + fixed.Price(min(max(m.Basis/basisScale, -limit), limit))
+	m.Mark = index + fixed.Price(clamp(m.Basis/basisScale, limit))
 }

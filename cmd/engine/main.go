@@ -20,6 +20,9 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	token := s.Settings.Required("SERVICE_TOKEN")
 	snapshotSeconds := s.Settings.OptionalInt("SNAPSHOT_SECONDS", 60)
 	snapshotDir := s.Settings.Required("SNAPSHOT_DIR")
+	// Local demos use a few minutes. Stop the engine normally before changing it,
+	// so that it doesn't repeat old commands with a new interval.
+	fundingMinutes := s.Settings.OptionalInt("FUNDING_MINUTES", 480)
 	if err := s.Settings.Err(); err != nil {
 		return nil, err
 	}
@@ -33,8 +36,12 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		return nil, err
 	}
 
+	all := markets.Default()
+	for i := range all {
+		all[i].FundingEvery = int64(fundingMinutes) * time.Minute.Milliseconds()
+	}
 	r := runner.New(runner.Config{
-		Brokers: brokers, Topics: topics, Markets: markets.Default(),
+		Brokers: brokers, Topics: topics, Markets: all,
 		Store: runner.Store{Dir: snapshotDir}, SnapshotEvery: time.Duration(snapshotSeconds) * time.Second,
 		Log: s.Log, Tracer: s.Tracer,
 	})

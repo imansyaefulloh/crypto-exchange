@@ -1075,10 +1075,10 @@ Module: `funding` · Tag: `slice-17-funding`
 
 Sample the premium and apply the formula in spec section 4.7.
 
-- [ ] **T72 done**
-  - [ ] Positive, negative, and capped rates match hand-calculated values
-  - [ ] An empty side of the book counts as a zero sample
-  - [ ] The running average survives a snapshot
+- [x] **T72 done**
+  - [x] Positive, negative, and capped rates match hand-calculated values
+  - [x] An empty side of the book counts as a zero sample
+  - [x] The running average survives a snapshot
 - **Verify:** `go test ./internal/engine`
 - **Depends on:** T63
 - **Size:** S

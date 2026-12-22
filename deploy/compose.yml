@@ -130,6 +130,8 @@ services:
       METRICS_ADDR: ":9100"
       GRPC_ADDR: ":9000"
       SNAPSHOT_DIR: /var/lib/exchange
+      # Try 2 to see funding payments without waiting for 8 hours.
+      FUNDING_MINUTES: ${FUNDING_MINUTES:-480}
       SERVICE_TOKEN: *service-token
       KAFKA_BROKERS: kafka:9092
     volumes:
