@@ -392,14 +392,14 @@ Continue from the latest snapshot, following spec section 3.3.
 
 Kill each service at random points while deposits are being processed.
 
-- [ ] **T27 done**
-  - [ ] The final state equals an uninterrupted run
-  - [ ] Every accepted deposit has exactly one ledger transaction
-  - [ ] The test prints its random seed so that a failure can be repeated
+- [x] **T27 done**
+  - [x] The final state equals an uninterrupted run
+  - [x] Every accepted deposit has exactly one ledger transaction
+  - [x] The test prints its random seed so that a failure can be repeated
 - **Verify:** `make test-crash`
 - **Depends on:** T26, T22
 - **Size:** S
-- **Files:** `internal/worker/crash_integration_test.go`, `internal/testkit/containers.go`, `Makefile`
+- **Files:** `internal/crashtest/crash_integration_test.go`, `Makefile`
 
 ### T28: Compare engine and ledger balances
 

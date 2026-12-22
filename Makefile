@@ -18,7 +18,7 @@ DATABASE_URL ?= postgres://exchange_app:local-only@127.0.0.1:5432/exchange?sslmo
 COMPOSE := docker compose -f deploy/compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help generate dev down migrate run test test-integration test-e2e lint lint-code lint-vulns lint-web build
+.PHONY: help generate dev down migrate run test test-integration test-crash test-e2e lint lint-code lint-vulns lint-web build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -49,6 +49,11 @@ test: ## Run the unit tests, with the race detector for Go
 
 test-integration: ## Run all tests, including those that need Docker
 	go test -race -tags=integration ./...
+
+CRASH_RUNS ?= 1
+
+test-crash: ## Kill the engine and the worker at random moments (repeat: CRASH_RUNS=20)
+	go test -tags=integration ./internal/crashtest -run Crash -count=$(CRASH_RUNS) -v -timeout 30m
 
 test-e2e: dev ## Start everything and test it in a real browser
 	npm --prefix web run test:e2e

@@ -19,8 +19,11 @@ type Topics struct {
 	Events   string // what the engine decided
 }
 
-// DefaultTopics are the names used outside tests.
-var DefaultTopics = Topics{Commands: "exchange.commands", Events: "exchange.events"}
+// NewTopics returns the names of the topics. Tests use a prefix to keep their
+// messages apart; it is empty otherwise.
+func NewTopics(prefix string) Topics {
+	return Topics{Commands: prefix + "exchange.commands", Events: prefix + "exchange.events"}
+}
 
 // NewKafka returns a client for a comma-separated list of brokers. The caller
 // must close it.

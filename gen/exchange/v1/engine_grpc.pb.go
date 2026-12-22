@@ -19,7 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EngineQueryService_GetAccount_FullMethodName = "/exchange.v1.EngineQueryService/GetAccount"
+	EngineQueryService_GetAccount_FullMethodName  = "/exchange.v1.EngineQueryService/GetAccount"
+	EngineQueryService_GetBalances_FullMethodName = "/exchange.v1.EngineQueryService/GetBalances"
 )
 
 // EngineQueryServiceClient is the client API for EngineQueryService service.
@@ -30,6 +31,8 @@ const (
 // change anything: every change goes through Kafka, or a replay would miss it.
 type EngineQueryServiceClient interface {
 	GetAccount(ctx context.Context, in *GetAccountRequest, opts ...grpc.CallOption) (*GetAccountResponse, error)
+	// GetBalances returns what every ledger account should contain.
+	GetBalances(ctx context.Context, in *GetBalancesRequest, opts ...grpc.CallOption) (*GetBalancesResponse, error)
 }
 
 type engineQueryServiceClient struct {
@@ -50,6 +53,16 @@ func (c *engineQueryServiceClient) GetAccount(ctx context.Context, in *GetAccoun
 	return out, nil
 }
 
+func (c *engineQueryServiceClient) GetBalances(ctx context.Context, in *GetBalancesRequest, opts ...grpc.CallOption) (*GetBalancesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBalancesResponse)
+	err := c.cc.Invoke(ctx, EngineQueryService_GetBalances_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // EngineQueryServiceServer is the server API for EngineQueryService service.
 // All implementations must embed UnimplementedEngineQueryServiceServer
 // for forward compatibility.
@@ -58,6 +71,8 @@ func (c *engineQueryServiceClient) GetAccount(ctx context.Context, in *GetAccoun
 // change anything: every change goes through Kafka, or a replay would miss it.
 type EngineQueryServiceServer interface {
 	GetAccount(context.Context, *GetAccountRequest) (*GetAccountResponse, error)
+	// GetBalances returns what every ledger account should contain.
+	GetBalances(context.Context, *GetBalancesRequest) (*GetBalancesResponse, error)
 	mustEmbedUnimplementedEngineQueryServiceServer()
 }
 
@@ -70,6 +85,9 @@ type UnimplementedEngineQueryServiceServer struct{}
 
 func (UnimplementedEngineQueryServiceServer) GetAccount(context.Context, *GetAccountRequest) (*GetAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAccount not implemented")
+}
+func (UnimplementedEngineQueryServiceServer) GetBalances(context.Context, *GetBalancesRequest) (*GetBalancesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBalances not implemented")
 }
 func (UnimplementedEngineQueryServiceServer) mustEmbedUnimplementedEngineQueryServiceServer() {}
 func (UnimplementedEngineQueryServiceServer) testEmbeddedByValue()                            {}
@@ -110,6 +128,24 @@ func _EngineQueryService_GetAccount_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineQueryService_GetBalances_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBalancesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineQueryServiceServer).GetBalances(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineQueryService_GetBalances_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineQueryServiceServer).GetBalances(ctx, req.(*GetBalancesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // EngineQueryService_ServiceDesc is the grpc.ServiceDesc for EngineQueryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -120,6 +156,10 @@ var EngineQueryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetAccount",
 			Handler:    _EngineQueryService_GetAccount_Handler,
+		},
+		{
+			MethodName: "GetBalances",
+			Handler:    _EngineQueryService_GetBalances_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -74,8 +74,7 @@ func Kafka(t *testing.T) (broker string, topics platform.Topics) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := topicCount.Add(1)
-	topics = platform.Topics{Commands: fmt.Sprintf("commands-%d", n), Events: fmt.Sprintf("events-%d", n)}
+	topics = platform.NewTopics(fmt.Sprintf("test%d.", topicCount.Add(1)))
 	client, err := platform.NewKafka(broker)
 	if err != nil {
 		t.Fatal(err)

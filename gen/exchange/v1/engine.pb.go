@@ -126,20 +126,114 @@ func (x *GetAccountResponse) GetInOrders() int64 {
 	return 0
 }
 
+type GetBalancesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBalancesRequest) Reset() {
+	*x = GetBalancesRequest{}
+	mi := &file_exchange_v1_engine_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBalancesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBalancesRequest) ProtoMessage() {}
+
+func (x *GetBalancesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_engine_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBalancesRequest.ProtoReflect.Descriptor instead.
+func (*GetBalancesRequest) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_engine_proto_rawDescGZIP(), []int{2}
+}
+
+type GetBalancesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CommandOffset int64                  `protobuf:"varint,1,opt,name=command_offset,json=commandOffset,proto3" json:"command_offset,omitempty"`
+	// Sorted by account. Empty accounts are left out.
+	Balances      []*LedgerEntry `protobuf:"bytes,2,rep,name=balances,proto3" json:"balances,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBalancesResponse) Reset() {
+	*x = GetBalancesResponse{}
+	mi := &file_exchange_v1_engine_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBalancesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBalancesResponse) ProtoMessage() {}
+
+func (x *GetBalancesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_exchange_v1_engine_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBalancesResponse.ProtoReflect.Descriptor instead.
+func (*GetBalancesResponse) Descriptor() ([]byte, []int) {
+	return file_exchange_v1_engine_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetBalancesResponse) GetCommandOffset() int64 {
+	if x != nil {
+		return x.CommandOffset
+	}
+	return 0
+}
+
+func (x *GetBalancesResponse) GetBalances() []*LedgerEntry {
+	if x != nil {
+		return x.Balances
+	}
+	return nil
+}
+
 var File_exchange_v1_engine_proto protoreflect.FileDescriptor
 
 const file_exchange_v1_engine_proto_rawDesc = "" +
 	"\n" +
-	"\x18exchange/v1/engine.proto\x12\vexchange.v1\",\n" +
+	"\x18exchange/v1/engine.proto\x12\vexchange.v1\x1a\x18exchange/v1/events.proto\",\n" +
 	"\x11GetAccountRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"v\n" +
 	"\x12GetAccountResponse\x12%\n" +
 	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x12\x1c\n" +
 	"\tavailable\x18\x02 \x01(\x03R\tavailable\x12\x1b\n" +
-	"\tin_orders\x18\x03 \x01(\x03R\binOrders2c\n" +
+	"\tin_orders\x18\x03 \x01(\x03R\binOrders\"\x14\n" +
+	"\x12GetBalancesRequest\"r\n" +
+	"\x13GetBalancesResponse\x12%\n" +
+	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x124\n" +
+	"\bbalances\x18\x02 \x03(\v2\x18.exchange.v1.LedgerEntryR\bbalances2\xb5\x01\n" +
 	"\x12EngineQueryService\x12M\n" +
 	"\n" +
-	"GetAccount\x12\x1e.exchange.v1.GetAccountRequest\x1a\x1f.exchange.v1.GetAccountResponseB,Z*crypto-exchange/gen/exchange/v1;exchangev1b\x06proto3"
+	"GetAccount\x12\x1e.exchange.v1.GetAccountRequest\x1a\x1f.exchange.v1.GetAccountResponse\x12P\n" +
+	"\vGetBalances\x12\x1f.exchange.v1.GetBalancesRequest\x1a .exchange.v1.GetBalancesResponseB,Z*crypto-exchange/gen/exchange/v1;exchangev1b\x06proto3"
 
 var (
 	file_exchange_v1_engine_proto_rawDescOnce sync.Once
@@ -153,19 +247,25 @@ func file_exchange_v1_engine_proto_rawDescGZIP() []byte {
 	return file_exchange_v1_engine_proto_rawDescData
 }
 
-var file_exchange_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_exchange_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_exchange_v1_engine_proto_goTypes = []any{
-	(*GetAccountRequest)(nil),  // 0: exchange.v1.GetAccountRequest
-	(*GetAccountResponse)(nil), // 1: exchange.v1.GetAccountResponse
+	(*GetAccountRequest)(nil),   // 0: exchange.v1.GetAccountRequest
+	(*GetAccountResponse)(nil),  // 1: exchange.v1.GetAccountResponse
+	(*GetBalancesRequest)(nil),  // 2: exchange.v1.GetBalancesRequest
+	(*GetBalancesResponse)(nil), // 3: exchange.v1.GetBalancesResponse
+	(*LedgerEntry)(nil),         // 4: exchange.v1.LedgerEntry
 }
 var file_exchange_v1_engine_proto_depIdxs = []int32{
-	0, // 0: exchange.v1.EngineQueryService.GetAccount:input_type -> exchange.v1.GetAccountRequest
-	1, // 1: exchange.v1.EngineQueryService.GetAccount:output_type -> exchange.v1.GetAccountResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	4, // 0: exchange.v1.GetBalancesResponse.balances:type_name -> exchange.v1.LedgerEntry
+	0, // 1: exchange.v1.EngineQueryService.GetAccount:input_type -> exchange.v1.GetAccountRequest
+	2, // 2: exchange.v1.EngineQueryService.GetBalances:input_type -> exchange.v1.GetBalancesRequest
+	1, // 3: exchange.v1.EngineQueryService.GetAccount:output_type -> exchange.v1.GetAccountResponse
+	3, // 4: exchange.v1.EngineQueryService.GetBalances:output_type -> exchange.v1.GetBalancesResponse
+	3, // [3:5] is the sub-list for method output_type
+	1, // [1:3] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_exchange_v1_engine_proto_init() }
@@ -173,13 +273,14 @@ func file_exchange_v1_engine_proto_init() {
 	if File_exchange_v1_engine_proto != nil {
 		return
 	}
+	file_exchange_v1_events_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_exchange_v1_engine_proto_rawDesc), len(file_exchange_v1_engine_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

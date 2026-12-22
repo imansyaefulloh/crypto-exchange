@@ -14,8 +14,10 @@ func main() { platform.Main("engine", run) }
 
 func run(ctx context.Context, s *platform.Service) (func(), error) {
 	brokers := s.Settings.Required("KAFKA_BROKERS")
+	topics := platform.NewTopics(s.Settings.Optional("TOPIC_PREFIX"))
 	grpcAddr := s.Settings.Addr("GRPC_ADDR")
 	token := s.Settings.Required("SERVICE_TOKEN")
+	snapshotSeconds := s.Settings.OptionalInt("SNAPSHOT_SECONDS", 60)
 	snapshotDir := s.Settings.Required("SNAPSHOT_DIR")
 	if err := s.Settings.Err(); err != nil {
 		return nil, err
@@ -26,13 +28,13 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		return nil, err
 	}
 	defer client.Close()
-	if err := platform.EnsureTopics(ctx, client, platform.DefaultTopics); err != nil {
+	if err := platform.EnsureTopics(ctx, client, topics); err != nil {
 		return nil, err
 	}
 
 	r := runner.New(runner.Config{
-		Brokers: brokers, Topics: platform.DefaultTopics,
-		Store: runner.Store{Dir: snapshotDir}, SnapshotEvery: time.Minute,
+		Brokers: brokers, Topics: topics,
+		Store: runner.Store{Dir: snapshotDir}, SnapshotEvery: time.Duration(snapshotSeconds) * time.Second,
 		Log: s.Log, Tracer: s.Tracer,
 	})
 	srv := platform.NewGRPCServer(token)

@@ -42,3 +42,15 @@ func (s QueryServer) GetAccount(ctx context.Context, req *exchangev1.GetAccountR
 	}
 	return resp, nil
 }
+
+// GetBalances returns what every ledger account should contain.
+func (s QueryServer) GetBalances(ctx context.Context, _ *exchangev1.GetBalancesRequest) (*exchangev1.GetBalancesResponse, error) {
+	resp := &exchangev1.GetBalancesResponse{}
+	err := s.Runner.Query(ctx, func(e *engine.Engine) {
+		resp.CommandOffset, resp.Balances = e.Offset(), e.Balances()
+	})
+	if err != nil {
+		return nil, status.FromContextError(err).Err()
+	}
+	return resp, nil
+}

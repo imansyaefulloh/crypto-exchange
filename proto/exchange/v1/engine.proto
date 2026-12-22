@@ -2,12 +2,16 @@ syntax = "proto3";
 
 package exchange.v1;
 
+import "exchange/v1/events.proto";
+
 option go_package = "crypto-exchange/gen/exchange/v1;exchangev1";
 
 // EngineQueryService answers questions about the engine's memory. It can't
 // change anything: every change goes through Kafka, or a replay would miss it.
 service EngineQueryService {
   rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  // GetBalances returns what every ledger account should contain.
+  rpc GetBalances(GetBalancesRequest) returns (GetBalancesResponse);
 }
 
 message GetAccountRequest {
@@ -19,4 +23,12 @@ message GetAccountResponse {
   int64 command_offset = 1;
   int64 available = 2;
   int64 in_orders = 3;
+}
+
+message GetBalancesRequest {}
+
+message GetBalancesResponse {
+  int64 command_offset = 1;
+  // Sorted by account. Empty accounts are left out.
+  repeated LedgerEntry balances = 2;
 }

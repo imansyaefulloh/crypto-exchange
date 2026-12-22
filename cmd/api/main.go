@@ -24,6 +24,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	addr := s.Settings.Addr("HTTP_ADDR")
 	databaseURL := s.Settings.Required("DATABASE_URL")
 	brokers := s.Settings.Required("KAFKA_BROKERS")
+	topics := platform.NewTopics(s.Settings.Optional("TOPIC_PREFIX"))
 	engineAddr := s.Settings.Addr("ENGINE_ADDR")
 	token := s.Settings.Required("SERVICE_TOKEN")
 	redisAddr := s.Settings.Addr("REDIS_ADDR")
@@ -52,7 +53,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	publish := func(ctx context.Context, cmd *exchangev1.Command) error {
 		ctx, cancel := context.WithTimeout(ctx, publishTimeout)
 		defer cancel()
-		return platform.Publish(ctx, kafka, platform.DefaultTopics.Commands, cmd)
+		return platform.Publish(ctx, kafka, topics.Commands, cmd)
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	s.ServeHTTP(ctx, addr, api.NewHandler(api.Deps{

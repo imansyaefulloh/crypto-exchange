@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
@@ -44,6 +46,23 @@ func (e *Engine) Account(userID string) AccountView {
 		return AccountView{}
 	}
 	return AccountView(*a)
+}
+
+// Balances returns what every ledger account should contain now, sorted by
+// name. The worker compares it with the real ledger.
+func (e *Engine) Balances() []*exchangev1.LedgerEntry {
+	balances := map[string]fixed.USDT{}
+	maps.Copy(balances, e.House)
+	for userID, a := range e.Accounts {
+		balances[ledgerWallet(userID)] = a.Available + a.InOrders
+	}
+	entries := make([]*exchangev1.LedgerEntry, 0, len(balances))
+	for _, name := range slices.Sorted(maps.Keys(balances)) {
+		if balances[name] != 0 {
+			entries = append(entries, &exchangev1.LedgerEntry{Account: name, Amount: int64(balances[name])})
+		}
+	}
+	return entries
 }
 
 func (e *Engine) emitAccount(userID string, a *account) {
