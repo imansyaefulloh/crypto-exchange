@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+// The messages that travel through Kafka. Old messages stay in Kafka for days,
+// so never change the number or meaning of a field: add a new one instead.
+package exchange.v1;
+
+option go_package = "crypto-exchange/gen/exchange/v1;exchangev1";
+
+// Command asks the engine to do something. The engine may refuse.
+message Command {
+  // Who asks. Empty for commands from the system itself.
+  string user_id = 1;
+  oneof action {
+    Deposit deposit = 2;
+  }
+}
+
+message Deposit {
+  string deposit_id = 1;
+  // Money is always in millionths of a USDT.
+  int64 amount = 2;
+}
+
+// Events holds everything that one command caused, in order.
+message Events {
+  // Position of the command in its Kafka topic. Consumers use it to skip
+  // records they have already handled.
+  int64 command_offset = 1;
+  // When the command was accepted, in milliseconds since 1970.
+  int64 time_ms = 2;
+  repeated Event events = 3;
+}
+
+message Event {
+  oneof kind {
+    CommandRejected command_rejected = 1;
+    DepositCompleted deposit_completed = 2;
+    AccountChanged account_changed = 3;
+    MoneyMoved money_moved = 4;
+  }
+}
+
+message CommandRejected {
+  string user_id = 1;
+  string reason = 2;
+  // The id of the refused deposit or order.
+  string request_id = 3;
+}
+
+message DepositCompleted {
+  string deposit_id = 1;
+  string user_id = 2;
+  int64 amount = 3;
+}
+
+// AccountChanged holds the new values, not the difference.
+message AccountChanged {
+  string user_id = 1;
+  // Money the user can use now.
+  int64 available = 2;
+  // Money reserved for open orders.
+  int64 in_orders = 3;
+}
+
+// MoneyMoved is one ledger transaction. Its entries always add up to zero.
+message MoneyMoved {
+  string reason = 1;
+  repeated LedgerEntry entries = 2;
+}
+
+message LedgerEntry {
+  string account = 1;
+  int64 amount = 2;
+}

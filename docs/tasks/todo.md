@@ -256,14 +256,14 @@ Add the price, quantity, and money types from spec section 4.2.
 
 Run one Kafka broker, create both topics, and add shared producer and consumer code.
 
-- [ ] **T17 done**
-  - [ ] Topics match spec section 3.4, including broker timestamps
-  - [ ] A Protobuf message makes the round trip with its trace context in the headers
-  - [ ] Generated code is up to date, and CI checks this
+- [x] **T17 done**
+  - [x] Topics match spec section 3.4, including broker timestamps
+  - [x] A Protobuf message makes the round trip with its trace context in the headers
+  - [x] Generated code is up to date, and CI checks this
 - **Verify:** `make generate && go test -tags=integration ./internal/platform/...`
 - **Depends on:** T02, T04
 - **Size:** M
-- **Files:** `proto/exchange/v1/events.proto`, `buf.gen.yaml`, `internal/platform/kafka.go`, `deploy/kafka-topics.sh`, `deploy/compose.yml`
+- **Files:** `proto/exchange/v1/events.proto`, `buf.gen.yaml`, `internal/platform/kafka.go` (also creates the topics), `deploy/compose.yml`
 
 ### T18: Apply deposits in the engine core
 

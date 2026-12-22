@@ -1,6 +1,6 @@
 //go:build integration
 
-package platform
+package platform_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
+	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/testkit"
 )
 
@@ -26,7 +27,7 @@ func TestOpenPostgres_PingFollowsTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pool, err := OpenPostgres(ctx, url)
+	pool, err := platform.OpenPostgres(ctx, url)
 	if err != nil {
 		t.Fatalf("OpenPostgres() error = %v", err)
 	}

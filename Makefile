@@ -3,6 +3,7 @@
 # Pinned here, so every machine and CI use the same versions. "go run" downloads
 # and caches them, so nothing has to be installed first.
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+BUF           := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
 SQLC          := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 GOOSE         := go run github.com/pressly/goose/v3/cmd/goose@v3.30.2
 GOVULNCHECK   := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
@@ -22,6 +23,8 @@ help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 generate: ## Rebuild the code in gen/ after changing a query or message
+	$(BUF) lint
+	$(BUF) generate
 	$(SQLC) generate
 
 dev: ## Start everything, then open http://localhost:3000 (other port: make dev API_PORT=18080)
