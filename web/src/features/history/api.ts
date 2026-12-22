@@ -16,6 +16,25 @@ export interface Fill {
   created_at: string
 }
 
+export interface Liquidation {
+  id: string
+  symbol: string
+  side: 'long' | 'short'
+  quantity: string
+  entry_price: string
+  margin: string
+  mark_price: string
+  closed: string
+  close_price: string | null
+  realized_pnl: string
+  /** What the insurance fund had to pay. */
+  insured: string
+  fee: string
+  returned: string
+  finished: boolean
+  created_at: string
+}
+
 function usePages<T>(name: string) {
   return useInfiniteQuery({
     queryKey: ['history', name],
@@ -27,4 +46,5 @@ function usePages<T>(name: string) {
 }
 
 export const useOrderHistory = () => usePages<Order>('orders')
+export const useLiquidationHistory = () => usePages<Liquidation>('liquidations')
 export const useFillHistory = () => usePages<Fill>('fills')

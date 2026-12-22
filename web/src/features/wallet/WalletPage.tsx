@@ -3,7 +3,7 @@ import { formatTime, formatUsdt } from '../../lib/format'
 import { useBalance, useLedger } from './api'
 import { DepositForm } from './DepositForm'
 
-const REASONS: Record<string, string> = { deposit: 'Deposit', trade: 'Trade' }
+const REASONS: Record<string, string> = { deposit: 'Deposit', trade: 'Trade', liquidation: 'Liquidation' }
 
 export function WalletPage() {
   const balance = useBalance()

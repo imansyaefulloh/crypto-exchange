@@ -7,6 +7,8 @@ const REASONS: Record<string, string> = {
   reduce_only: 'A reduce-only order can only make your position smaller, and there was nothing (left) to reduce.',
   no_liquidity: 'Nobody offered a price within 1% of the mark price. Try again later or place a limit order.',
   self_trade: 'The rest was cancelled, because it would have met your own order.',
+  liquidation: 'Your position was liquidated.',
+  liquidation_in_progress: 'Your position in this market is being liquidated. Wait until that is done.',
   cancelled_by_user: 'You cancelled this order.',
   invalid_quantity: 'The quantity is too small or too large for this market.',
   invalid_price: 'This price is not valid in this market.',

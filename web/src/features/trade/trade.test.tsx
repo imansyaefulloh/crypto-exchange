@@ -6,7 +6,7 @@ import { FakeSocket } from '../../test/socket'
 
 const market = {
   symbol: 'BTCUSDT-PERP', price_decimals: 1, quantity_decimals: 3, max_quantity: '10.000', max_leverage: 50, default_leverage: 10,
-  maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null,
+  maintenance_rate: '0.005000',  maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null,
 }
 const order = {
   id: 'o1', symbol: 'BTCUSDT-PERP', side: 'buy', type: 'limit', price: '59000.0', quantity: '0.100', filled: '0.000',
@@ -114,8 +114,8 @@ test('positions show the side, the values, and the liquidation price', async () 
   renderAt('/trade/BTCUSDT-PERP')
 
   const rows = within(await screen.findByRole('region', { name: 'Positions' }))
-  expect((await rows.findByText('Long 10x')).closest('tr')).toHaveTextContent('60,000.059,000.054,271.3600.00 USDT-100.00 USDTClose')
-  expect(rows.getByText('Short 10x').closest('tr')).toHaveTextContent('None600.00 USDT+5.00 USDTClose')
+  expect((await rows.findByText('Long 10x')).closest('tr')).toHaveTextContent('60,000.059,000.054,271.3600.00 USDT5%-100.00 USDTClose')
+  expect(rows.getByText('Short 10x').closest('tr')).toHaveTextContent('None600.00 USDT4%+5.00 USDTClose')
 })
 
 test('a market order shows its worst cost and what happened', async () => {

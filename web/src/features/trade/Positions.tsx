@@ -2,11 +2,13 @@ import { ErrorMessage } from '../../components/form'
 import { Pnl, Table } from '../../components/table'
 import { formatDecimal, formatUsdt } from '../../lib/format'
 import { useBalance } from '../wallet/api'
-import { usePlaceOrder, type PlacedOrder } from './api'
+import { useMarkets, usePlaceOrder, type PlacedOrder } from './api'
+import { marginRatio } from './risk'
 
 export function Positions({ onPlaced }: { onPlaced: (order: PlacedOrder) => void }) {
   const { place, isPending, error } = usePlaceOrder(onPlaced)
   const account = useBalance()
+  const markets = useMarkets()
   const positions = account.data?.positions ?? []
   return (
     <section aria-label="Positions" className="rounded-lg border border-line bg-panel p-4 text-sm">
@@ -14,7 +16,7 @@ export function Positions({ onPlaced }: { onPlaced: (order: PlacedOrder) => void
       <ErrorMessage error={(account.error ?? error)?.message} />
       {account.isSuccess && positions.length === 0 && <p className="text-muted">You have no open positions.</p>}
       {positions.length > 0 && (
-        <Table columns={['Market', 'Side', 'Quantity', 'Entry price', 'Mark price', 'Liquidation price', 'Margin', 'Unrealized PnL', '']}>
+        <Table columns={['Market', 'Side', 'Quantity', 'Entry price', 'Mark price', 'Liquidation price', 'Margin', 'Margin ratio', 'Unrealized PnL', '']}>
           {positions.map((p) => (
             <tr key={p.symbol}>
               <td>{p.symbol}</td>
@@ -26,6 +28,9 @@ export function Positions({ onPlaced }: { onPlaced: (order: PlacedOrder) => void
               <td>{formatDecimal(p.mark_price, 1)}</td>
               <td>{p.liquidation_price ? formatDecimal(p.liquidation_price, 1) : 'None'}</td>
               <td>{formatUsdt(p.margin)}</td>
+              <td>
+                <Risk ratio={marginRatio(p, markets.data?.find((m) => m.symbol === p.symbol)?.maintenance_rate ?? '0')} />
+              </td>
               <td>
                 <Pnl value={p.unrealized_pnl}>{formatUsdt(p.unrealized_pnl)}</Pnl>
               </td>
@@ -48,5 +53,15 @@ export function Positions({ onPlaced }: { onPlaced: (order: PlacedOrder) => void
         </Table>
       )}
     </section>
+  )
+}
+
+/** At 100%, the position is liquidated. */
+function Risk({ ratio }: { ratio: number }) {
+  const danger = ratio >= 50
+  return (
+    <span className={danger ? 'font-semibold text-sell' : ''}>
+      {Math.floor(ratio)}%{danger && ' · Close to liquidation'}
+    </span>
   )
 }

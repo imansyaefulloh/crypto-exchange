@@ -1,6 +1,7 @@
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { use, useEffect, useState } from 'react'
 import { LiveContext, useChannel, useIsLive } from '../../lib/liveContext'
+import type { Liquidation } from '../history/api'
 import type { Balance } from '../wallet/api'
 import { MAX_TRADES, type Book, type LiveOrders, type Market, type Order, type Trade } from './api'
 
@@ -32,7 +33,7 @@ export function useLiveMarket(symbol: string) {
   })
 }
 
-type AccountNews = { type: 'account'; account: Balance } | { type: 'order'; order: Order } | { type: 'fill' }
+type AccountNews = { type: 'account'; account: Balance } | { type: 'order'; order: Order } | { type: 'fill' } | { type: 'liquidation'; liquidation: Liquidation }
 
 /** Keeps the balances, positions, and orders of the logged-in user fresh. */
 export function LiveAccount() {
@@ -44,7 +45,8 @@ export function LiveAccount() {
     if (news.type === 'order') {
       queryClient.setQueryData<LiveOrders>(['orders', 'live'], (old = {}) => addOrder(old, news.order))
     }
-    if (news.type === 'fill') void queryClient.invalidateQueries({ queryKey: ['history'] })
+    if (news.type === 'liquidation') queryClient.setQueryData(['liquidation', 'latest'], news.liquidation)
+    if (news.type === 'fill' || news.type === 'liquidation') void queryClient.invalidateQueries({ queryKey: ['history'] })
   })
   // We may have missed the end of an order, so what we know no longer counts.
   useEffect(

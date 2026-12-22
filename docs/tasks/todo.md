@@ -978,10 +978,10 @@ Record each liquidation, its fee, and any insurance fund payment.
 
 Warn about risk and explain a liquidation after it happens.
 
-- [ ] **T66 done**
-  - [ ] The liquidation price and margin health update live
-  - [ ] A liquidated user gets a notice with the price, loss, and fee
-  - [ ] History shows the same amounts as the ledger
+- [x] **T66 done**
+  - [x] The liquidation price and margin health update live
+  - [x] A liquidated user gets a notice with the price, loss, and fee
+  - [x] History shows the same amounts as the ledger
 - **Verify:** `npm --prefix web test -- --run`; then crash the price with a 10x long open
 - **Depends on:** T65, T62, T49
 - **Size:** S

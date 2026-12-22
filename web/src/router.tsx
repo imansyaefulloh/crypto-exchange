@@ -10,6 +10,7 @@ import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { useLogout, useSession } from './features/auth/useSession'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { HistoryPage } from './features/history/HistoryPage'
+import { LiquidationNotice } from './features/trade/LiquidationNotice'
 import { TradePage } from './features/trade/TradePage'
 import { WalletPage } from './features/wallet/WalletPage'
 import { LiveProvider } from './lib/LiveProvider'
@@ -65,6 +66,7 @@ function Layout() {
         <Navigation />
       </header>
       <main className="px-4 pb-10">
+        <LiquidationNotice />
         <Outlet />
       </main>
     </>

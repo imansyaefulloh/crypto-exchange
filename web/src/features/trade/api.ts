@@ -10,6 +10,7 @@ export interface Market {
   max_quantity: string
   max_leverage: number
   default_leverage: number
+  maintenance_rate: string
   maker_fee: string
   taker_fee: string
   index_price: string

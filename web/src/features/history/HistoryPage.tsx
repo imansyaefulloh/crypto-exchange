@@ -2,9 +2,13 @@ import { NavLink, Navigate, useParams } from 'react-router'
 import { PagedTable, Pnl, SideLabel } from '../../components/table'
 import { formatDecimal, formatTime, formatUsdt } from '../../lib/format'
 import { explainReason } from '../trade/reasons'
-import { useFillHistory, useOrderHistory } from './api'
+import { useFillHistory, useLiquidationHistory, useOrderHistory } from './api'
 
-const LISTS = { orders: { title: 'Orders', List: Orders }, fills: { title: 'Fills', List: Fills } }
+const LISTS = {
+  orders: { title: 'Orders', List: Orders },
+  fills: { title: 'Fills', List: Fills },
+  liquidations: { title: 'Liquidations', List: Liquidations },
+}
 
 export function HistoryPage() {
   const { list = '' } = useParams()
@@ -92,6 +96,37 @@ function Fills() {
           <td>
             <Pnl value={f.realized_pnl}>{formatUsdt(f.realized_pnl)}</Pnl>
           </td>
+        </tr>
+      ))}
+    />
+  )
+}
+
+function Liquidations() {
+  const query = useLiquidationHistory()
+  const liquidations = query.data?.pages.flatMap((page) => page.items) ?? []
+  return (
+    <PagedTable
+      query={query}
+      empty="None of your positions has been liquidated."
+      columns={['Time', 'Market', 'Position', 'Entry price', 'Mark price', 'Closed at', 'Margin', 'Loss', 'Paid by the fund', 'Fee', 'Returned']}
+      rows={liquidations.map((l) => (
+        <tr key={l.id}>
+          <td>{formatTime(l.created_at)}</td>
+          <td>{l.symbol}</td>
+          <td className={l.side === 'long' ? 'text-buy' : 'text-sell'}>
+            {l.side === 'long' ? 'Long' : 'Short'} {formatDecimal(l.quantity, 0)}
+          </td>
+          <td>{formatDecimal(l.entry_price, 1)}</td>
+          <td>{formatDecimal(l.mark_price, 1)}</td>
+          <td>{l.finished && l.close_price ? formatDecimal(l.close_price, 1) : 'In progress'}</td>
+          <td>{formatUsdt(l.margin)}</td>
+          <td>
+            <Pnl value={l.realized_pnl}>{formatUsdt(l.realized_pnl)}</Pnl>
+          </td>
+          <td>{formatUsdt(l.insured)}</td>
+          <td>{formatUsdt(l.fee)}</td>
+          <td>{formatUsdt(l.returned)}</td>
         </tr>
       ))}
     />
