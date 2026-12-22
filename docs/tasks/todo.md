@@ -6,7 +6,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC.md](../SPEC.md)
 
 - **Size:** S is up to 3 main files. M is 4 or 5 files, or a harder change in fewer files. File lists are estimates.
 - **Every task must also** pass `make lint` and `make test`, and be committed in the lesson format from spec section 13.
-- **At a checkpoint,** stop and wait for the owner's review.
+- **At a checkpoint,** run its checks and continue. On 2026-12-22 the owner asked for the work to go on without stopping, so items that only the owner can confirm stay unchecked.
 
 ## Slice 01: Running skeleton
 
@@ -44,10 +44,10 @@ Add PostgreSQL with TimescaleDB, a one-shot migration job, and one Dockerfile fo
 
 Create the React app with TypeScript strict mode, Tailwind, TanStack Query, and the dark theme.
 
-- [ ] **T03 done**
-  - [ ] The page shows whether the API is healthy or unreachable
-  - [ ] The browser reaches the API through the same origin
-  - [ ] Every page says that prices and money are simulated
+- [x] **T03 done**
+  - [x] The page shows whether the API is healthy or unreachable
+  - [x] The browser reaches the API through the same origin
+  - [x] Every page says that prices and money are simulated
 - **Verify:** `npm --prefix web test -- --run && npm --prefix web run build`; then open the site
 - **Depends on:** T02
 - **Size:** M

@@ -15,12 +15,12 @@ DATABASE_URL ?= postgres://exchange:local-only@127.0.0.1:5432/exchange?sslmode=d
 COMPOSE := docker compose -f deploy/compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help dev down migrate run test test-integration lint lint-code lint-vulns build
+.PHONY: help dev down migrate run test test-integration lint lint-code lint-vulns lint-web build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-dev: ## Start everything in Docker (if port 8080 is taken: make dev API_PORT=18080)
+dev: ## Start everything, then open http://localhost:3000 (other port: make dev API_PORT=18080)
 	$(COMPOSE) up --build -d --wait
 
 down: ## Stop everything and keep the data
@@ -32,13 +32,14 @@ migrate: ## Apply new database migrations to the local database
 run: ## Run the API on this machine
 	HTTP_ADDR=$(HTTP_ADDR) DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
 
-test: ## Run the unit tests with the race detector
+test: ## Run the unit tests, with the race detector for Go
 	go test -race ./...
+	npm --prefix web test -- --run
 
 test-integration: ## Run all tests, including those that need Docker
 	go test -race -tags=integration ./...
 
-lint: lint-code lint-vulns ## Check code style and known vulnerabilities
+lint: lint-code lint-vulns lint-web ## Check code style and known vulnerabilities
 
 lint-code:
 	$(GOLANGCI_LINT) run ./...
@@ -46,5 +47,9 @@ lint-code:
 lint-vulns:
 	$(GOVULNCHECK) ./...
 
-build: ## Build the programs into bin/
+lint-web:
+	npm --prefix web run lint
+
+build: ## Build the programs and the website
 	go build -o bin/ ./cmd/...
+	npm --prefix web run build

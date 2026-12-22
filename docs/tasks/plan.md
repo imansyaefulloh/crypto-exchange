@@ -1,6 +1,6 @@
 # Implementation Plan: Crypto Futures Exchange Simulation — V1
 
-Status: **draft, awaiting approval** · Source spec: [SPEC.md](../SPEC.md) · Task details: [todo.md](todo.md)
+Status: **approved on 2026-12-22** · Source spec: [SPEC.md](../SPEC.md) · Task details: [todo.md](todo.md)
 
 ## Overview
 
@@ -39,7 +39,7 @@ The work is split into 20 vertical slices containing 87 tasks. Each slice ends w
 | 20 | `launch` | `delivery` | T83–T87 | The exchange runs on the VPS, and its README explains it |
 | **CP8** | | | | **V1 is complete** |
 
-**CP** marks a checkpoint: work stops there until the owner has reviewed it.
+**CP** marks a checkpoint, where the checks listed in `todo.md` must pass. The owner asked for work to continue without waiting for a review at each one. Pushing to GitHub and any change on the VPS still need approval.
 
 ## Dependencies
 

@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-surface: #0f141b;
+  --color-panel: #171e27;
+  --color-line: #2a3441;
+  --color-muted: #9aa7b6;
+  --color-accent: #f0b429;
+  --color-buy: #2ebd85;
+  --color-sell: #f6637a;
+}
+
+body {
+  @apply bg-surface text-slate-100 antialiased;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-accent;
+}
