@@ -108,7 +108,7 @@ images: ## Build all images: make images IMAGE_PREFIX=name VERSION=id
 	$(BUILD_IMAGE)-web:$(VERSION) web
 
 push-images: ## Publish the images of "make images". GitHub Actions does this
-	for s in api engine worker simulator admin migrate web; do docker push -q $(IMAGE_PREFIX)-$$s:$(VERSION) || exit 1; done
+	for s in api engine worker simulator admin migrate web; do scripts/push-image.sh $(IMAGE_PREFIX)-$$s:$(VERSION) || exit 1; done
 
 build: ## Build the programs and the website
 	go build -o bin/ ./cmd/...
