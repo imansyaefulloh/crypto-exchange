@@ -71,3 +71,15 @@ func requireUser(log *slog.Logger, ids identityService) func(http.Handler) http.
 		})
 	}
 }
+
+// requireVerified lets only users through who have verified their email. It
+// must come after requireUser.
+func requireVerified(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !currentUser(r.Context()).Verified {
+			writeError(w, r, http.StatusForbidden, "email_not_verified", "Verify your email first.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

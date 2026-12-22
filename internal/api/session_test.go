@@ -27,6 +27,8 @@ func (f fakeIdentity) UserBySession(_ context.Context, token string) (identity.U
 	switch token {
 	case "good-token":
 		return identity.User{Email: "ana@example.com", Verified: true}, nil
+	case "unverified":
+		return identity.User{Email: "ben@example.com"}, nil
 	case "redis-down":
 		return identity.User{}, identity.ErrUnavailable
 	}
@@ -42,7 +44,7 @@ func send(method, path, body string, edit func(*http.Request)) *httptest.Respons
 func testDeps() Deps {
 	return Deps{
 		Log: slog.New(slog.DiscardHandler), Metrics: prometheus.NewRegistry(), Tracer: noop.NewTracerProvider(),
-		PingDB: databaseUp, Identity: fakeIdentity{}, PublicURL: "https://exchange.test", Limiter: fakeLimiter{},
+		PingDB: databaseUp, Identity: fakeIdentity{}, Accounts: fakeAccounts{}, PublicURL: "https://exchange.test", Limiter: fakeLimiter{},
 	}
 }
 

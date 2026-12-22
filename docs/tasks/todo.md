@@ -295,10 +295,10 @@ Read commands in order and publish one events record for each.
 
 Validate a deposit and send it to the engine. This also adds the shared idempotency check.
 
-- [ ] **T20 done**
-  - [ ] Unverified users are refused
-  - [ ] The per-deposit and daily limits hold when requests arrive together
-  - [ ] Repeating an `Idempotency-Key` returns the first deposit id
+- [x] **T20 done**
+  - [x] Unverified users are refused
+  - [x] The per-deposit and daily limits hold when requests arrive together
+  - [x] Repeating an `Idempotency-Key` returns the first deposit id
 - **Verify:** `go test -tags=integration ./internal/api/...`
 - **Depends on:** T17, T10, T08, T12
 - **Size:** M

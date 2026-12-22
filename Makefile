@@ -12,7 +12,8 @@ GOVULNCHECK   := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 HTTP_ADDR ?= 127.0.0.1:8080
 
 # For local development only. Real passwords never belong in this repository.
-DATABASE_URL ?= postgres://exchange:local-only@127.0.0.1:5432/exchange?sslmode=disable
+OWNER_DATABASE_URL ?= postgres://exchange:local-only@127.0.0.1:5432/exchange?sslmode=disable
+DATABASE_URL ?= postgres://exchange_app:local-only@127.0.0.1:5432/exchange?sslmode=disable
 
 COMPOSE := docker compose -f deploy/compose.yml
 
@@ -34,11 +35,12 @@ down: ## Stop everything and keep the data
 	$(COMPOSE) down
 
 migrate: ## Apply new database migrations to the local database
-	$(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" up
+	$(GOOSE) -dir db/migrations postgres "$(OWNER_DATABASE_URL)" up
+	APP_DATABASE_PASSWORD=local-only $(GOOSE) -no-versioning -dir db/login postgres "$(OWNER_DATABASE_URL)" up
 
 run: ## Run the API on this machine
 	HTTP_ADDR=$(HTTP_ADDR) METRICS_ADDR=127.0.0.1:9100 PUBLIC_URL=http://localhost:5173 \
-	REDIS_ADDR=127.0.0.1:6379 DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
+	REDIS_ADDR=127.0.0.1:6379 KAFKA_BROKERS=localhost:9094 DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
 
 test: ## Run the unit tests, with the race detector for Go
 	go test -race ./...

@@ -26,6 +26,7 @@ type Deps struct {
 	// PingDB returns an error when the database doesn't answer.
 	PingDB   func(context.Context) error
 	Identity identityService
+	Accounts accountsService
 	// PublicURL is the address of the website, such as https://example.com.
 	PublicURL string
 	Limiter   limiter
@@ -41,6 +42,7 @@ func NewHandler(d Deps) http.Handler {
 
 	limits := limits{limiter: d.Limiter, trusted: d.TrustedProxies, log: d.Log}
 	auth := authHandlers{log: d.Log, identity: d.Identity, limits: limits}
+	account := accountHandlers{log: d.Log, accounts: d.Accounts}
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(refuseOtherSites(d.PublicURL), limits.general)
 		r.Post("/auth/register", auth.register)
@@ -54,6 +56,7 @@ func NewHandler(d Deps) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(requireUser(d.Log, d.Identity))
 			r.Get("/me", auth.me)
+			r.With(requireVerified).Post("/deposits", account.deposit)
 		})
 	})
 	return r

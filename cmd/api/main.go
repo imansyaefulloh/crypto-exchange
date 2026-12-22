@@ -3,20 +3,27 @@ package main
 
 import (
 	"context"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 
+	exchangev1 "crypto-exchange/gen/exchange/v1"
+	"crypto-exchange/internal/accounts"
 	"crypto-exchange/internal/api"
 	"crypto-exchange/internal/identity"
 	"crypto-exchange/internal/platform"
 	"crypto-exchange/internal/ratelimit"
 )
 
+// publishTimeout limits how long a user waits for Kafka.
+const publishTimeout = 5 * time.Second
+
 func main() { platform.Main("api", run) }
 
 func run(ctx context.Context, s *platform.Service) (func(), error) {
 	addr := s.Settings.Addr("HTTP_ADDR")
 	databaseURL := s.Settings.Required("DATABASE_URL")
+	brokers := s.Settings.Required("KAFKA_BROKERS")
 	redisAddr := s.Settings.Addr("REDIS_ADDR")
 	publicURL := s.Settings.Origin("PUBLIC_URL")
 	trustedProxies := s.Settings.Networks("TRUSTED_PROXIES")
@@ -29,15 +36,27 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
+	kafka, err := platform.NewKafka(brokers)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	publish := func(ctx context.Context, cmd *exchangev1.Command) error {
+		ctx, cancel := context.WithTimeout(ctx, publishTimeout)
+		defer cancel()
+		return platform.Publish(ctx, kafka, platform.DefaultTopics.Commands, cmd)
+	}
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	s.ServeHTTP(ctx, addr, api.NewHandler(api.Deps{
 		Log: s.Log, Metrics: s.Metrics, Tracer: s.Tracer,
 		PingDB:    db.Ping,
 		Identity:  identity.New(db, rdb),
+		Accounts:  accounts.New(db, publish),
 		PublicURL: publicURL,
 		Limiter:   ratelimit.New(rdb, limitScale), TrustedProxies: trustedProxies,
 	}))
 	return func() {
+		kafka.Close()
 		db.Close()
 		_ = rdb.Close()
 	}, nil

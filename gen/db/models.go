@@ -10,6 +10,16 @@ import (
 	"uuid"
 )
 
+type Deposit struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	IdempotencyKey string
+	Amount         int64
+	Status         string
+	CreatedAt      time.Time
+	CompletedAt    *time.Time
+}
+
 type EmailJob struct {
 	ID            int64
 	UserID        uuid.UUID
@@ -27,6 +37,33 @@ type EmailToken struct {
 	ExpiresAt time.Time
 	UsedAt    *time.Time
 	CreatedAt time.Time
+}
+
+type EventProgress struct {
+	Consumer      string
+	RecordOffset  int64
+	CommandOffset int64
+}
+
+type LedgerAccount struct {
+	ID      int64
+	Name    string
+	Balance int64
+}
+
+type LedgerEntry struct {
+	ID            int64
+	TransactionID int64
+	AccountID     int64
+	Amount        int64
+}
+
+type LedgerTransaction struct {
+	ID            int64
+	CommandOffset int64
+	EventIndex    int32
+	Reason        string
+	CreatedAt     time.Time
 }
 
 type User struct {
