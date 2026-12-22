@@ -25,7 +25,12 @@ func TestRun_ReportsAPortInUse(t *testing.T) {
 	defer func() { _ = ln.Close() }()
 	addr := ln.Addr().String()
 
-	err = run(t.Context(), func(string) string { return addr })
+	err = run(t.Context(), func(key string) string {
+		return map[string]string{
+			"HTTP_ADDR":    addr,
+			"DATABASE_URL": "postgres://app@localhost/exchange",
+		}[key]
+	})
 
 	if err == nil || !strings.Contains(err.Error(), addr) {
 		t.Errorf("run() error = %v, want it to name %s", err, addr)

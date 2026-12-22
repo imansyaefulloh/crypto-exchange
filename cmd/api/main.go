@@ -38,6 +38,12 @@ func run(ctx context.Context, getenv func(string) string) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
+	db, err := platform.OpenPostgres(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.HTTPAddr)
 	if err != nil {
@@ -45,7 +51,7 @@ func run(ctx context.Context, getenv func(string) string) error {
 	}
 
 	slog.Info("api listening", "addr", ln.Addr().String())
-	if err := api.Serve(ctx, ln, api.NewHandler(), shutdownTimeout); err != nil {
+	if err := api.Serve(ctx, ln, api.NewHandler(db.Ping), shutdownTimeout); err != nil {
 		return err
 	}
 	slog.Info("api stopped cleanly")

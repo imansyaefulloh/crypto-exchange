@@ -1,6 +1,9 @@
 # "standard" already includes errcheck, govet, ineffassign, staticcheck, and unused.
 version: "2"
 
+run:
+  build-tags: [integration]
+
 linters:
   default: standard
   enable:

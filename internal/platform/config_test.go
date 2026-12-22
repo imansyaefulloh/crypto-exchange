@@ -5,6 +5,8 @@ import (
 	"testing"
 )
 
+const testDatabaseURL = "postgres://app@localhost:5432/exchange"
+
 // env returns a lookup function backed by a map, so tests never touch the
 // real environment and can run in parallel.
 func env(values map[string]string) func(string) string {
@@ -25,7 +27,9 @@ func TestLoadConfig_AcceptsValidAddresses(t *testing.T) {
 		t.Run(addr, func(t *testing.T) {
 			t.Parallel()
 
-			cfg, err := LoadConfig(env(map[string]string{"HTTP_ADDR": addr}))
+			cfg, err := LoadConfig(env(map[string]string{
+				"HTTP_ADDR": addr, "DATABASE_URL": testDatabaseURL,
+			}))
 			if err != nil {
 				t.Fatalf("LoadConfig() error = %v, want nil", err)
 			}
@@ -57,7 +61,9 @@ func TestLoadConfig_RejectsBadAddresses(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := LoadConfig(env(map[string]string{"HTTP_ADDR": tt.addr}))
+			_, err := LoadConfig(env(map[string]string{
+				"HTTP_ADDR": tt.addr, "DATABASE_URL": testDatabaseURL,
+			}))
 			if err == nil {
 				t.Fatalf("LoadConfig() with HTTP_ADDR=%q: error = nil, want an error", tt.addr)
 			}
@@ -68,5 +74,29 @@ func TestLoadConfig_RejectsBadAddresses(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLoadConfig_ReadsDatabaseURL(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := LoadConfig(env(map[string]string{
+		"HTTP_ADDR": ":8080", "DATABASE_URL": testDatabaseURL,
+	}))
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v, want nil", err)
+	}
+	if cfg.DatabaseURL != testDatabaseURL {
+		t.Error("DatabaseURL does not match the setting")
+	}
+}
+
+func TestLoadConfig_RequiresDatabaseURL(t *testing.T) {
+	t.Parallel()
+
+	_, err := LoadConfig(env(map[string]string{"HTTP_ADDR": ":8080"}))
+
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL: is required") {
+		t.Errorf("error = %v, want it to say DATABASE_URL is required", err)
 	}
 }

@@ -12,6 +12,8 @@ import (
 type Config struct {
 	// HTTPAddr is the host and port the HTTP server listens on.
 	HTTPAddr string
+	// DatabaseURL contains a password, so never log it.
+	DatabaseURL string
 }
 
 // LoadConfig reads and checks all settings. It takes the lookup function as a
@@ -24,7 +26,11 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	if err := checkAddr(addr); err != nil {
 		return Config{}, fmt.Errorf("HTTP_ADDR: %w", err)
 	}
-	return Config{HTTPAddr: addr}, nil
+	databaseURL := getenv("DATABASE_URL")
+	if databaseURL == "" {
+		return Config{}, errors.New("DATABASE_URL: is required")
+	}
+	return Config{HTTPAddr: addr, DatabaseURL: databaseURL}, nil
 }
 
 func checkAddr(addr string) error {

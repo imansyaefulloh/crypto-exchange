@@ -8,7 +8,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -16,7 +18,7 @@ func TestHealthz_ReturnsOKAsJSON(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()
 
-	NewHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	NewHandler(databaseUp).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -37,6 +39,81 @@ func TestHealthz_ReturnsOKAsJSON(t *testing.T) {
 	}
 }
 
+func databaseUp(context.Context) error { return nil }
+
+func TestHealthz_IgnoresTheDatabase(t *testing.T) {
+	t.Parallel()
+	rec := httptest.NewRecorder()
+	databaseDown := func(context.Context) error { return errors.New("down") }
+
+	NewHandler(databaseDown).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
+
+func TestReadyz_ReportsWhetherTheDatabaseAnswers(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		ping     func(context.Context) error
+		wantCode int
+		wantBody string
+	}{
+		{"database up", databaseUp, http.StatusOK, `{"status":"ok"}`},
+		{
+			"database down",
+			func(context.Context) error { return errors.New("dial db-host:5432: refused") },
+			http.StatusServiceUnavailable,
+			// The cause belongs in the log, not in a public response.
+			`{"status":"unavailable"}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			rec := httptest.NewRecorder()
+
+			NewHandler(tt.ping).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+			if rec.Code != tt.wantCode {
+				t.Errorf("status = %d, want %d", rec.Code, tt.wantCode)
+			}
+			if got := strings.TrimSpace(rec.Body.String()); got != tt.wantBody {
+				t.Errorf("body = %s, want %s", got, tt.wantBody)
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Errorf("Cache-Control = %q, want no-store", got)
+			}
+		})
+	}
+}
+
+// A database that accepts connections but never answers must not make the
+// readiness check hang as well.
+func TestReadyz_LimitsHowLongItWaits(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		stuck := func(ctx context.Context) error {
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		rec := httptest.NewRecorder()
+		start := time.Now()
+
+		NewHandler(stuck).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
+		}
+		if waited := time.Since(start); waited != readyTimeout {
+			t.Errorf("waited %v, want %v", waited, readyTimeout)
+		}
+	})
+}
+
 func TestHandler_RejectsOtherRequests(t *testing.T) {
 	t.Parallel()
 
@@ -53,7 +130,7 @@ func TestHandler_RejectsOtherRequests(t *testing.T) {
 			t.Parallel()
 			rec := httptest.NewRecorder()
 
-			NewHandler().ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+			NewHandler(databaseUp).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
 
 			if rec.Code != tt.want {
 				t.Errorf("%s %s: status = %d, want %d", tt.method, tt.path, rec.Code, tt.want)
@@ -146,7 +223,7 @@ func TestServe_ReportsListenerFailure(t *testing.T) {
 	_ = ln.Close()
 	served := make(chan error, 1)
 
-	go func() { served <- Serve(t.Context(), ln, NewHandler(), time.Second) }()
+	go func() { served <- Serve(t.Context(), ln, NewHandler(databaseUp), time.Second) }()
 
 	if err := wait(t, served, "Serve to return"); !errors.Is(err, net.ErrClosed) {
 		t.Errorf("Serve() error = %v, want net.ErrClosed", err)
