@@ -1223,10 +1223,10 @@ Send orders over REST and measure the time until the WebSocket result.
 
 Check the finished product against spec sections 7, 8.5, and 14.
 
-- [ ] **T82 done**
-  - [ ] Coverage targets are enforced in CI
-  - [ ] Automated accessibility checks pass, and the main journey works by keyboard and at 375 px
-  - [ ] Tests prove that users can't read or change each other's data
+- [x] **T82 done**
+  - [x] Coverage targets are enforced in CI
+  - [x] Automated accessibility checks pass, and the main journey works by keyboard and at 375 px
+  - [x] Tests prove that users can't read or change each other's data
 - **Verify:** `make lint test test-integration test-e2e` with the coverage check on
 - **Depends on:** T71, T75
 - **Size:** M

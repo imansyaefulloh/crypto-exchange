@@ -18,7 +18,7 @@ DATABASE_URL ?= postgres://exchange_app:local-only@127.0.0.1:5432/exchange?sslmo
 COMPOSE := docker compose -f deploy/compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-million test-crash test-e2e load bench lint lint-code lint-vulns lint-web build
+.PHONY: help generate dev dev-obs down admin migrate run test test-integration test-coverage test-million test-crash test-e2e load bench lint lint-code lint-vulns lint-web build
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -56,6 +56,10 @@ test: ## Run the unit tests, with the race detector for Go
 
 test-integration: ## Run all tests, including those that need Docker
 	go test -race -tags=integration ./...
+
+test-coverage: ## Run the same tests, and fail when too little code is covered
+	go test -race -tags=integration -coverpkg=./internal/... -coverprofile=coverage.out ./...
+	awk -f scripts/coverage.awk coverage.out
 
 CRASH_RUNS ?= 1
 
