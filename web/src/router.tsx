@@ -1,5 +1,6 @@
 import { Link, Navigate, Outlet, Route, Routes } from 'react-router'
 import { FormPage } from './components/form'
+import { AdminPage } from './features/admin/AdminPage'
 import { AccountPage } from './features/auth/AccountPage'
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
@@ -33,11 +34,19 @@ export function AppRoutes() {
             <Route path="history/:list" element={<HistoryPage />} />
             <Route path="account" element={<AccountPage />} />
           </Route>
+          <Route path="admin" element={<AdminOnly />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </LiveProvider>
   )
+}
+
+/** To everybody else, this address looks like any other wrong address. */
+function AdminOnly() {
+  const session = useSession()
+  if (session.isPending) return <p className="mt-10 text-center text-muted">Loading…</p>
+  return session.data?.admin ? <AdminPage /> : <NotFoundPage />
 }
 
 function Layout() {
@@ -78,6 +87,7 @@ function Navigation() {
   }
   return (
     <nav className="flex items-center gap-4">
+      {user.admin && <Link to="/admin">Admin</Link>}
       <Link to="/wallet">Wallet</Link>
       <Link to="/history">History</Link>
       <Link to="/account" className="max-w-40 truncate text-muted">

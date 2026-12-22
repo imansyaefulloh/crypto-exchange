@@ -5,6 +5,7 @@ export interface User {
   id: string
   email: string
   verified: boolean
+  admin: boolean
 }
 
 /** The logged-in user, or null. The cookie itself is invisible to JavaScript. */
