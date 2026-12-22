@@ -3,7 +3,7 @@ import { formatTime, formatUsdt } from '../../lib/format'
 import { useBalance, useLedger } from './api'
 import { DepositForm } from './DepositForm'
 
-const REASONS: Record<string, string> = { deposit: 'Deposit' }
+const REASONS: Record<string, string> = { deposit: 'Deposit', trade: 'Trade' }
 
 export function WalletPage() {
   const balance = useBalance()
@@ -16,6 +16,7 @@ export function WalletPage() {
           <dl className="space-y-3">
             <Amount label="Available" value={balance.data?.available} />
             <Amount label="Reserved for orders" value={balance.data?.in_orders} />
+            <Amount label="Margin in positions" value={balance.data?.in_positions} />
           </dl>
         </section>
         <section aria-label="Deposit" className="rounded-lg border border-line bg-panel p-4">

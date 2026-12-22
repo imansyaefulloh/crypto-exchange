@@ -4,6 +4,8 @@ const REASONS: Record<string, string> = {
   price_band: 'The price is more than 1% worse than the mark price. Choose a price closer to it.',
   price_too_far: 'The price is more than 50% away from the mark price. Choose a price closer to it.',
   too_many_orders: 'You already have 100 open orders in this market. Cancel some of them first.',
+  self_trade: 'The rest was cancelled, because it would have met your own order.',
+  cancelled_by_user: 'You cancelled this order.',
   invalid_quantity: 'The quantity is too small or too large for this market.',
   invalid_price: 'This price is not valid in this market.',
 }

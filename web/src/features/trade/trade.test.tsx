@@ -17,7 +17,7 @@ const RECENT = 'GET /api/v1/orders?symbol=BTCUSDT-PERP'
 const PLACE = 'POST /api/v1/orders'
 const base = {
   'GET /api/v1/me': [200, { id: '1', email: 'ana@example.com', verified: true }] as [number, unknown],
-  'GET /api/v1/account': [200, { available: '1000.000000', in_orders: '0.000000' }] as [number, unknown],
+  'GET /api/v1/account': [200, { available: '1000.000000', in_orders: '0.000000', in_positions: '0.000000', positions: [] }] as [number, unknown],
   'GET /api/v1/markets': [200, [market, { ...market, symbol: 'ETHUSDT-PERP' }]] as [number, unknown],
   'GET /api/v1/markets/BTCUSDT-PERP/book': [200, { bids: [['59500.0', '1.500']], asks: [['60100.0', '0.200']] }] as [number, unknown],
   [OPEN]: [200, page()] as [number, unknown],
@@ -91,4 +91,21 @@ test('visitors can look at the market, and use a price from the book after loggi
   expect(await screen.findByText('60,100.0')).toBeInTheDocument()
   expect(await screen.findByText(/to trade\./)).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Open orders' })).not.toBeInTheDocument()
+})
+
+test('positions show the side, the values, and the liquidation price', async () => {
+  const position = {
+    symbol: 'BTCUSDT-PERP', side: 'long', quantity: '0.100', entry_price: '60000.0', mark_price: '59000.0', margin: '600.000000',
+    unrealized_pnl: '-100.000000', liquidation_price: '54271.3', leverage: 10,
+  }
+  const short = { ...position, symbol: 'ETHUSDT-PERP', side: 'short', unrealized_pnl: '5.000000', liquidation_price: null }
+  fakeApi({
+    ...base,
+    'GET /api/v1/account': [200, { available: '1.000000', in_orders: '0.000000', in_positions: '1200.000000', positions: [position, short] }],
+  })
+  renderAt('/trade/BTCUSDT-PERP')
+
+  const rows = within(await screen.findByRole('region', { name: 'Positions' }))
+  expect((await rows.findByText('Long 10x')).closest('tr')).toHaveTextContent('60,000.059,000.054,271.3600.00 USDT-100.00 USDT')
+  expect(rows.getByText('Short 10x').closest('tr')).toHaveTextContent('None600.00 USDT+5.00 USDT')
 })

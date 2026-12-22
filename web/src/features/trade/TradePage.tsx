@@ -7,6 +7,7 @@ import { useMarkets, useRecentOrders, type Market, type NewOrder } from './api'
 import { OpenOrders } from './OpenOrders'
 import { OrderBook } from './OrderBook'
 import { OrderForm } from './OrderForm'
+import { Positions } from './Positions'
 import { explainReason } from './reasons'
 
 export function TradePage() {
@@ -61,6 +62,7 @@ function Market({ market }: { market: Market }) {
         <OrderBook market={market} onPick={setPrice} />
         <OrderForm market={market} price={price} onPrice={setPrice} onPlaced={setPlaced} />
       </div>
+      {session.data && <Positions />}
       {session.data && <OpenOrders market={market} pending={pending} />}
     </>
   )

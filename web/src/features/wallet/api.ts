@@ -1,9 +1,23 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '../../lib/api'
 
+export interface Position {
+  symbol: string
+  side: 'long' | 'short'
+  quantity: string
+  entry_price: string
+  mark_price: string
+  margin: string
+  unrealized_pnl: string
+  liquidation_price: string | null
+  leverage: number
+}
+
 export interface Balance {
   available: string
   in_orders: string
+  in_positions: string
+  positions: Position[]
 }
 
 export interface LedgerEntry {

@@ -566,10 +566,10 @@ Turn fills, fees, margin moves, and profit or loss into balanced entries.
 
 Display position values and add the history screen.
 
-- [ ] **T39 done**
-  - [ ] Size, average entry, margin, profit or loss, and liquidation price are correct for a long and a short
-  - [ ] History shows orders and fills with fees
-  - [ ] Empty and error states are clear
+- [x] **T39 done**
+  - [x] Size, average entry, margin, profit or loss, and liquidation price are correct for a long and a short
+  - [x] History shows orders and fills with fees
+  - [x] Empty and error states are clear
 - **Verify:** `npm --prefix web test -- --run`; then trade between two accounts
 - **Depends on:** T38, T35
 - **Size:** M

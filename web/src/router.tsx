@@ -8,6 +8,7 @@ import { RequireLogin } from './features/auth/RequireLogin'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { useLogout, useSession } from './features/auth/useSession'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
+import { HistoryPage } from './features/history/HistoryPage'
 import { TradePage } from './features/trade/TradePage'
 import { WalletPage } from './features/wallet/WalletPage'
 import { HomePage } from './HomePage'
@@ -26,6 +27,8 @@ export function AppRoutes() {
         <Route path="verify-email" element={<VerifyEmailPage />} />
         <Route element={<RequireLogin />}>
           <Route path="wallet" element={<WalletPage />} />
+          <Route path="history" element={<Navigate to="/history/orders" replace />} />
+          <Route path="history/:list" element={<HistoryPage />} />
           <Route path="account" element={<AccountPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
@@ -73,6 +76,7 @@ function Navigation() {
   return (
     <nav className="flex items-center gap-4">
       <Link to="/wallet">Wallet</Link>
+      <Link to="/history">History</Link>
       <Link to="/account" className="max-w-40 truncate text-muted">
         {user.email}
       </Link>
