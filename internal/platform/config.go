@@ -1,4 +1,3 @@
-// Package platform holds the setup code shared by every service.
 package platform
 
 import (
@@ -8,47 +7,49 @@ import (
 	"strconv"
 )
 
-// Config holds the settings a service needs before it can start.
-type Config struct {
-	// HTTPAddr is the host and port the HTTP server listens on.
-	HTTPAddr string
-	// MetricsAddr is where Prometheus reads metrics. Keep it off the internet.
-	MetricsAddr string
-	// TraceURL is where traces are sent. It is optional: when empty, they
-	// aren't sent anywhere.
-	TraceURL string
-	// DatabaseURL contains a password, so never log it.
-	DatabaseURL string
-}
-
-// LoadConfig reads and checks all settings. It takes the lookup function as a
-// parameter (os.Getenv in production) so tests can supply their own values.
+// Settings reads configuration and remembers every problem, so that one failed
+// start lists all the settings that need fixing.
 //
 // Required settings have no hidden defaults: a service with a missing setting
 // should fail at startup, not later while handling a request.
-func LoadConfig(getenv func(string) string) (Config, error) {
-	cfg := Config{
-		HTTPAddr:    getenv("HTTP_ADDR"),
-		MetricsAddr: getenv("METRICS_ADDR"),
-		TraceURL:    getenv("TRACE_URL"),
-		DatabaseURL: getenv("DATABASE_URL"),
+type Settings struct {
+	getenv func(string) string
+	errs   []error
+}
+
+// NewSettings takes the lookup function as a parameter (os.Getenv in
+// production) so tests can supply their own values.
+func NewSettings(getenv func(string) string) *Settings {
+	return &Settings{getenv: getenv}
+}
+
+// Err returns all problems found so far, or nil.
+func (s *Settings) Err() error { return errors.Join(s.errs...) }
+
+// Optional returns a setting that may be empty.
+func (s *Settings) Optional(key string) string { return s.getenv(key) }
+
+// Required returns a setting that must not be empty.
+func (s *Settings) Required(key string) string {
+	value := s.getenv(key)
+	if value == "" {
+		s.errs = append(s.errs, fmt.Errorf("%s: is required", key))
 	}
-	if err := checkAddr(cfg.HTTPAddr); err != nil {
-		return Config{}, fmt.Errorf("HTTP_ADDR: %w", err)
+	return value
+}
+
+// Addr returns a required network address, such as 127.0.0.1:8080.
+func (s *Settings) Addr(key string) string {
+	addr := s.Required(key)
+	if addr != "" {
+		if err := checkAddr(addr); err != nil {
+			s.errs = append(s.errs, fmt.Errorf("%s: %w", key, err))
+		}
 	}
-	if err := checkAddr(cfg.MetricsAddr); err != nil {
-		return Config{}, fmt.Errorf("METRICS_ADDR: %w", err)
-	}
-	if cfg.DatabaseURL == "" {
-		return Config{}, errors.New("DATABASE_URL: is required")
-	}
-	return cfg, nil
+	return addr
 }
 
 func checkAddr(addr string) error {
-	if addr == "" {
-		return errors.New("is required, for example 127.0.0.1:8080")
-	}
 	_, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return err
