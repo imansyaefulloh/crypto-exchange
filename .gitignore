@@ -1,0 +1,17 @@
+# Build output
+/bin/
+/web/dist/
+/web/node_modules/
+coverage.out
+
+# Secrets and local settings. Example files are safe to commit.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
