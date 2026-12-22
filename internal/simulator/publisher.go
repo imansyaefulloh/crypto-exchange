@@ -21,14 +21,16 @@ type Publisher struct {
 	publish func(context.Context, *exchangev1.Command) error
 	starts  map[string]fixed.Price
 	seed    uint64
+	board   *Board
 }
 
 // NewPublisher returns a publisher. Prices always return to their start, but
-// begin where the engine is now.
+// begin where the engine is now. It
+// writes them on the board for the bots.
 func NewPublisher(log *slog.Logger, engine exchangev1.EngineQueryServiceClient, publish func(context.Context, *exchangev1.Command) error,
-	starts map[string]fixed.Price, seed uint64,
+	starts map[string]fixed.Price, seed uint64, board *Board,
 ) *Publisher {
-	return &Publisher{log: log, engine: engine, publish: publish, starts: starts, seed: seed}
+	return &Publisher{log: log, engine: engine, publish: publish, starts: starts, seed: seed, board: board}
 }
 
 // Run sends prices until ctx is cancelled.
@@ -60,6 +62,10 @@ func (p *Publisher) Run(ctx context.Context) error {
 		}
 		if err := p.send(ctx, tick); err != nil && ctx.Err() == nil {
 			p.log.WarnContext(ctx, "couldn't send index prices", "error", err)
+			continue
+		}
+		for _, price := range tick.GetPrices() {
+			p.board.set(price.GetSymbol(), fixed.Price(price.GetPrice()))
 		}
 	}
 }
@@ -81,10 +87,9 @@ func (p *Publisher) currentMarkets(ctx context.Context) []*exchangev1.Market {
 		if ctx.Err() == nil {
 			p.log.WarnContext(ctx, "the engine isn't ready, will retry", "error", err)
 		}
-		select {
-		case <-ctx.Done():
+		if ctx.Err() != nil {
 			return nil
-		case <-time.After(retryEvery):
 		}
+		pause(ctx, retryEvery)
 	}
 }
