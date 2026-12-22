@@ -58,6 +58,8 @@ CRASH_RUNS ?= 1
 test-crash: ## Kill the engine and the worker at random moments (repeat: CRASH_RUNS=20)
 	go test -tags=integration ./internal/crashtest -run Crash -count=$(CRASH_RUNS) -v -timeout 30m
 
+# The same seed gives the same random price moves.
+test-e2e: export SIMULATION_SEED := 7
 test-e2e: dev ## Start everything and test it in a real browser
 	npm --prefix web run test:e2e
 

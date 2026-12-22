@@ -1,4 +1,5 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 
 const MAILPIT = 'http://localhost:8025/api/v1'
 
@@ -56,4 +57,49 @@ export async function signUp(page: Page): Promise<string> {
   // Leaving the page earlier would interrupt the login.
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
   return email
+}
+
+/** Opens a page of a new user who has money. */
+export async function newTrader(browser: Browser, amount: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage()
+  await signUp(page)
+  await deposit(page, amount)
+  return page
+}
+
+/** Opens the simulation control. Only a command on the server can make an admin. */
+export async function newAdmin(browser: Browser): Promise<Page> {
+  const page = await (await browser.newContext()).newPage()
+  const email = await signUp(page)
+  execFileSync('make', ['admin', `EMAIL=${email}`], { cwd: '..' })
+  await page.goto('/admin')
+  return page
+}
+
+export async function changeLeverage(page: Page, leverage: string) {
+  await page.getByText(/^Leverage \d+x$/).click()
+  await page.getByLabel('New leverage').fill(leverage)
+  await page.getByRole('button', { name: 'Change leverage' }).click()
+  await expect(page.getByText(`Leverage ${leverage}x`)).toBeVisible()
+}
+
+/** Reads from the API with the login of the page. */
+export async function read<T>(page: Page, path: string): Promise<T> {
+  const response = await page.request.get(`/api/v1${path}`)
+  expect(response.ok()).toBe(true)
+  return (await response.json()) as T
+}
+
+/** Money as a whole number of millionths, because decimals would be inexact. */
+export const micro = (text: string) => BigInt(text.replace('.', ''))
+
+/** Without orders and positions, all money must be explained by the ledger. */
+export async function expectExactLedger(page: Page) {
+  await expect(async () => {
+    const account = await read<{ available: string; in_orders: string; in_positions: string }>(page, '/account')
+    const ledger = await read<{ items: { amount: string }[]; next: string | null }>(page, '/ledger')
+    expect(ledger.next).toBeNull()
+    expect(micro(account.in_orders) + micro(account.in_positions)).toBe(0n)
+    expect(ledger.items.reduce((sum, entry) => sum + micro(entry.amount), 0n)).toBe(micro(account.available))
+  }).toPass({ timeout: 10_000 }) // The ledger is saved a moment later.
 }

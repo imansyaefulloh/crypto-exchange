@@ -6,6 +6,11 @@ export default defineConfig({
   timeout: 60_000,
   forbidOnly: true,
   reporter: 'list',
+  projects: [
+    { name: 'quiet market', testIgnore: '*.scenario.spec.ts' },
+    // These move the prices for everybody, so they run alone and at the end.
+    { name: 'scenarios', testMatch: '*.scenario.spec.ts', dependencies: ['quiet market'], workers: 1, timeout: 240_000 },
+  ],
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'retain-on-failure',

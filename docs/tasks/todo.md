@@ -1036,10 +1036,10 @@ Add the endpoints, order fields, and history.
 
 Set triggers from the order form or an open position.
 
-- [ ] **T70 done**
-  - [ ] The form shows the estimated profit or loss at each price
-  - [ ] It warns when a stop-loss is beyond the liquidation price
-  - [ ] Active triggers appear beside the position
+- [x] **T70 done**
+  - [x] The form shows the estimated profit or loss at each price
+  - [x] It warns when a stop-loss is beyond the liquidation price
+  - [x] Active triggers appear beside the position
 - **Verify:** `npm --prefix web test -- --run`; then set and trigger a stop-loss
 - **Depends on:** T69, T66
 - **Size:** M
@@ -1049,10 +1049,10 @@ Set triggers from the order form or an open position.
 
 Automate the most important promise in the spec.
 
-- [ ] **T71 done**
-  - [ ] The test goes from registration to liquidation and checks history and ledger amounts
-  - [ ] A second test proves that a stop-loss closes a position
-  - [ ] A fixed simulator seed keeps the tests repeatable
+- [x] **T71 done**
+  - [x] The test goes from registration to liquidation and checks history and ledger amounts
+  - [x] A second test proves that a stop-loss closes a position
+  - [x] A fixed simulator seed keeps the tests repeatable
 - **Verify:** `make test-e2e`
 - **Depends on:** T70, T15
 - **Size:** M

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { deposit, signUp } from './helpers'
+import { changeLeverage, newTrader } from './helpers'
 
 const positions = (page: Page) => page.getByRole('region', { name: 'Positions' })
 
@@ -13,19 +13,14 @@ async function marketOrder(page: Page, side: 'Buy / Long' | 'Sell / Short', quan
 test('two people trade in a live market', async ({ browser }) => {
   const [ana, ben] = await Promise.all(
     ['ana', 'ben'].map(async () => {
-      const page = await (await browser.newContext()).newPage()
-      await signUp(page)
-      await deposit(page, '1000')
+      const page = await newTrader(browser, '1000')
       await page.goto('/trade/ETHUSDT-PERP')
       return page
     }),
   )
   if (!ana || !ben) throw new Error('unreachable')
 
-  await ben.getByText('Leverage 10x').click()
-  await ben.getByLabel('New leverage').fill('20')
-  await ben.getByRole('button', { name: 'Change leverage' }).click()
-  await expect(ben.getByText('Leverage 20x')).toBeVisible()
+  await changeLeverage(ben, '20')
 
   // An unusual quantity, so that both can find this trade among others.
   await Promise.all([marketOrder(ana, 'Sell / Short', '0.43'), marketOrder(ben, 'Buy / Long', '0.37')])

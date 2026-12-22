@@ -182,6 +182,8 @@ services:
       API_ADDR: api:9000
       GRPC_ADDR: ":9000"
       SERVICE_TOKEN: *service-token
+      # 0 means different prices every time.
+      SIMULATION_SEED: ${SIMULATION_SEED:-0}
     depends_on:
       api:
         condition: service_healthy
