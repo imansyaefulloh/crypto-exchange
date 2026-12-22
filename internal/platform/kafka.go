@@ -30,6 +30,8 @@ var DefaultTopics = Topics{Commands: "exchange.commands", Events: "exchange.even
 func NewKafka(brokers string, opts ...kgo.Opt) (*kgo.Client, error) {
 	client, err := kgo.NewClient(append([]kgo.Opt{
 		kgo.SeedBrokers(strings.Split(brokers, ",")...),
+		// Send at once. Waiting for more messages would delay every order.
+		kgo.ProducerLinger(0),
 	}, opts...)...)
 	if err != nil {
 		return nil, fmt.Errorf("create kafka client: %w", err)

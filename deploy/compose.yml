@@ -105,6 +105,25 @@ services:
       timeout: 3s
       retries: 15
 
+  engine:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: service
+      args:
+        SERVICE: engine
+    environment:
+      METRICS_ADDR: ":9100"
+      KAFKA_BROKERS: kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck: &metrics-healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   worker:
     build:
       context: ..
@@ -123,11 +142,7 @@ services:
         condition: service_completed_successfully
       mailpit:
         condition: service_healthy
-    healthcheck: &metrics-healthcheck
-      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9100/metrics"]
-      interval: 2s
-      timeout: 3s
-      retries: 15
+    healthcheck: *metrics-healthcheck
 
   # Catches every email instead of delivering it. Read them at
   # http://localhost:8025. Never run this on a public server.

@@ -282,10 +282,10 @@ Create the pure function that turns state and a command into events.
 
 Read commands in order and publish one events record for each.
 
-- [ ] **T19 done**
-  - [ ] Each events record contains its command's offset
-  - [ ] An unreadable command is logged and produces a rejection, without stopping the engine
-  - [ ] Shutdown finishes the current command first
+- [x] **T19 done**
+  - [x] Each events record contains its command's offset
+  - [x] An unreadable command is logged and produces a rejection, without stopping the engine
+  - [x] Shutdown finishes the current command first
 - **Verify:** `go test -tags=integration ./internal/engine/runner/...`
 - **Depends on:** T18
 - **Size:** M
