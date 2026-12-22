@@ -88,20 +88,32 @@ func (s *Service) parse(ctx context.Context, o NewOrder) (*exchangev1.PlaceOrder
 		return nil, err
 	}
 	p := &exchangev1.PlaceOrder{Symbol: o.Symbol, Side: sides[o.Side], Type: types[o.Type], ReduceOnly: o.ReduceOnly}
-	if p.Side == 0 || p.Type == 0 {
-		return nil, ErrOrder
-	}
-	if p.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
-		if o.Price != "" {
-			return nil, ErrPrice // The user would expect it to matter.
+	if o.Price != "" {
+		if p.Price, err = fixed.Parse(o.Price, int(m.GetPriceDecimals())); err != nil || p.Price == 0 {
+			return nil, ErrPrice
 		}
-	} else if p.Price, err = fixed.Parse(o.Price, int(m.GetPriceDecimals())); err != nil || p.Price == 0 {
-		return nil, ErrPrice
 	}
-	if p.Qty, err = fixed.Parse(o.Qty, int(m.GetQtyDecimals())); err != nil || p.Qty == 0 || p.Qty > m.GetMaxQty() {
+	if p.Qty, err = fixed.Parse(o.Qty, int(m.GetQtyDecimals())); err != nil {
 		return nil, ErrQuantity
 	}
-	return p, nil
+	return p, check(m, p)
+}
+
+// check finds mistakes that need no knowledge of the user or the book. The
+// engine checks everything again.
+func check(m *exchangev1.Market, p *exchangev1.PlaceOrder) error {
+	isMarket := p.GetType() == exchangev1.OrderType_ORDER_TYPE_MARKET
+	switch {
+	case SideWord(p.GetSide()) == "" || TypeWord(p.GetType()) == "":
+		return ErrOrder
+	case isMarket && p.GetPrice() != 0: // The user would expect it to matter.
+		return ErrPrice
+	case !isMarket && p.GetPrice() <= 0:
+		return ErrPrice
+	case p.GetQty() <= 0 || p.GetQty() > m.GetMaxQty():
+		return ErrQuantity
+	}
+	return nil
 }
 
 // orderID returns the id for this key: a new one, or the one from an earlier

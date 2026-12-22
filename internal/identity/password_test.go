@@ -73,7 +73,7 @@ func TestNormalizeEmail(t *testing.T) {
 	}
 	for _, bad := range []string{
 		"", "ana", "ana@", "@example.com", "Ana <ana@example.com>", "a@b.c, d@e.f",
-		"ana@example.com\r\nBcc: x@y.z", strings.Repeat("a", 250) + "@b.co",
+		"ana@example.com\r\nBcc: x@y.z", "market-maker@bots.invalid", strings.Repeat("a", 250) + "@b.co",
 	} {
 		if got, err := normalizeEmail(bad); err == nil {
 			t.Errorf("normalizeEmail(%q) = %q, want an error", bad, got)

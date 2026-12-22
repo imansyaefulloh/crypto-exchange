@@ -83,7 +83,8 @@ func normalizeEmail(email string) (string, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	addr, err := mail.ParseAddress(email)
 	// ParseAddress also accepts "Ana <ana@example.com>", which we don't want.
-	if err != nil || addr.Address != email || len(email) > 254 {
+	// Nobody can own an address that ends in .invalid. Our bots have such ones.
+	if err != nil || addr.Address != email || len(email) > 254 || strings.HasSuffix(email, ".invalid") {
 		return "", ErrInvalidEmail
 	}
 	return email, nil

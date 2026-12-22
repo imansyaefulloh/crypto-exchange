@@ -39,7 +39,7 @@ migrate: ## Apply new database migrations to the local database
 	APP_DATABASE_PASSWORD=local-only $(GOOSE) -no-versioning -dir db/login postgres "$(OWNER_DATABASE_URL)" up
 
 run: ## Run the API on this machine
-	HTTP_ADDR=$(HTTP_ADDR) METRICS_ADDR=127.0.0.1:9100 PUBLIC_URL=http://localhost:5173 \
+	HTTP_ADDR=$(HTTP_ADDR) GRPC_ADDR=127.0.0.1:9001 METRICS_ADDR=127.0.0.1:9100 PUBLIC_URL=http://localhost:5173 \
 	REDIS_ADDR=127.0.0.1:6379 KAFKA_BROKERS=localhost:9094 \
 	ENGINE_ADDR=localhost:9000 SERVICE_TOKEN=local-only DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
 

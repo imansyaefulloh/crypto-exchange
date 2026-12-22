@@ -184,4 +184,5 @@ type User struct {
 	PasswordHash string
 	VerifiedAt   *time.Time
 	CreatedAt    time.Time
+	IsBot        bool
 }

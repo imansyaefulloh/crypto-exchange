@@ -121,7 +121,8 @@ func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]Order
 
 const saveOrder = `-- name: SaveOrder :exec
 INSERT INTO orders (id, user_id, symbol, side, type, price, qty, filled, status, reason, command_offset, reduce_only, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8::bigint, $9, $10, $11, $12, $13, $13
+WHERE $8::bigint > 0 OR NOT EXISTS (SELECT FROM users WHERE users.id = $2 AND is_bot)
 ON CONFLICT (id) DO UPDATE
 SET qty = excluded.qty, filled = excluded.filled, status = excluded.status, reason = excluded.reason,
     command_offset = excluded.command_offset, updated_at = excluded.updated_at
@@ -144,6 +145,8 @@ type SaveOrderParams struct {
 	At            time.Time
 }
 
+// Bots replace their orders every second. Saving only those with a fill keeps
+// the table small.
 func (q *Queries) SaveOrder(ctx context.Context, arg SaveOrderParams) error {
 	_, err := q.db.Exec(ctx, saveOrder,
 		arg.ID,

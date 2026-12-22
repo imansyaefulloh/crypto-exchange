@@ -29,6 +29,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	topics := platform.NewTopics(s.Settings.Optional("TOPIC_PREFIX"))
 	engineAddr := s.Settings.Addr("ENGINE_ADDR")
 	token := s.Settings.Required("SERVICE_TOKEN")
+	grpcAddr := s.Settings.Addr("GRPC_ADDR")
 	redisAddr := s.Settings.Addr("REDIS_ADDR")
 	publicURL := s.Settings.Origin("PUBLIC_URL")
 	trustedProxies := s.Settings.Networks("TRUSTED_PROXIES")
@@ -59,12 +60,13 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		return platform.Publish(ctx, kafka, topics.Commands, cmd)
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
+	orders := trading.New(db, rdb, publish, engine)
 	deps := api.Deps{
 		Log: s.Log, Metrics: s.Metrics, Tracer: s.Tracer,
 		PingDB:    db.Ping,
 		Identity:  identity.New(db, rdb),
 		Accounts:  accounts.New(db, publish, engine),
-		Trading:   trading.New(db, rdb, publish, engine),
+		Trading:   orders,
 		Candles:   candles.New(db),
 		PublicURL: publicURL,
 		Limiter:   ratelimit.New(rdb, limitScale), TrustedProxies: trustedProxies,
@@ -73,6 +75,9 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	deps.Live, deps.SessionsChanged = hub, hub.CheckSessions
 	s.Group.Go(func() error { return hub.Run(ctx) })
 	s.Group.Go(func() error { return feed.Run(ctx, brokers, topics) })
+	srv := platform.NewGRPCServer(token)
+	exchangev1.RegisterOrderGatewayServiceServer(srv, api.NewGateway(deps, orders, feed))
+	s.ServeGRPC(ctx, grpcAddr, srv)
 	s.ServeHTTP(ctx, addr, api.NewHandler(deps))
 	return func() {
 		hub.Close()

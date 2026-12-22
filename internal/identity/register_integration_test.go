@@ -68,7 +68,7 @@ func TestRegister_TellsOnlyTheOwnerAboutAnExistingAccount(t *testing.T) {
 		t.Errorf("email jobs = %v, want [verify already_registered]", got)
 	}
 	var hash string
-	if err := db.QueryRow(t.Context(), `SELECT password_hash FROM users`).Scan(&hash); err != nil {
+	if err := db.QueryRow(t.Context(), `SELECT password_hash FROM users WHERE NOT is_bot`).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
 	if ok, _ := checkPassword(password, hash); !ok {
@@ -92,7 +92,7 @@ func TestRegister_CreatesOneUserWhenRequestsRace(t *testing.T) {
 	wg.Wait()
 
 	var users int
-	if err := db.QueryRow(t.Context(), `SELECT count(*) FROM users`).Scan(&users); err != nil {
+	if err := db.QueryRow(t.Context(), `SELECT count(*) FROM users WHERE NOT is_bot`).Scan(&users); err != nil {
 		t.Fatal(err)
 	}
 	if users != 1 {
@@ -112,7 +112,7 @@ func TestRegister_SavesNothingWhenTheEmailJobFails(t *testing.T) {
 	}
 
 	var users int
-	if err := db.QueryRow(t.Context(), `SELECT count(*) FROM users`).Scan(&users); err != nil {
+	if err := db.QueryRow(t.Context(), `SELECT count(*) FROM users WHERE NOT is_bot`).Scan(&users); err != nil {
 		t.Fatal(err)
 	}
 	if users != 0 {

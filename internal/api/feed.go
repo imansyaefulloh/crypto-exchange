@@ -58,6 +58,11 @@ type Feed struct {
 	users    map[string]bool
 	holders  map[string]bool // users with a position who are watching
 	settings map[string]*exchangev1.Market
+	// followers are bots that want to know when their account changes.
+	followers map[string]chan struct{}
+
+	// done is closed when Run ends.
+	done chan struct{}
 
 	lastCommand int64 // only used by the goroutine that handles events
 }
@@ -65,12 +70,14 @@ type Feed struct {
 func newFeed(log *slog.Logger, hub publisher, trading tradingService, accounts accountsService, candles candleService) *Feed {
 	return &Feed{
 		log: log, hub: hub, trading: trading, accounts: accounts, candles: candles, lastCommand: -1,
+		followers: map[string]chan struct{}{}, done: make(chan struct{}),
 		books: map[string]bool{}, tickers: true, users: map[string]bool{}, holders: map[string]bool{},
 	}
 }
 
 // Run sends news until ctx is cancelled.
 func (f *Feed) Run(ctx context.Context, brokers string, topics platform.Topics) error {
+	defer close(f.done)
 	next, ok := f.startWithRetries(ctx)
 	if !ok {
 		return nil
@@ -223,7 +230,31 @@ func (f *Feed) note(change func()) {
 }
 
 // watch makes sure that a user gets their account with the next flush.
-func (f *Feed) watch(userID string) { f.note(func() { f.users[userID] = true }) }
+func (f *Feed) watch(userID string) {
+	f.note(func() {
+		f.users[userID] = true
+		if changed := f.followers[userID]; changed != nil {
+			select {
+			case changed <- struct{}{}:
+			default: // The follower hasn't read the last note yet. One is enough.
+			}
+		}
+	})
+}
+
+// follow returns a channel that gets a note after changes to an account. Only
+// the newest follower of an account gets them.
+func (f *Feed) follow(userID string) (changed <-chan struct{}, stop func()) {
+	ch := make(chan struct{}, 1)
+	f.note(func() { f.followers[userID] = ch })
+	return ch, func() {
+		f.note(func() {
+			if f.followers[userID] == ch {
+				delete(f.followers, userID)
+			}
+		})
+	}
+}
 
 func (f *Feed) sendFill(m *exchangev1.Market, t *exchangev1.Trade, fill *exchangev1.Fill, role, side string) {
 	if !f.hub.Watching(fill.GetUserId()) {

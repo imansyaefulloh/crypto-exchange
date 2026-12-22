@@ -46,7 +46,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (uuid.UU
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, password_hash, verified_at, created_at FROM users WHERE id = $1
+SELECT id, email, password_hash, verified_at, created_at, is_bot FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -58,12 +58,13 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.PasswordHash,
 		&i.VerifiedAt,
 		&i.CreatedAt,
+		&i.IsBot,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, verified_at, created_at FROM users WHERE email = $1
+SELECT id, email, password_hash, verified_at, created_at, is_bot FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -75,8 +76,20 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.PasswordHash,
 		&i.VerifiedAt,
 		&i.CreatedAt,
+		&i.IsBot,
 	)
 	return i, err
+}
+
+const isBot = `-- name: IsBot :one
+SELECT EXISTS (SELECT FROM users WHERE id = $1 AND is_bot)
+`
+
+func (q *Queries) IsBot(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isBot, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setPassword = `-- name: SetPassword :exec

@@ -11,6 +11,9 @@ SELECT * FROM users WHERE email = @email;
 -- name: GetUser :one
 SELECT * FROM users WHERE id = @id;
 
+-- name: IsBot :one
+SELECT EXISTS (SELECT FROM users WHERE id = @id AND is_bot);
+
 -- name: CreateEmailJob :exec
 INSERT INTO email_jobs (user_id, kind) VALUES (@user_id, @kind);
 
