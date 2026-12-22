@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -42,6 +43,9 @@ func newHarness(t *testing.T) *harness {
 	h.apply(&exchangev1.Command{}) // The first command also fills the insurance fund.
 	return h
 }
+
+// id returns a new order id.
+func (h *harness) id() string { return fmt.Sprint("order ", h.offset) }
 
 func (h *harness) apply(cmd *exchangev1.Command) []*exchangev1.Event {
 	h.t.Helper()

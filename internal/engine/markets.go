@@ -34,6 +34,9 @@ const (
 type market struct {
 	Index fixed.Price `json:"index"`
 	Mark  fixed.Price `json:"mark"`
+	// Basis is the average distance of the order book from the index, in
+	// millionths of a tick.
+	Basis int64 `json:"basis"`
 	// Last is the price of the last trade, or 0.
 	Last fixed.Price `json:"last"`
 	// Trades is the number of trades so far.

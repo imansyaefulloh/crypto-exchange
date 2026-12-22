@@ -22,8 +22,7 @@ func (e *Engine) tick(userID string, c *exchangev1.IndexTick) {
 	}
 	for _, p := range c.GetPrices() {
 		m := e.Markets[p.GetSymbol()]
-		m.Index = fixed.Price(p.GetPrice())
-		m.Mark = m.Index
+		m.setIndex(fixed.Price(p.GetPrice()))
 		e.emit(&exchangev1.Event{Kind: &exchangev1.Event_PricesChanged{PricesChanged: &exchangev1.PricesChanged{
 			Symbol: p.GetSymbol(), IndexPrice: int64(m.Index), MarkPrice: int64(m.Mark),
 		}}})

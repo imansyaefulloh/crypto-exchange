@@ -939,10 +939,10 @@ Module: `risk` · Tag: `slice-15-liquidation`
 
 Replace the temporary mark price with the formula in spec section 4.5.
 
-- [ ] **T63 done**
-  - [ ] The average and the 0.5% limit match hand-calculated values using integers only
-  - [ ] An empty side of the book counts as zero
-  - [ ] One unusual trade doesn't change the mark price
+- [x] **T63 done**
+  - [x] The average and the 0.5% limit match hand-calculated values using integers only
+  - [x] An empty side of the book counts as zero
+  - [x] One unusual trade doesn't change the mark price
 - **Verify:** `go test ./internal/engine`
 - **Depends on:** T54, T44
 - **Size:** S
