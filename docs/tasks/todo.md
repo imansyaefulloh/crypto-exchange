@@ -205,10 +205,10 @@ Module: `identity` · Tag: `slice-04-reset`
 
 Reuse email jobs and tokens for password resets.
 
-- [ ] **T14 done**
-  - [ ] A link works once within 30 minutes
-  - [ ] A reset ends every session for that user and verifies the email
-  - [ ] Known and unknown emails get the same response
+- [x] **T14 done**
+  - [x] A link works once within 30 minutes
+  - [x] A reset ends every session for that user and verifies the email
+  - [x] Known and unknown emails get the same response
 - **Verify:** `go test -tags=integration ./internal/identity/...`
 - **Depends on:** T07, T10, T13
 - **Size:** M

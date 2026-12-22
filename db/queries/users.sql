@@ -13,3 +13,6 @@ SELECT * FROM users WHERE id = @id;
 
 -- name: CreateEmailJob :exec
 INSERT INTO email_jobs (user_id, kind) VALUES (@user_id, @kind);
+
+-- name: SetPassword :exec
+UPDATE users SET password_hash = @password_hash WHERE id = @id;

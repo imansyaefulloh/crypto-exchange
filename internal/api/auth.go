@@ -18,6 +18,8 @@ type identityService interface {
 	UserBySession(ctx context.Context, token string) (identity.User, error)
 	VerifyEmail(ctx context.Context, token string) error
 	ResendVerification(ctx context.Context, email string) error
+	RequestPasswordReset(ctx context.Context, email string) error
+	ResetPassword(ctx context.Context, token, password string) error
 }
 
 type authHandlers struct {
@@ -110,6 +112,39 @@ func (h authHandlers) resendVerification(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, statusBody{"check_email"})
+}
+
+func (h authHandlers) forgotPassword(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Email string `json:"email"`
+	}
+	if !h.limits.checkIP(w, r, limitPasswordIP) || !readJSON(w, r, &body) {
+		return
+	}
+	if !h.limits.checkEmail(w, r, limitPasswordEmail, body.Email) {
+		return
+	}
+	if err := h.identity.RequestPasswordReset(r.Context(), body.Email); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, statusBody{"check_email"})
+}
+
+func (h authHandlers) resetPassword(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if !h.limits.checkIP(w, r, limitPasswordIP) || !readJSON(w, r, &body) {
+		return
+	}
+	if err := h.identity.ResetPassword(r.Context(), body.Token, body.Password); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	clearSessionCookie(w)
+	writeJSON(w, http.StatusOK, statusBody{"password_changed"})
 }
 
 // fail turns an identity error into a response. Unknown errors are our fault:

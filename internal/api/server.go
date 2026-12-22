@@ -48,6 +48,8 @@ func NewHandler(d Deps) http.Handler {
 		r.Post("/auth/logout", auth.logout)
 		r.Post("/auth/email/verify", auth.verifyEmail)
 		r.Post("/auth/email/resend", auth.resendVerification)
+		r.Post("/auth/password/forgot", auth.forgotPassword)
+		r.Post("/auth/password/reset", auth.resetPassword)
 
 		r.Group(func(r chi.Router) {
 			r.Use(requireUser(d.Log, d.Identity))

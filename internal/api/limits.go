@@ -17,12 +17,14 @@ import (
 
 // The limits from section 7 of the spec.
 var (
-	limitGeneral     = ratelimit.Rule{Name: "general-ip", Burst: 40, Refill: time.Second / 20}
-	limitRegister    = ratelimit.Rule{Name: "register-ip", Burst: 5, Refill: time.Hour / 5}
-	limitLoginIP     = ratelimit.Rule{Name: "login-ip", Burst: 5, Refill: time.Minute / 5}
-	limitLoginEmail  = ratelimit.Rule{Name: "login-email", Burst: 10, Refill: time.Hour / 10}
-	limitResendIP    = ratelimit.Rule{Name: "resend-ip", Burst: 10, Refill: time.Hour / 10}
-	limitResendEmail = ratelimit.Rule{Name: "resend-email", Burst: 3, Refill: time.Hour / 3}
+	limitGeneral       = ratelimit.Rule{Name: "general-ip", Burst: 40, Refill: time.Second / 20}
+	limitRegister      = ratelimit.Rule{Name: "register-ip", Burst: 5, Refill: time.Hour / 5}
+	limitLoginIP       = ratelimit.Rule{Name: "login-ip", Burst: 5, Refill: time.Minute / 5}
+	limitLoginEmail    = ratelimit.Rule{Name: "login-email", Burst: 10, Refill: time.Hour / 10}
+	limitResendIP      = ratelimit.Rule{Name: "resend-ip", Burst: 10, Refill: time.Hour / 10}
+	limitResendEmail   = ratelimit.Rule{Name: "resend-email", Burst: 3, Refill: time.Hour / 3}
+	limitPasswordIP    = ratelimit.Rule{Name: "password-ip", Burst: 10, Refill: time.Hour / 10}
+	limitPasswordEmail = ratelimit.Rule{Name: "password-email", Burst: 3, Refill: time.Hour / 3}
 )
 
 type limiter interface {
