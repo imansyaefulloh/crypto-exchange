@@ -102,7 +102,7 @@ func NewHandler(d Deps) http.Handler {
 // newRouter returns a router with the parts every request passes through.
 func newRouter(d Deps) *chi.Mux {
 	r := chi.NewRouter()
-	r.Use(traced(d.Tracer), recordRequests(d.Log, d.Metrics), recoverPanics(d.Log))
+	r.Use(protectResponses, traced(d.Tracer), recordRequests(d.Log, d.Metrics), recoverPanics(d.Log))
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusNotFound, "not_found", "There is nothing at this address.")
 	})

@@ -100,7 +100,8 @@ function chartOptions(interval: Interval) {
   const clock = { hour: '2-digit', minute: '2-digit' } as const
   return {
     autoSize: true,
-    layout: { background: { color: 'transparent' }, textColor: MUTED },
+    // ChartPanel names TradingView below the chart, where everyone can read it.
+    layout: { background: { color: 'transparent' }, textColor: MUTED, attributionLogo: false },
     grid: { vertLines: { color: LINE }, horzLines: { color: LINE } },
     rightPriceScale: { borderColor: LINE },
     timeScale: {
