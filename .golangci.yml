@@ -8,9 +8,27 @@ linters:
   default: standard
   enable:
     - bodyclose  # HTTP response bodies that are never closed
+    - depguard   # packages that may not be used in some places
     - errorlint  # errors compared in ways that break when they are wrapped
     - gosec      # common security mistakes
     - misspell
+  settings:
+    depguard:
+      rules:
+        # The engine must give the same answer every time. Anything that isn't
+        # on this list, such as "time" or "os", could break that.
+        engine-core:
+          files: ["**/internal/engine/*.go", "!$test"]
+          list-mode: strict
+          allow:
+            - cmp
+            - errors
+            - maps
+            - math$
+            - slices
+            - strconv
+            - crypto-exchange/gen/exchange/v1
+            - crypto-exchange/internal/fixed
   exclusions:
     rules:
       # Tests build unsafe requests on purpose.

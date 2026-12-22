@@ -269,10 +269,10 @@ Run one Kafka broker, create both topics, and add shared producer and consumer c
 
 Create the pure function that turns state and a command into events.
 
-- [ ] **T18 done**
-  - [ ] A deposit increases the available balance by the exact amount
-  - [ ] A repeated deposit id changes nothing
-  - [ ] The package has no I/O, clock, or goroutines, and a lint rule enforces its imports
+- [x] **T18 done**
+  - [x] A deposit increases the available balance by the exact amount
+  - [x] A repeated deposit id changes nothing
+  - [x] The package has no I/O, clock, or goroutines, and a lint rule enforces its imports
 - **Verify:** `go test -cover ./internal/engine`
 - **Depends on:** T16, T17
 - **Size:** M
