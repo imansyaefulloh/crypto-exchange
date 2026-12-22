@@ -1,0 +1,303 @@
+package api
+
+import (
+	"context"
+	"log/slog"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"uuid"
+
+	"github.com/twmb/franz-go/pkg/kgo"
+	"golang.org/x/sync/errgroup"
+	"google.golang.org/protobuf/proto"
+
+	"crypto-exchange/gen/db"
+	exchangev1 "crypto-exchange/gen/exchange/v1"
+	"crypto-exchange/internal/fixed"
+	"crypto-exchange/internal/platform"
+	"crypto-exchange/internal/trading"
+)
+
+const (
+	// flushEvery limits how often a book or account is sent.
+	flushEvery = 100 * time.Millisecond
+	// positionsEvery is how often open positions get a new profit or loss.
+	positionsEvery = time.Second
+)
+
+// publisher is the part of the WebSocket hub that the feed needs.
+type publisher interface {
+	Publish(channel string, value any)
+	PublishState(channel string, value any)
+	PublishAccount(userID string, value any)
+	Watching(userID string) bool
+}
+
+// Feed tells connected users what happens in the engine.
+//
+// Trades and orders are sent directly from the engine's events. Books, prices,
+// and balances can change hundreds of times per second. For those, an event
+// only makes a note, and ten times per second we ask the engine for the current
+// state of whatever has a note.
+type Feed struct {
+	log      *slog.Logger
+	hub      publisher
+	trading  tradingService
+	accounts accountsService
+
+	mu       sync.Mutex // protects everything below
+	started  bool
+	books    map[string]bool
+	tickers  bool
+	users    map[string]bool
+	holders  map[string]bool // users with a position who are watching
+	settings map[string]*exchangev1.Market
+}
+
+func newFeed(log *slog.Logger, hub publisher, trading tradingService, accounts accountsService) *Feed {
+	return &Feed{
+		log: log, hub: hub, trading: trading, accounts: accounts,
+		books: map[string]bool{}, tickers: true, users: map[string]bool{}, holders: map[string]bool{},
+	}
+}
+
+// Run sends news until ctx is cancelled.
+func (f *Feed) Run(ctx context.Context, brokers string, topics platform.Topics) error {
+	// Old events are of no use to anyone here, so we start at the end.
+	client, err := platform.NewKafka(brokers, kgo.ConsumeTopics(topics.Events), kgo.ConsumeResetOffset(kgo.NewOffset().AtEnd()))
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error { return f.consume(ctx, client) })
+	group.Go(func() error { return f.flushRegularly(ctx) })
+	return group.Wait()
+}
+
+func (f *Feed) consume(ctx context.Context, client *kgo.Client) error {
+	for {
+		fetches := client.PollFetches(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
+		fetches.EachError(func(_ string, _ int32, err error) {
+			f.log.WarnContext(ctx, "read events for the live feed", "error", err)
+		})
+		for _, record := range fetches.Records() {
+			var events exchangev1.Events
+			if err := proto.Unmarshal(record.Value, &events); err != nil {
+				f.log.ErrorContext(ctx, "unreadable events", "offset", record.Offset, "error", err)
+				continue
+			}
+			f.handle(ctx, &events)
+		}
+	}
+}
+
+func (f *Feed) flushRegularly(ctx context.Context) error {
+	flush, positions := time.NewTicker(flushEvery), time.NewTicker(positionsEvery)
+	defer flush.Stop()
+	defer positions.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-positions.C:
+			f.refreshPositions()
+		case <-flush.C:
+			f.flush(ctx)
+		}
+	}
+}
+
+type tradeBody struct {
+	ID       string    `json:"id"`
+	Price    string    `json:"price"`
+	Quantity string    `json:"quantity"`
+	Side     string    `json:"side"` // of the taker, who decided to trade now
+	Time     time.Time `json:"time"`
+}
+
+// accountNews is a message in the account channel. Exactly one of the pointers
+// is set.
+type accountNews struct {
+	Type    string        `json:"type"`
+	Account *accountBody  `json:"account,omitempty"`
+	Order   *orderBody    `json:"order,omitempty"`
+	Fill    *liveFillBody `json:"fill,omitempty"`
+}
+
+type liveFillBody struct {
+	TradeID     string `json:"trade_id"`
+	OrderID     string `json:"order_id"`
+	Symbol      string `json:"symbol"`
+	Side        string `json:"side"`
+	Price       string `json:"price"`
+	Quantity    string `json:"quantity"`
+	Fee         string `json:"fee"`
+	RealizedPnL string `json:"realized_pnl"`
+	Role        string `json:"role"`
+}
+
+// handle passes on the events of one command.
+func (f *Feed) handle(ctx context.Context, events *exchangev1.Events) {
+	markets, err := f.trading.Settings(ctx)
+	if err != nil {
+		f.log.WarnContext(ctx, "no market settings for the live feed", "error", err)
+		return
+	}
+	at := time.UnixMilli(events.GetTimeMs()).UTC()
+	for _, ev := range events.GetEvents() {
+		switch kind := ev.GetKind().(type) {
+		case *exchangev1.Event_Trade:
+			t := kind.Trade
+			m := markets[t.GetSymbol()]
+			f.hub.Publish("trades:"+t.GetSymbol(), tradeBody{
+				ID: strconv.FormatInt(t.GetTradeId(), 10), Price: priceText(m, t.GetPrice()), Quantity: qtyText(m, t.GetQty()),
+				Side: trading.SideWord(t.GetTakerSide()), Time: at,
+			})
+			f.sendFill(m, t, t.GetMaker(), "maker", trading.OtherSideWord(t.GetTakerSide()))
+			f.sendFill(m, t, t.GetTaker(), "taker", trading.SideWord(t.GetTakerSide()))
+			f.note(func() { f.books[t.GetSymbol()], f.tickers = true, true })
+		case *exchangev1.Event_OrderChanged:
+			o := kind.OrderChanged
+			f.note(func() { f.books[o.GetSymbol()] = true })
+			f.sendOrder(markets[o.GetSymbol()], o, events.GetCommandOffset(), at)
+		case *exchangev1.Event_AccountChanged:
+			f.watch(kind.AccountChanged.GetUserId())
+		case *exchangev1.Event_PositionChanged:
+			f.watch(kind.PositionChanged.GetUserId())
+		case *exchangev1.Event_LeverageChanged:
+			f.watch(kind.LeverageChanged.GetUserId())
+		}
+	}
+}
+
+func (f *Feed) note(change func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change()
+}
+
+// watch makes sure that a user gets their account with the next flush.
+func (f *Feed) watch(userID string) { f.note(func() { f.users[userID] = true }) }
+
+func (f *Feed) sendFill(m *exchangev1.Market, t *exchangev1.Trade, fill *exchangev1.Fill, role, side string) {
+	if !f.hub.Watching(fill.GetUserId()) {
+		return
+	}
+	f.hub.PublishAccount(fill.GetUserId(), accountNews{Type: "fill", Fill: &liveFillBody{
+		TradeID: strconv.FormatInt(t.GetTradeId(), 10), OrderID: fill.GetOrderId(), Symbol: t.GetSymbol(), Side: side,
+		Price: priceText(m, t.GetPrice()), Quantity: qtyText(m, t.GetQty()), Fee: fixed.USDT(fill.GetFee()).String(),
+		RealizedPnL: fixed.USDT(fill.GetRealizedPnl()).String(), Role: role,
+	}})
+}
+
+func (f *Feed) sendOrder(m *exchangev1.Market, o *exchangev1.OrderChanged, offset int64, at time.Time) {
+	if !f.hub.Watching(o.GetUserId()) {
+		return
+	}
+	id, err := uuid.Parse(o.GetOrderId())
+	if err != nil {
+		return // Not an order from our API.
+	}
+	body := newOrderBody(m, db.Order{
+		ID: id, Symbol: o.GetSymbol(), Side: trading.SideWord(o.GetSide()), Type: trading.TypeWord(o.GetType()),
+		Price: o.GetPrice(), Qty: o.GetQty(), Filled: o.GetFilled(), Status: trading.StatusWord(o.GetStatus()),
+		Reason: o.GetReason(), ReduceOnly: o.GetReduceOnly(), CommandOffset: offset, CreatedAt: at,
+	})
+	f.hub.PublishAccount(o.GetUserId(), accountNews{Type: "order", Order: &body})
+}
+
+// refreshPositions notes everyone who holds a position. Its profit depends on
+// the price, which changes without any event for that user.
+func (f *Feed) refreshPositions() {
+	f.note(func() { maps.Copy(f.users, f.holders) })
+}
+
+// flush sends the current state of everything that has changed. When the engine
+// doesn't answer, the notes stay for the next time.
+func (f *Feed) flush(ctx context.Context) {
+	f.mu.Lock()
+	books, tickers, users := f.books, f.tickers, f.users
+	f.books, f.tickers, f.users = map[string]bool{}, false, map[string]bool{}
+	started := f.started
+	f.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if tickers {
+		markets, err := f.trading.Markets(ctx)
+		if err != nil {
+			f.failed(ctx, err, func() { f.tickers = true })
+		}
+		for _, m := range markets {
+			f.hub.PublishState("ticker:"+m.GetSymbol(), newTickerBody(m))
+			if !started { // Clients want to see a book even if nobody has traded yet.
+				books[m.GetSymbol()] = true
+			}
+		}
+		if err == nil && !started {
+			f.note(func() {
+				f.started, f.settings = true, map[string]*exchangev1.Market{}
+				for _, m := range markets {
+					f.settings[m.GetSymbol()] = m
+				}
+			})
+		}
+	}
+	for _, symbol := range slices.Sorted(maps.Keys(books)) {
+		book, m, err := f.trading.Book(ctx, symbol)
+		if err != nil {
+			f.failed(ctx, err, func() { f.books[symbol] = true })
+			continue
+		}
+		f.hub.PublishState("book:"+symbol, newBookBody(m, book))
+	}
+	for _, user := range slices.Sorted(maps.Keys(users)) {
+		f.sendAccount(ctx, user)
+	}
+}
+
+func (f *Feed) sendAccount(ctx context.Context, user string) {
+	id, err := uuid.Parse(user)
+	if err != nil || !f.hub.Watching(user) {
+		f.note(func() { delete(f.holders, user) })
+		return
+	}
+	balance, err := f.accounts.Balance(ctx, id)
+	if err == nil {
+		var markets map[string]*exchangev1.Market
+		if markets, err = f.trading.Settings(ctx); err == nil {
+			body := newAccountBody(balance, markets)
+			f.hub.PublishAccount(user, accountNews{Type: "account", Account: &body})
+			f.note(func() {
+				if len(body.Positions) > 0 {
+					f.holders[user] = true
+				} else {
+					delete(f.holders, user)
+				}
+			})
+			return
+		}
+	}
+	f.failed(ctx, err, func() { f.users[user] = true })
+}
+
+func (f *Feed) failed(ctx context.Context, err error, keep func()) {
+	f.log.WarnContext(ctx, "couldn't refresh the live feed", "error", err)
+	f.note(keep)
+}
+
+// isPublic reports whether everyone may subscribe to a channel.
+func (f *Feed) isPublic(channel string) bool {
+	kind, symbol, _ := strings.Cut(channel, ":")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return (kind == "book" || kind == "trades" || kind == "ticker") && f.settings[symbol] != nil
+}

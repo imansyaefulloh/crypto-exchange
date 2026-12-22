@@ -55,6 +55,9 @@ func TestMatch_OpensBothPositions(t *testing.T) {
 	}
 	h.want(events, "m", "FILLED")
 	h.want(events, "t", "FILLED")
+	if got := h.e.MarketViews()[0].Last; got != 600_000 {
+		t.Errorf("last price = %d, want 600000", got)
+	}
 	h.wantPosition("maker", btc, position{Size: -100, EntryCost: 6000 * usdt, Margin: 600 * usdt})
 	h.wantPosition("taker", btc, position{Size: 100, EntryCost: 6000 * usdt, Margin: 600 * usdt})
 	// Fees are 0.02% and 0.05%. What was reserved for 60,100 is back.

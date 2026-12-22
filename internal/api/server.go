@@ -33,18 +33,27 @@ type Deps struct {
 	Limiter   limiter
 	// TrustedProxies may tell us a visitor's address.
 	TrustedProxies []netip.Prefix
+	// Live serves WebSocket connections at /ws.
+	Live http.Handler
+	// SessionsChanged is called when a session may have ended.
+	SessionsChanged func(context.Context)
 }
 
 // NewHandler returns all the routes served by the API.
 func NewHandler(d Deps) http.Handler {
+	mux := http.NewServeMux()
 	r := newRouter(d)
+	mux.Handle("/", r)
 	r.Get("/healthz", handleHealthz)
 	r.Get("/readyz", handleReadyz(d.Log, d.PingDB))
 
 	limits := limits{limiter: d.Limiter, trusted: d.TrustedProxies, log: d.Log}
-	auth := authHandlers{log: d.Log, identity: d.Identity, limits: limits}
+	auth := authHandlers{log: d.Log, identity: d.Identity, limits: limits, sessionsChanged: d.SessionsChanged}
 	account := accountHandlers{log: d.Log, accounts: d.Accounts, trading: d.Trading}
 	orders := tradingHandlers{log: d.Log, trading: d.Trading, limits: limits}
+	// A connection can last for hours. Without the usual logs and measurements,
+	// it doesn't look like a very slow request.
+	mux.Handle("GET /ws", limits.general(d.Live))
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(refuseOtherSites(d.PublicURL), limits.general)
 		r.Post("/auth/register", auth.register)
@@ -73,7 +82,7 @@ func NewHandler(d Deps) http.Handler {
 			r.With(requireVerified).Post("/orders", orders.place)
 		})
 	})
-	return r
+	return mux
 }
 
 // newRouter returns a router with the parts every request passes through.

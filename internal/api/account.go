@@ -22,14 +22,23 @@ func (h accountHandlers) balance(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	body := struct {
-		Available   string         `json:"available"`
-		InOrders    string         `json:"in_orders"`
-		InPositions string         `json:"in_positions"`
-		Positions   []positionBody `json:"positions"`
-		// Leverage by market, only where the user has used it.
-		Leverage map[string]int64 `json:"leverage"`
-	}{Available: b.Available.String(), InOrders: b.InOrders.String(), Positions: make([]positionBody, 0, len(b.Positions)), Leverage: map[string]int64{}}
+	writeJSON(w, http.StatusOK, newAccountBody(b, markets))
+}
+
+type accountBody struct {
+	Available   string         `json:"available"`
+	InOrders    string         `json:"in_orders"`
+	InPositions string         `json:"in_positions"`
+	Positions   []positionBody `json:"positions"`
+	// Leverage by market, only where the user has used it.
+	Leverage map[string]int64 `json:"leverage"`
+}
+
+func newAccountBody(b accounts.Balance, markets map[string]*exchangev1.Market) accountBody {
+	body := accountBody{
+		Available: b.Available.String(), InOrders: b.InOrders.String(),
+		Positions: make([]positionBody, 0, len(b.Positions)), Leverage: map[string]int64{},
+	}
 	for _, m := range b.Markets {
 		body.Leverage[m.GetSymbol()] = m.GetLeverage()
 	}
@@ -39,7 +48,7 @@ func (h accountHandlers) balance(w http.ResponseWriter, r *http.Request) {
 		body.Positions = append(body.Positions, newPositionBody(markets[p.GetSymbol()], p))
 	}
 	body.InPositions = margins.String()
-	writeJSON(w, http.StatusOK, body)
+	return body
 }
 
 type positionBody struct {
@@ -60,16 +69,12 @@ func newPositionBody(m *exchangev1.Market, p *exchangev1.Position) positionBody 
 	if size < 0 {
 		side, size = "short", -size
 	}
-	body := positionBody{
+	return positionBody{
 		Symbol: p.GetSymbol(), Side: side, Quantity: qtyText(m, size), EntryPrice: priceText(m, p.GetEntryPrice()),
 		MarkPrice: priceText(m, p.GetMarkPrice()), Margin: fixed.USDT(p.GetMargin()).String(),
 		Unrealized: fixed.USDT(p.GetUnrealizedPnl()).String(), Leverage: p.GetLeverage(),
+		Liquidation: optionalPrice(m, p.GetLiquidationPrice()),
 	}
-	if price := p.GetLiquidationPrice(); price > 0 {
-		text := priceText(m, price)
-		body.Liquidation = &text
-	}
-	return body
 }
 
 func (h accountHandlers) ledger(w http.ResponseWriter, r *http.Request) {

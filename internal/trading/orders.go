@@ -67,11 +67,6 @@ type NewOrder struct {
 	ReduceOnly         bool
 }
 
-var (
-	sides = map[string]exchangev1.Side{"buy": exchangev1.Side_SIDE_BUY, "sell": exchangev1.Side_SIDE_SELL}
-	types = map[string]exchangev1.OrderType{"limit": exchangev1.OrderType_ORDER_TYPE_LIMIT, "market": exchangev1.OrderType_ORDER_TYPE_MARKET}
-)
-
 // Place sends an order to the engine and returns its id. The engine decides
 // later whether it accepts the order.
 func (s *Service) Place(ctx context.Context, userID uuid.UUID, o NewOrder, key string) (uuid.UUID, error) {

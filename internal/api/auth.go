@@ -26,6 +26,8 @@ type authHandlers struct {
 	log      *slog.Logger
 	identity identityService
 	limits   limits
+	// sessionsChanged ends live connections that are no longer allowed.
+	sessionsChanged func(context.Context)
 }
 
 func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
@@ -70,6 +72,7 @@ func (h authHandlers) logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	h.sessionsChanged(r.Context())
 	clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -143,6 +146,7 @@ func (h authHandlers) resetPassword(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	h.sessionsChanged(r.Context())
 	clearSessionCookie(w)
 	writeJSON(w, http.StatusOK, statusBody{"password_changed"})
 }

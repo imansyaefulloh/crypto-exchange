@@ -110,17 +110,20 @@ func (h tradingHandlers) setLeverage(w http.ResponseWriter, r *http.Request) {
 }
 
 type orderBody struct {
-	ID         string    `json:"id"`
-	Symbol     string    `json:"symbol"`
-	Side       string    `json:"side"`
-	Type       string    `json:"type"`
-	Price      string    `json:"price"`
-	Quantity   string    `json:"quantity"`
-	Filled     string    `json:"filled"`
-	Status     string    `json:"status"`
-	Reason     string    `json:"reason"`
-	ReduceOnly bool      `json:"reduce_only"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID         string `json:"id"`
+	Symbol     string `json:"symbol"`
+	Side       string `json:"side"`
+	Type       string `json:"type"`
+	Price      string `json:"price"`
+	Quantity   string `json:"quantity"`
+	Filled     string `json:"filled"`
+	Status     string `json:"status"`
+	Reason     string `json:"reason"`
+	ReduceOnly bool   `json:"reduce_only"`
+	// Version is higher for a newer state of the same order. The live stream
+	// and the database can overtake each other.
+	Version   int64     `json:"version"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 func (h tradingHandlers) list(w http.ResponseWriter, r *http.Request) {
@@ -147,16 +150,20 @@ func (h tradingHandlers) list(w http.ResponseWriter, r *http.Request) {
 	p := page[orderBody]{Items: make([]orderBody, 0, len(orders))}
 	for _, o := range orders {
 		// A rejected order can name a market that doesn't exist.
-		m := markets[o.Symbol]
-		p.Items = append(p.Items, orderBody{
-			ID: o.ID.String(), Symbol: o.Symbol, Side: o.Side, Type: o.Type, Price: priceText(m, o.Price),
-			Quantity: qtyText(m, o.Qty), Filled: qtyText(m, o.Filled), Status: o.Status, Reason: o.Reason, ReduceOnly: o.ReduceOnly, CreatedAt: o.CreatedAt,
-		})
+		p.Items = append(p.Items, newOrderBody(markets[o.Symbol], o))
 	}
 	if len(orders) == trading.PageSize {
 		p.Next = &p.Items[len(p.Items)-1].ID
 	}
 	writeJSON(w, http.StatusOK, p)
+}
+
+func newOrderBody(m *exchangev1.Market, o db.Order) orderBody {
+	return orderBody{
+		ID: o.ID.String(), Symbol: o.Symbol, Side: o.Side, Type: o.Type, Price: priceText(m, o.Price),
+		Quantity: qtyText(m, o.Qty), Filled: qtyText(m, o.Filled), Status: o.Status, Reason: o.Reason, ReduceOnly: o.ReduceOnly,
+		Version: o.CommandOffset, CreatedAt: o.CreatedAt,
+	}
 }
 
 func priceText(m *exchangev1.Market, ticks int64) string {

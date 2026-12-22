@@ -66,10 +66,7 @@ func newHub(t *testing.T, change func(*Config)) (*Hub, string, *sessions) {
 
 func dial(t *testing.T, url, user string) *websocket.Conn {
 	t.Helper()
-	conn, resp, err := websocket.Dial(t.Context(), url+"?user="+user, nil)
-	if resp != nil && resp.Body != nil {
-		_ = resp.Body.Close()
-	}
+	conn, _, err := websocket.Dial(t.Context(), url+"?user="+user, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

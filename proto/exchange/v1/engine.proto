@@ -50,7 +50,7 @@ message Position {
   int64 unrealized_pnl = 6;
   // Zero when the position can't be liquidated.
   int64 liquidation_price = 7;
-  int64 leverage = 8;s
+  int64 leverage = 8;
 }
 
 message GetBalancesRequest {}
@@ -91,6 +91,8 @@ message Market {
   int64 liquidation_fee = 10;
   int64 index_price = 11;
   int64 mark_price = 12;
+  // Zero before the first trade.
+  int64 last_price = 13;
 }
 
 message GetBookRequest {

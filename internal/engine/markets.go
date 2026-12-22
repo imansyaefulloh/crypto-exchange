@@ -34,6 +34,8 @@ const (
 type market struct {
 	Index fixed.Price `json:"index"`
 	Mark  fixed.Price `json:"mark"`
+	// Last is the price of the last trade, or 0.
+	Last fixed.Price `json:"last"`
 	// Trades is the number of trades so far.
 	Trades int64 `json:"trades"`
 
@@ -99,7 +101,7 @@ func fee(value fixed.USDT, rate fixed.PPM) fixed.USDT {
 // MarketView is a copy of a market, safe to keep.
 type MarketView struct {
 	Market
-	Index, Mark fixed.Price
+	Index, Mark, Last fixed.Price
 }
 
 // MarketViews returns all markets, sorted by symbol.
@@ -107,7 +109,7 @@ func (e *Engine) MarketViews() []MarketView {
 	views := make([]MarketView, 0, len(e.Markets))
 	for _, symbol := range slices.Sorted(maps.Keys(e.Markets)) {
 		m := e.Markets[symbol]
-		views = append(views, MarketView{Market: *m.cfg, Index: m.Index, Mark: m.Mark})
+		views = append(views, MarketView{Market: *m.cfg, Index: m.Index, Mark: m.Mark, Last: m.Last})
 	}
 	return views
 }

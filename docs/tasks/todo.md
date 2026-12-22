@@ -689,10 +689,10 @@ Manage connections and channel subscriptions.
 
 Send trades and ticker values from engine events, and the book from engine queries.
 
-- [ ] **T47 done**
-  - [ ] Book updates arrive at most every 100 ms and only after a change
-  - [ ] The engine is queried once per market, however many clients are connected
-  - [ ] A public client never receives user ids
+- [x] **T47 done**
+  - [x] Book updates arrive at most every 100 ms and only after a change
+  - [x] The engine is queried once per market, however many clients are connected
+  - [x] A public client never receives user ids
 - **Verify:** `go test -race ./internal/api/ws/...`
 - **Depends on:** T46, T34, T36
 - **Size:** M
@@ -702,10 +702,10 @@ Send trades and ticker values from engine events, and the book from engine queri
 
 Send each user their own orders, fills, balances, and positions.
 
-- [ ] **T48 done**
-  - [ ] A user never receives another user's data
-  - [ ] Logged-out clients can't subscribe
-  - [ ] Logging out or resetting a password closes the user's private streams
+- [x] **T48 done**
+  - [x] A user never receives another user's data
+  - [x] Logged-out clients can't subscribe
+  - [x] Logging out or resetting a password closes the user's private streams
 - **Verify:** `go test -race ./internal/api/ws/...`
 - **Depends on:** T46, T37
 - **Size:** S

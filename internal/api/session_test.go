@@ -23,6 +23,8 @@ func (f fakeIdentity) Login(_ context.Context, _, password string) (string, erro
 
 func (f fakeIdentity) Logout(context.Context, string) error { return nil }
 
+func (f fakeIdentity) ResetPassword(context.Context, string, string) error { return nil }
+
 func (f fakeIdentity) UserBySession(_ context.Context, token string) (identity.User, error) {
 	switch token {
 	case "good-token":
@@ -45,6 +47,7 @@ func testDeps() Deps {
 	return Deps{
 		Log: slog.New(slog.DiscardHandler), Metrics: prometheus.NewRegistry(), Tracer: noop.NewTracerProvider(),
 		PingDB: databaseUp, Identity: fakeIdentity{}, Accounts: fakeAccounts{}, Trading: fakeTrading{}, PublicURL: "https://exchange.test", Limiter: fakeLimiter{},
+		Live: http.NotFoundHandler(), SessionsChanged: func(context.Context) {},
 	}
 }
 

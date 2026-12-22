@@ -569,8 +569,10 @@ type Market struct {
 	LiquidationFee  int64                  `protobuf:"varint,10,opt,name=liquidation_fee,json=liquidationFee,proto3" json:"liquidation_fee,omitempty"`
 	IndexPrice      int64                  `protobuf:"varint,11,opt,name=index_price,json=indexPrice,proto3" json:"index_price,omitempty"`
 	MarkPrice       int64                  `protobuf:"varint,12,opt,name=mark_price,json=markPrice,proto3" json:"mark_price,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Zero before the first trade.
+	LastPrice     int64 `protobuf:"varint,13,opt,name=last_price,json=lastPrice,proto3" json:"last_price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Market) Reset() {
@@ -683,6 +685,13 @@ func (x *Market) GetIndexPrice() int64 {
 func (x *Market) GetMarkPrice() int64 {
 	if x != nil {
 		return x.MarkPrice
+	}
+	return 0
+}
+
+func (x *Market) GetLastPrice() int64 {
+	if x != nil {
+		return x.LastPrice
 	}
 	return 0
 }
@@ -894,7 +903,7 @@ const file_exchange_v1_engine_proto_rawDesc = "" +
 	"\x0eunrealized_pnl\x18\x04 \x01(\x03R\runrealizedPnl\"\x13\n" +
 	"\x11GetMarketsRequest\"C\n" +
 	"\x12GetMarketsResponse\x12-\n" +
-	"\amarkets\x18\x01 \x03(\v2\x13.exchange.v1.MarketR\amarkets\"\x96\x03\n" +
+	"\amarkets\x18\x01 \x03(\v2\x13.exchange.v1.MarketR\amarkets\"\xb5\x03\n" +
 	"\x06Market\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12%\n" +
 	"\x0eprice_decimals\x18\x02 \x01(\x05R\rpriceDecimals\x12!\n" +
@@ -910,7 +919,9 @@ const file_exchange_v1_engine_proto_rawDesc = "" +
 	"\vindex_price\x18\v \x01(\x03R\n" +
 	"indexPrice\x12\x1d\n" +
 	"\n" +
-	"mark_price\x18\f \x01(\x03R\tmarkPrice\">\n" +
+	"mark_price\x18\f \x01(\x03R\tmarkPrice\x12\x1d\n" +
+	"\n" +
+	"last_price\x18\r \x01(\x03R\tlastPrice\">\n" +
 	"\x0eGetBookRequest\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x14\n" +
 	"\x05depth\x18\x02 \x01(\x05R\x05depth\"\x90\x01\n" +

@@ -36,6 +36,7 @@ func (e *Engine) trade(m *market, maker, taker *order, qty fixed.Qty) {
 	}
 
 	m.Trades++
+	m.Last = price
 	money := &posting{}
 	event := &exchangev1.Trade{
 		Symbol: maker.Symbol, TradeId: m.Trades, Price: int64(price), Qty: int64(qty), TakerSide: taker.Side.proto(),

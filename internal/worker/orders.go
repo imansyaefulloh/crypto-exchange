@@ -8,19 +8,7 @@ import (
 
 	"crypto-exchange/gen/db"
 	exchangev1 "crypto-exchange/gen/exchange/v1"
-)
-
-// The database uses short words, which are easier to read than numbers.
-var (
-	sides    = map[exchangev1.Side]string{exchangev1.Side_SIDE_BUY: "buy", exchangev1.Side_SIDE_SELL: "sell"}
-	types    = map[exchangev1.OrderType]string{exchangev1.OrderType_ORDER_TYPE_LIMIT: "limit", exchangev1.OrderType_ORDER_TYPE_MARKET: "market"}
-	statuses = map[exchangev1.OrderStatus]string{
-		exchangev1.OrderStatus_ORDER_STATUS_OPEN:             "open",
-		exchangev1.OrderStatus_ORDER_STATUS_PARTIALLY_FILLED: "partially_filled",
-		exchangev1.OrderStatus_ORDER_STATUS_FILLED:           "filled",
-		exchangev1.OrderStatus_ORDER_STATUS_CANCELLED:        "cancelled",
-		exchangev1.OrderStatus_ORDER_STATUS_REJECTED:         "rejected",
-	}
+	"crypto-exchange/internal/trading"
 )
 
 func saveOrder(ctx context.Context, q *db.Queries, offset int64, at time.Time, o *exchangev1.OrderChanged) error {
@@ -33,8 +21,8 @@ func saveOrder(ctx context.Context, q *db.Queries, offset int64, at time.Time, o
 		return fmt.Errorf("user id %q: %w", o.GetUserId(), err)
 	}
 	err = q.SaveOrder(ctx, db.SaveOrderParams{
-		ID: id, UserID: userID, Symbol: o.GetSymbol(), Side: sides[o.GetSide()], Type: types[o.GetType()],
-		Price: o.GetPrice(), Qty: o.GetQty(), Filled: o.GetFilled(), Status: statuses[o.GetStatus()], Reason: o.GetReason(),
+		ID: id, UserID: userID, Symbol: o.GetSymbol(), Side: trading.SideWord(o.GetSide()), Type: trading.TypeWord(o.GetType()),
+		Price: o.GetPrice(), Qty: o.GetQty(), Filled: o.GetFilled(), Status: trading.StatusWord(o.GetStatus()), Reason: o.GetReason(),
 		CommandOffset: offset, ReduceOnly: o.GetReduceOnly(), At: at,
 	})
 	if err != nil {

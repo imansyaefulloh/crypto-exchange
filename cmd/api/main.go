@@ -58,7 +58,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		return platform.Publish(ctx, kafka, topics.Commands, cmd)
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
-	s.ServeHTTP(ctx, addr, api.NewHandler(api.Deps{
+	deps := api.Deps{
 		Log: s.Log, Metrics: s.Metrics, Tracer: s.Tracer,
 		PingDB:    db.Ping,
 		Identity:  identity.New(db, rdb),
@@ -66,8 +66,14 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 		Trading:   trading.New(db, rdb, publish, engine),
 		PublicURL: publicURL,
 		Limiter:   ratelimit.New(rdb, limitScale), TrustedProxies: trustedProxies,
-	}))
+	}
+	hub, feed := api.NewLive(deps)
+	deps.Live, deps.SessionsChanged = hub, hub.CheckSessions
+	s.Group.Go(func() error { return hub.Run(ctx) })
+	s.Group.Go(func() error { return feed.Run(ctx, brokers, topics) })
+	s.ServeHTTP(ctx, addr, api.NewHandler(deps))
 	return func() {
+		hub.Close()
 		_ = engineConn.Close()
 		kafka.Close()
 		db.Close()

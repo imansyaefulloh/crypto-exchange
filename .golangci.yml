@@ -39,6 +39,9 @@ linters:
       # Tests build unsafe requests on purpose.
       - path: _test\.go
         linters: [gosec]
+      # The websocket package closes this body itself.
+      - source: websocket\.Dial
+        linters: [bodyclose]
 
 formatters:
   enable:

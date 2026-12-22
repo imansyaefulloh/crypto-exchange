@@ -86,7 +86,7 @@ func (s QueryServer) GetMarkets(ctx context.Context, _ *exchangev1.GetMarketsReq
 			Symbol: m.Symbol, PriceDecimals: m.PriceDecimals, QtyDecimals: m.QtyDecimals,
 			MaxQty: int64(m.MaxQty), MaxLeverage: m.MaxLeverage, DefaultLeverage: m.DefaultLeverage,
 			Maintenance: int64(m.Maintenance), MakerFee: int64(m.MakerFee), TakerFee: int64(m.TakerFee),
-			LiquidationFee: int64(m.LiquidationFee), IndexPrice: int64(m.Index), MarkPrice: int64(m.Mark),
+			LiquidationFee: int64(m.LiquidationFee), IndexPrice: int64(m.Index), MarkPrice: int64(m.Mark), LastPrice: int64(m.Last),
 		})
 	}
 	return resp, nil
