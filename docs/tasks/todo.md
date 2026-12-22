@@ -1114,10 +1114,10 @@ Record rates and payments, and add the current estimate to the ticker.
 
 Add the rate, countdown, and payment history.
 
-- [ ] **T75 done**
-  - [ ] The countdown matches the engine's settlement time
-  - [ ] The screen explains who pays whom
-  - [ ] Payments appear in history after settlement
+- [x] **T75 done**
+  - [x] The countdown matches the engine's settlement time
+  - [x] The screen explains who pays whom
+  - [x] Payments appear in history after settlement
 - **Verify:** `npm --prefix web test -- --run`; then run a two-minute funding interval locally
 - **Depends on:** T74, T66
 - **Size:** S

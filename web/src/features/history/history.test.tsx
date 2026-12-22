@@ -46,3 +46,14 @@ test('empty and failing lists say so', async () => {
   await userEvent.click(screen.getByRole('link', { name: 'Fills' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Try again in a moment.')
 })
+
+test('funding shows both directions', async () => {
+  const paid = {
+    id: '2', symbol: 'BTCUSDT-PERP', side: 'long', quantity: '0.100', amount: '-0.600000', rate: '0.000100', mark_price: '60000.0', created_at: '2026-01-02T08:00:00Z',
+  }
+  const received = { ...paid, id: '1', side: 'short', amount: '0.600000' }
+  fakeApi({ ...me, 'GET /api/v1/funding': [200, { items: [paid, received], next: null }] })
+  renderAt('/history/funding')
+  expect((await screen.findByText('Long 0.1')).closest('tr')).toHaveTextContent('60,000.00.0100%-0.60 USDT')
+  expect(screen.getByText('Short 0.1').closest('tr')).toHaveTextContent('+0.60 USDT')
+})

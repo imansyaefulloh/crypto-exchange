@@ -9,7 +9,7 @@ vi.mock('./Chart', () => ({ default: () => null }))
 
 const market = {
   symbol: 'BTCUSDT-PERP', price_decimals: 1, quantity_decimals: 3, max_quantity: '10.000', max_leverage: 50, default_leverage: 10,
-  maintenance_rate: '0.005000', maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null,
+  maintenance_rate: '0.005000', maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null, funding_rate: '0.000100', next_funding_at: null,
 }
 const position = {
   symbol: 'BTCUSDT-PERP', side: 'long', quantity: '0.100', entry_price: '60000.0', mark_price: '60000.0', margin: '600.000000',
@@ -103,4 +103,20 @@ test('the closing order cannot be cancelled', async () => {
   const orders = await screen.findByRole('region', { name: 'Open orders' })
   expect(await within(orders).findByText(/Liquidation/)).toBeInTheDocument()
   expect(within(orders).queryByRole('button', { name: /Cancel/ })).not.toBeInTheDocument()
+})
+
+// The message comes directly from the engine, before the worker has saved it.
+test('an open history page asks again after the worker had time to save', async () => {
+  const paid = {
+    id: '1', symbol: 'BTCUSDT-PERP', side: 'long', quantity: '0.100', amount: '-0.600000', rate: '0.000100', mark_price: '60000.0', created_at: '2026-01-02T08:00:00Z',
+  }
+  const routes = { ...base, 'GET /api/v1/funding': [200, { items: [], next: null }] as [number, unknown] }
+  fakeApi(routes)
+  renderAt('/history/funding')
+  await screen.findByText(/no funding payments yet/)
+  const news = await live()
+  news({ type: 'funding', funding: paid })
+  await new Promise((done) => setTimeout(done, 200))
+  fakeApi({ ...routes, 'GET /api/v1/funding': [200, { items: [paid], next: null }] }) // Now it is saved.
+  expect(await screen.findByText('Long 0.1', {}, { timeout: 3000 })).toBeInTheDocument()
 })

@@ -5,6 +5,7 @@ import { formatDecimal } from '../../lib/format'
 import { useSession } from '../auth/useSession'
 import { useMarkets, usePlacedOrder, type Market, type Order, type PlacedOrder } from './api'
 import { ChartPanel } from './ChartPanel'
+import { MarketHeader } from './MarketHeader'
 import { OpenOrders } from './OpenOrders'
 import { OrderBook } from './OrderBook'
 import { OrderForm } from './OrderForm'
@@ -62,11 +63,7 @@ function Market({ market }: { market: Market }) {
           Live updates are interrupted, so everything here may be old. Reconnecting…
         </p>
       )}
-      <dl className="flex gap-6 text-sm">
-        <Price label="Last price" value={market.last_price} market={market} />
-        <Price label="Mark price" value={market.mark_price} market={market} />
-        <Price label="Index price" value={market.index_price} market={market} />
-      </dl>
+      <MarketHeader market={market} />
       <ChartPanel market={market} />
       {result && <Outcome order={result} />}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -92,14 +89,5 @@ function Outcome({ order }: { order: Order }) {
     <p role="status" className="rounded-md border border-line p-3 text-sm">
       Your order was filled.
     </p>
-  )
-}
-
-function Price({ label, value, market }: { label: string; value: string | null; market: Market }) {
-  return (
-    <div>
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-lg tabular-nums">{value ? formatDecimal(value, market.price_decimals) : '–'}</dd>
-    </div>
   )
 }

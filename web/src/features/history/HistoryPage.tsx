@@ -1,13 +1,15 @@
 import { NavLink, Navigate, useParams } from 'react-router'
 import { PagedTable, Pnl, SideLabel } from '../../components/table'
 import { formatDecimal, formatTime, formatUsdt } from '../../lib/format'
+import { percent } from '../trade/funding'
 import { explainReason } from '../trade/reasons'
-import { useFillHistory, useLiquidationHistory, useOrderHistory, useTriggerHistory } from './api'
+import { useFillHistory, useLiquidationHistory, useFundingHistory, useOrderHistory, useTriggerHistory } from './api'
 
 const LISTS = {
   orders: { title: 'Orders', List: Orders },
   triggers: { title: 'Take-profit and stop-loss', List: Triggers },
   fills: { title: 'Fills', List: Fills },
+  funding: { title: 'Funding', List: Funding },
   liquidations: { title: 'Liquidations', List: Liquidations },
 }
 
@@ -171,6 +173,32 @@ function Triggers() {
             {t.reason && <p className="text-xs text-muted">{TRIGGER_REASONS[t.reason] ?? t.reason}</p>}
           </td>
           <td>{formatTime(t.updated_at)}</td>
+        </tr>
+      ))}
+    />
+  )
+}
+
+function Funding() {
+  const query = useFundingHistory()
+  const payments = query.data?.pages.flatMap((page) => page.items) ?? []
+  return (
+    <PagedTable
+      query={query}
+      empty="You have no funding payments yet. They happen every 8 hours while you have a position."
+      columns={['Time', 'Market', 'Position', 'Mark price', 'Rate', 'You received or paid']}
+      rows={payments.map((p) => (
+        <tr key={p.id}>
+          <td>{formatTime(p.created_at)}</td>
+          <td>{p.symbol}</td>
+          <td className={p.side === 'long' ? 'text-buy' : 'text-sell'}>
+            {p.side === 'long' ? 'Long' : 'Short'} {formatDecimal(p.quantity, 0)}
+          </td>
+          <td>{formatDecimal(p.mark_price, 1)}</td>
+          <td>{percent(p.rate)}</td>
+          <td>
+            <Pnl value={p.amount}>{formatUsdt(p.amount)}</Pnl>
+          </td>
         </tr>
       ))}
     />

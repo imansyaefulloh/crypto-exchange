@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { use, useEffect, useState } from 'react'
+import { use, useEffect, useRef, useState } from 'react'
 import { LiveContext, useChannel, useIsLive } from '../../lib/liveContext'
 import type { Liquidation } from '../history/api'
 import type { Balance } from '../wallet/api'
@@ -22,7 +22,7 @@ export function useLiveMarket(symbol: string) {
     void replace(queryClient, ['book', symbol], data as Book)
   })
   useChannel(`ticker:${symbol}`, (data) => {
-    const ticker = data as Pick<Market, 'index_price' | 'mark_price' | 'last_price'>
+    const ticker = data as Pick<Market, 'index_price' | 'mark_price' | 'last_price' | 'funding_rate' | 'next_funding_at'>
     queryClient.setQueryData<Market[]>(['markets'], (all) => all?.map((m) => (m.symbol === symbol ? { ...m, ...ticker } : m)))
   })
   useChannel(`trades:${symbol}`, (data) => {
@@ -33,12 +33,13 @@ export function useLiveMarket(symbol: string) {
   })
 }
 
-type AccountNews = { type: 'account'; account: Balance } | { type: 'order'; order: Order } | { type: 'fill' | 'trigger' } | { type: 'liquidation'; liquidation: Liquidation }
+type AccountNews = { type: 'account'; account: Balance } | { type: 'order'; order: Order } | { type: 'fill' | 'trigger' | 'funding' } | { type: 'liquidation'; liquidation: Liquidation }
 
 /** Keeps the balances, positions, and orders of the logged-in user fresh. */
 export function LiveAccount() {
   const queryClient = useQueryClient()
   const live = use(LiveContext)
+  const reloadHistory = useReloadHistory()
   useChannel('account', (data) => {
     const news = data as AccountNews
     if (news.type === 'account') void replace(queryClient, ['account'], news.account)
@@ -46,7 +47,7 @@ export function LiveAccount() {
       queryClient.setQueryData<LiveOrders>(['orders', 'live'], (old = {}) => addOrder(old, news.order))
     }
     if (news.type === 'liquidation') queryClient.setQueryData(['liquidation', 'latest'], news.liquidation)
-    if (news.type !== 'account' && news.type !== 'order') void queryClient.invalidateQueries({ queryKey: ['history'] })
+    if (news.type !== 'account' && news.type !== 'order') reloadHistory()
   })
   // We may have missed the end of an order, so what we know no longer counts.
   useEffect(
@@ -57,6 +58,26 @@ export function LiveAccount() {
     [live, queryClient],
   )
   return null
+}
+
+/**
+ * Reloads the history a moment after the last message. Messages come directly
+ * from the engine, but the history from the database, where the worker first has
+ * to save it.
+ */
+function useReloadHistory() {
+  const queryClient = useQueryClient()
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+    },
+    [],
+  )
+  return () => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['history'] }), 1000)
+  }
 }
 
 function addOrder(old: LiveOrders, order: Order): LiveOrders {

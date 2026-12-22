@@ -16,6 +16,9 @@ export interface Market {
   index_price: string
   mark_price: string
   last_price: string | null
+  /** The estimate for the next settlement. Longs pay when it is positive. */
+  funding_rate: string
+  next_funding_at: string | null
 }
 
 export type Side = 'buy' | 'sell'

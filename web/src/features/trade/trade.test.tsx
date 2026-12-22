@@ -6,7 +6,7 @@ import { FakeSocket } from '../../test/socket'
 
 const market = {
   symbol: 'BTCUSDT-PERP', price_decimals: 1, quantity_decimals: 3, max_quantity: '10.000', max_leverage: 50, default_leverage: 10,
-  maintenance_rate: '0.005000',  maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null,
+  maintenance_rate: '0.005000',  maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null, funding_rate: '0.000100', next_funding_at: null,
 }
 const order = {
   id: 'o1', symbol: 'BTCUSDT-PERP', side: 'buy', type: 'limit', price: '59000.0', quantity: '0.100', filled: '0.000',
@@ -202,8 +202,9 @@ test('the market changes without asking the API again', async () => {
   expect(await within(book).findByText('60,200.0')).toBeInTheDocument()
   expect(within(book).queryByText('60,100.0')).not.toBeInTheDocument()
 
-  send(socket, 'ticker:BTCUSDT-PERP', { index_price: '60010.0', mark_price: '60020.0', last_price: '60030.0' })
+  send(socket, 'ticker:BTCUSDT-PERP', { index_price: '60010.0', mark_price: '60020.0', last_price: '60030.0', funding_rate: '-0.000200', next_funding_at: null })
   expect(await screen.findByText('60,030.0')).toBeInTheDocument()
+  expect(screen.getByText('Shorts pay longs')).toBeInTheDocument()
 
   const trade = { id: '9', price: '60030.0', quantity: '0.250', side: 'sell', time: '2026-01-02T03:04:05Z' }
   send(socket, 'trades:BTCUSDT-PERP', trade)

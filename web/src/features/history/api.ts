@@ -46,6 +46,18 @@ export interface Trigger {
   updated_at: string
 }
 
+export interface FundingPayment {
+  id: string
+  symbol: string
+  side: 'long' | 'short'
+  quantity: string
+  /** Negative when the user paid. */
+  amount: string
+  rate: string
+  mark_price: string
+  created_at: string
+}
+
 function usePages<T>(name: string) {
   return useInfiniteQuery({
     queryKey: ['history', name],
@@ -59,4 +71,5 @@ function usePages<T>(name: string) {
 export const useOrderHistory = () => usePages<Order>('orders')
 export const useLiquidationHistory = () => usePages<Liquidation>('liquidations')
 export const useTriggerHistory = () => usePages<Trigger>('triggers')
+export const useFundingHistory = () => usePages<FundingPayment>('funding')
 export const useFillHistory = () => usePages<Fill>('fills')

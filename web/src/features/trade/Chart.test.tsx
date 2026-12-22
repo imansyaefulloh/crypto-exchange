@@ -38,7 +38,7 @@ beforeEach(() => {
 
 const market = (symbol: string) => ({
   symbol, price_decimals: 1, quantity_decimals: 3, max_quantity: '10.000', max_leverage: 50, default_leverage: 10,
-  maintenance_rate: '0.005000', maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null,
+  maintenance_rate: '0.005000', maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null, funding_rate: '0.000100', next_funding_at: null,
 })
 const candle = (minute: number, close: string, volume: string) => ({
   time: `2026-01-02T12:0${String(minute)}:00Z`, open: '60000.0', high: '70000.0', low: '50000.0', close, volume,
