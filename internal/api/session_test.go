@@ -35,10 +35,18 @@ func (f fakeIdentity) UserBySession(_ context.Context, token string) (identity.U
 
 // send makes one request to the complete API. edit can change it first.
 func send(method, path, body string, edit func(*http.Request)) *httptest.ResponseRecorder {
-	d := Deps{
+	return sendTo(testDeps(), method, path, body, edit)
+}
+
+// testDeps returns harmless replacements for everything outside this package.
+func testDeps() Deps {
+	return Deps{
 		Log: slog.New(slog.DiscardHandler), Metrics: prometheus.NewRegistry(), Tracer: noop.NewTracerProvider(),
-		Identity: fakeIdentity{}, PublicURL: "https://exchange.test",
+		PingDB: databaseUp, Identity: fakeIdentity{}, PublicURL: "https://exchange.test", Limiter: fakeLimiter{},
 	}
+}
+
+func sendTo(d Deps, method, path, body string, edit func(*http.Request)) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if edit != nil {

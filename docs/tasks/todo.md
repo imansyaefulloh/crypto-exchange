@@ -186,10 +186,10 @@ Implement the bucket as one atomic Redis script.
 
 Apply the identity limits and the general per-IP limit from spec section 7.
 
-- [ ] **T13 done**
-  - [ ] Blocked requests return 429 with `Retry-After`
-  - [ ] A forged forwarding header from an untrusted address is ignored
-  - [ ] When Redis is down, login is refused but public routes still work
+- [x] **T13 done**
+  - [x] Blocked requests return 429 with `Retry-After`
+  - [x] A forged forwarding header from an untrusted address is ignored
+  - [x] When Redis is down, login is refused but public routes still work
 - **Verify:** `go test ./internal/api/... && go test -tags=integration ./internal/api/...`
 - **Depends on:** T12, T08
 - **Size:** S

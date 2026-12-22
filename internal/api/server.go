@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -27,6 +28,9 @@ type Deps struct {
 	Identity identityService
 	// PublicURL is the address of the website, such as https://example.com.
 	PublicURL string
+	Limiter   limiter
+	// TrustedProxies may tell us a visitor's address.
+	TrustedProxies []netip.Prefix
 }
 
 // NewHandler returns all the routes served by the API.
@@ -35,9 +39,10 @@ func NewHandler(d Deps) http.Handler {
 	r.Get("/healthz", handleHealthz)
 	r.Get("/readyz", handleReadyz(d.Log, d.PingDB))
 
-	auth := authHandlers{log: d.Log, identity: d.Identity}
+	limits := limits{limiter: d.Limiter, trusted: d.TrustedProxies, log: d.Log}
+	auth := authHandlers{log: d.Log, identity: d.Identity, limits: limits}
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Use(refuseOtherSites(d.PublicURL))
+		r.Use(refuseOtherSites(d.PublicURL), limits.general)
 		r.Post("/auth/register", auth.register)
 		r.Post("/auth/login", auth.login)
 		r.Post("/auth/logout", auth.logout)

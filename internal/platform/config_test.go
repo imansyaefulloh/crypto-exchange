@@ -95,3 +95,20 @@ func TestSettings_Origin(t *testing.T) {
 		}
 	}
 }
+
+func TestSettings_NetworksAndNumbers(t *testing.T) {
+	t.Parallel()
+	good := settings(map[string]string{"NETS": "10.0.0.0/8, 127.0.0.1/32", "N": "5"})
+	if got := good.Networks("NETS"); len(got) != 2 || good.OptionalInt("N", 1) != 5 ||
+		good.OptionalInt("MISSING", 7) != 7 || len(good.Networks("MISSING")) != 0 || good.Err() != nil {
+		t.Errorf("networks %v, error %v", got, good.Err())
+	}
+	bad := settings(map[string]string{"NETS": "10.0.0.1", "N": "-1"})
+	bad.Networks("NETS")
+	bad.OptionalInt("N", 1)
+	for _, key := range []string{"NETS", "N:"} {
+		if bad.Err() == nil || !strings.Contains(bad.Err().Error(), key) {
+			t.Errorf("error = %v, want it to name %s", bad.Err(), key)
+		}
+	}
+}

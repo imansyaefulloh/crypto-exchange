@@ -4,16 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/prometheus/client_golang/prometheus"
-	"go.opentelemetry.io/otel/trace/noop"
 )
 
 func TestHealthz_ReturnsOKAsJSON(t *testing.T) {
@@ -43,13 +39,9 @@ func TestHealthz_ReturnsOKAsJSON(t *testing.T) {
 
 // testAPI returns the complete API with only the database check replaced.
 func testAPI(pingDB func(context.Context) error) http.Handler {
-	return NewHandler(Deps{
-		Log:       slog.New(slog.DiscardHandler),
-		Metrics:   prometheus.NewRegistry(),
-		Tracer:    noop.NewTracerProvider(),
-		PingDB:    pingDB,
-		PublicURL: "https://exchange.test",
-	})
+	d := testDeps()
+	d.PingDB = pingDB
+	return NewHandler(d)
 }
 
 func databaseUp(context.Context) error { return nil }

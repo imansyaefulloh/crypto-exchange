@@ -23,6 +23,7 @@ type identityService interface {
 type authHandlers struct {
 	log      *slog.Logger
 	identity identityService
+	limits   limits
 }
 
 func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
@@ -30,7 +31,7 @@ func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
-	if !readJSON(w, r, &body) {
+	if !h.limits.checkIP(w, r, limitRegister) || !readJSON(w, r, &body) {
 		return
 	}
 	if err := h.identity.Register(r.Context(), body.Email, body.Password); err != nil {
@@ -45,7 +46,10 @@ func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
-	if !readJSON(w, r, &body) {
+	if !h.limits.checkIP(w, r, limitLoginIP) || !readJSON(w, r, &body) {
+		return
+	}
+	if !h.limits.checkEmail(w, r, limitLoginEmail, body.Email) {
 		return
 	}
 	token, err := h.identity.Login(r.Context(), body.Email, body.Password)
@@ -95,7 +99,10 @@ func (h authHandlers) resendVerification(w http.ResponseWriter, r *http.Request)
 	var body struct {
 		Email string `json:"email"`
 	}
-	if !readJSON(w, r, &body) {
+	if !h.limits.checkIP(w, r, limitResendIP) || !readJSON(w, r, &body) {
+		return
+	}
+	if !h.limits.checkEmail(w, r, limitResendEmail, body.Email) {
 		return
 	}
 	if err := h.identity.ResendVerification(r.Context(), body.Email); err != nil {

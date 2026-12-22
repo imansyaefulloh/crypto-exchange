@@ -63,6 +63,10 @@ services:
       DATABASE_URL: *database-url
       REDIS_ADDR: redis:6379
       PUBLIC_URL: &public-url http://localhost:${WEB_PORT:-3000}
+      # The web container passes on the visitor's address.
+      TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16
+      # Generous limits, so that local tests don't lock themselves out.
+      RATE_LIMIT_SCALE: "100"
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:

@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // Settings reads configuration and remembers every problem, so that one failed
@@ -62,6 +64,37 @@ func (s *Settings) Origin(key string) string {
 		s.errs = append(s.errs, fmt.Errorf("%s: %q must look like https://example.com, without a path", key, origin))
 	}
 	return origin
+}
+
+// Networks returns an optional comma-separated list, such as
+// 10.0.0.0/8,127.0.0.1/32.
+func (s *Settings) Networks(key string) []netip.Prefix {
+	var networks []netip.Prefix
+	for part := range strings.SplitSeq(s.Optional(key), ",") {
+		if part = strings.TrimSpace(part); part == "" {
+			continue
+		}
+		network, err := netip.ParsePrefix(part)
+		if err != nil {
+			s.errs = append(s.errs, fmt.Errorf("%s: %w", key, err))
+			continue
+		}
+		networks = append(networks, network)
+	}
+	return networks
+}
+
+// OptionalInt returns a positive whole number, or fallback when it isn't set.
+func (s *Settings) OptionalInt(key string, fallback int) int {
+	value := s.Optional(key)
+	if value == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 1 {
+		s.errs = append(s.errs, fmt.Errorf("%s: %q must be a whole number above 0", key, value))
+	}
+	return n
 }
 
 func checkAddr(addr string) error {
