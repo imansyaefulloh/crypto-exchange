@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+// Control of the simulation, for admins. Reachable only on the internal network.
+package exchange.v1;
+
+option go_package = "crypto-exchange/gen/exchange/v1;exchangev1";
+
+service SimulatorControlService {
+  // Fails with FAILED_PRECONDITION while another scenario is running.
+  rpc StartScenario(StartScenarioRequest) returns (StartScenarioResponse);
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+}
+
+message StartScenarioRequest {
+  // crash, pump, or calm.
+  string scenario = 1;
+}
+
+message StartScenarioResponse {}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  // Empty when nothing special is happening.
+  string scenario = 1;
+  int32 elapsed_seconds = 2;
+  int32 total_seconds = 3;
+  // How often each bot has reached the exchange since the start, by name.
+  map<string, int64> bot_requests = 4;
+}

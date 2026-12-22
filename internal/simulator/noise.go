@@ -44,11 +44,12 @@ type Noise struct {
 	markets []Market
 	seed    uint64
 	account *follower
+	counter *Counter
 }
 
 // NewNoise returns a noise trader for these markets.
-func NewNoise(log *slog.Logger, gateway exchangev1.OrderGatewayServiceClient, board *Board, markets []Market, seed uint64) *Noise {
-	return &Noise{log: log, gateway: gateway, board: board, markets: markets, seed: seed, account: &follower{log: log, gateway: gateway, bot: NoiseID}}
+func NewNoise(log *slog.Logger, gateway exchangev1.OrderGatewayServiceClient, board *Board, markets []Market, seed uint64, counter *Counter) *Noise {
+	return &Noise{log: log, gateway: gateway, board: board, markets: markets, seed: seed, account: &follower{log: log, gateway: gateway, bot: NoiseID}, counter: counter}
 }
 
 // Run trades until ctx is cancelled.
@@ -79,5 +80,8 @@ func (n *Noise) trade(ctx context.Context, random *rand.Rand, m Market) error {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	_, err := n.gateway.PlaceOrder(ctx, &exchangev1.PlaceOrderRequest{UserId: NoiseID.String(), Order: noiseOrder(random, m, price, position)})
+	if err == nil {
+		n.counter.add("noise")
+	}
 	return err
 }

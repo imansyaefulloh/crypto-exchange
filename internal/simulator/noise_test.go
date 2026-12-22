@@ -59,7 +59,7 @@ func TestNoise_TradesAboutEveryFiveSeconds(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Hour)
 		defer cancel()
 		board := newBoard(map[string]fixed.Price{"BTC": 600_000, "ETH": 300_000})
-		noise := NewNoise(slog.New(slog.DiscardHandler), gateway, board, []Market{testMarket, {Symbol: "ETH", MaxQty: 20_000}}, 1)
+		noise := NewNoise(slog.New(slog.DiscardHandler), gateway, board, []Market{testMarket, {Symbol: "ETH", MaxQty: 20_000}}, 1, &Counter{})
 		if err := noise.Run(ctx); err != nil {
 			t.Error(err)
 		}

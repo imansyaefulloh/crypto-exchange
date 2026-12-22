@@ -156,7 +156,7 @@ func TestMaker_QuotesEverySecondAndSurvivesTheAPI(t *testing.T) {
 		gateway := &fakeGateway{failures: 3}
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 		defer cancel()
-		maker := NewMaker(slog.New(slog.DiscardHandler), gateway, newBoard(map[string]fixed.Price{"BTC": 600_000}), []Market{testMarket})
+		maker := NewMaker(slog.New(slog.DiscardHandler), gateway, newBoard(map[string]fixed.Price{"BTC": 600_000}), []Market{testMarket}, &Counter{})
 		if err := maker.Run(ctx); err != nil {
 			t.Error(err)
 		}
@@ -186,7 +186,7 @@ func TestMaker_WaitsUntilItKnowsPriceAndPosition(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 			defer cancel()
-			_ = NewMaker(slog.New(slog.DiscardHandler), tt.gateway, tt.board, []Market{testMarket}).Run(ctx)
+			_ = NewMaker(slog.New(slog.DiscardHandler), tt.gateway, tt.board, []Market{testMarket}, &Counter{}).Run(ctx)
 			if n := len(tt.gateway.quotes); n != 0 {
 				t.Errorf("%s: quoted %d times", name, n)
 			}

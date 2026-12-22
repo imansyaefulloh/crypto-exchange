@@ -56,8 +56,8 @@ func NewPrice(start, current fixed.Price, seed uint64, symbol string) *Price {
 }
 
 // Next moves the price by one tick.
-func (p *Price) Next() fixed.Price {
+func (p *Price) Next(now effect) fixed.Price {
 	p.mood = p.mood*(1-p.moodPull) + moodSpread*math.Sqrt(2*p.moodPull)*p.random.NormFloat64()
-	p.distance = p.distance*(1-p.pricePull) + p.step*math.Exp(p.mood)*p.random.NormFloat64()
+	p.distance = p.distance*(1-p.pricePull) + now.push + now.volatility*p.step*math.Exp(p.mood)*p.random.NormFloat64()
 	return max(1, fixed.Price(math.Round(p.start*math.Exp(p.distance))))
 }

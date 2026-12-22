@@ -18,6 +18,7 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	brokers := s.Settings.Required("KAFKA_BROKERS")
 	topics := platform.NewTopics(s.Settings.Optional("TOPIC_PREFIX"))
 	engineAddr := s.Settings.Addr("ENGINE_ADDR")
+	grpcAddr := s.Settings.Addr("GRPC_ADDR")
 	apiAddr := s.Settings.Addr("API_ADDR")
 	token := s.Settings.Required("SERVICE_TOKEN")
 	// The same seed gives the same prices. 0 means different ones every time.
@@ -56,12 +57,15 @@ func run(ctx context.Context, s *platform.Service) (func(), error) {
 	}
 	engine := exchangev1.NewEngineQueryServiceClient(engineConn)
 	gateway := exchangev1.NewOrderGatewayServiceClient(apiConn)
-	board := &simulator.Board{}
+	board, scenarios, counter := &simulator.Board{}, &simulator.Scenarios{}, &simulator.Counter{}
 	randomSeed := uint64(seed) //nolint:gosec // any number is a good seed
-	prices := simulator.NewPublisher(s.Log, engine, publish, starts, randomSeed, board)
+	prices := simulator.NewPublisher(s.Log, engine, publish, starts, randomSeed, board, scenarios)
 	funder := simulator.NewFunder(s.Log, engine, publish, all)
-	maker := simulator.NewMaker(s.Log, gateway, board, all)
-	noise := simulator.NewNoise(s.Log, gateway, board, all, randomSeed)
+	maker := simulator.NewMaker(s.Log, gateway, board, all, counter)
+	noise := simulator.NewNoise(s.Log, gateway, board, all, randomSeed, counter)
+	srv := platform.NewGRPCServer(token)
+	exchangev1.RegisterSimulatorControlServiceServer(srv, simulator.Control{Scenarios: scenarios, Bots: counter})
+	s.ServeGRPC(ctx, grpcAddr, srv)
 	s.Group.Go(func() error { return prices.Run(ctx) })
 	s.Group.Go(func() error {
 		funder.WaitUntilReady(ctx, simulator.MakerID, simulator.NoiseID)

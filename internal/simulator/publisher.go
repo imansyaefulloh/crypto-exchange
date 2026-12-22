@@ -22,15 +22,17 @@ type Publisher struct {
 	starts  map[string]fixed.Price
 	seed    uint64
 	board   *Board
+	// scenarios may push the prices.
+	scenarios *Scenarios
 }
 
 // NewPublisher returns a publisher. Prices always return to their start, but
 // begin where the engine is now. It
 // writes them on the board for the bots.
 func NewPublisher(log *slog.Logger, engine exchangev1.EngineQueryServiceClient, publish func(context.Context, *exchangev1.Command) error,
-	starts map[string]fixed.Price, seed uint64, board *Board,
+	starts map[string]fixed.Price, seed uint64, board *Board, scenarios *Scenarios,
 ) *Publisher {
-	return &Publisher{log: log, engine: engine, publish: publish, starts: starts, seed: seed, board: board}
+	return &Publisher{log: log, engine: engine, publish: publish, starts: starts, seed: seed, board: board, scenarios: scenarios}
 }
 
 // Run sends prices until ctx is cancelled.
@@ -56,9 +58,9 @@ func (p *Publisher) Run(ctx context.Context) error {
 			return nil
 		case <-ticker.C:
 		}
-		tick := &exchangev1.IndexTick{}
+		tick, now := &exchangev1.IndexTick{}, p.scenarios.tick()
 		for i, m := range markets {
-			tick.Prices = append(tick.Prices, &exchangev1.IndexPrice{Symbol: m.GetSymbol(), Price: int64(prices[i].Next())})
+			tick.Prices = append(tick.Prices, &exchangev1.IndexPrice{Symbol: m.GetSymbol(), Price: int64(prices[i].Next(now))})
 		}
 		if err := p.send(ctx, tick); err != nil && ctx.Err() == nil {
 			p.log.WarnContext(ctx, "couldn't send index prices", "error", err)

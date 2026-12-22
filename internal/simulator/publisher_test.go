@@ -38,7 +38,7 @@ func runFor(t *testing.T, d time.Duration, engine *fakeEngine, publish func(cont
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), d)
 	defer cancel()
-	if err := NewPublisher(slog.New(slog.DiscardHandler), engine, publish, starts, 1, &Board{}).Run(ctx); err != nil {
+	if err := NewPublisher(slog.New(slog.DiscardHandler), engine, publish, starts, 1, &Board{}, &Scenarios{}).Run(ctx); err != nil {
 		t.Error(err)
 	}
 }

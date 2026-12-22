@@ -10,10 +10,12 @@ import (
 
 const start fixed.Price = 600_000
 
+var normal = effect{volatility: 1}
+
 func steps(p *Price, n int) []fixed.Price {
 	prices := make([]fixed.Price, n)
 	for i := range prices {
-		prices[i] = p.Next()
+		prices[i] = p.Next(normal)
 	}
 	return prices
 }
@@ -34,7 +36,7 @@ func TestPrice_TheSeedDecidesEverything(t *testing.T) {
 
 func TestPrice_ContinuesFromTheCurrentPrice(t *testing.T) {
 	t.Parallel()
-	next := NewPrice(start, 650_000, 1, "BTC").Next()
+	next := NewPrice(start, 650_000, 1, "BTC").Next(normal)
 	if next < 648_000 || next > 652_000 {
 		t.Errorf("the price jumped from 650000 to %d", next)
 	}
@@ -49,7 +51,7 @@ func TestPrice_StaysReasonableForAMonth(t *testing.T) {
 		var sum, biggestStep float64
 		low, high, last := start, start, start
 		for range 30 * day {
-			price := p.Next()
+			price := p.Next(normal)
 			low, high = min(low, price), max(high, price)
 			biggestStep = max(biggestStep, math.Abs(float64(price-last))/float64(last))
 			sum += float64(price)

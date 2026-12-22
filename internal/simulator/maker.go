@@ -63,11 +63,12 @@ type Maker struct {
 	board   *Board
 	markets []Market
 	account *follower
+	counter *Counter
 }
 
 // NewMaker returns a market maker for these markets.
-func NewMaker(log *slog.Logger, gateway exchangev1.OrderGatewayServiceClient, board *Board, markets []Market) *Maker {
-	return &Maker{log: log, gateway: gateway, board: board, markets: markets, account: &follower{log: log, gateway: gateway, bot: MakerID}}
+func NewMaker(log *slog.Logger, gateway exchangev1.OrderGatewayServiceClient, board *Board, markets []Market, counter *Counter) *Maker {
+	return &Maker{log: log, gateway: gateway, board: board, markets: markets, account: &follower{log: log, gateway: gateway, bot: MakerID}, counter: counter}
 }
 
 // Run quotes until ctx is cancelled.
@@ -99,5 +100,8 @@ func (k *Maker) quote(ctx context.Context, m Market) error {
 	_, err := k.gateway.ReplaceQuotes(ctx, &exchangev1.ReplaceQuotesRequest{
 		UserId: MakerID.String(), Quotes: &exchangev1.ReplaceQuotes{Symbol: m.Symbol, Quotes: makeQuotes(m, price, position)},
 	})
+	if err == nil {
+		k.counter.add("maker")
+	}
 	return err
 }
