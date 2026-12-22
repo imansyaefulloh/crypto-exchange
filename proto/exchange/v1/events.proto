@@ -18,7 +18,15 @@ message Command {
     SetLeverage set_leverage = 6;
     IndexTick index_tick = 7;
     ReplaceQuotes replace_quotes = 8;
+    SetTriggers set_triggers = 9;
   }
+}
+
+// SetTriggers sets both triggers of an open position. Zero removes one.
+message SetTriggers {
+  string symbol = 1;
+  int64 take_profit = 2;
+  int64 stop_loss = 3;
 }
 
 // ReplaceQuotes cancels all orders of a user in one market and places new limit
@@ -113,6 +121,7 @@ message Event {
     LeverageChanged leverage_changed = 8;
     PricesChanged prices_changed = 9;
     LiquidationChanged liquidation_changed = 10;
+    TriggerChanged trigger_changed = 11;
   }
 }
 
@@ -243,4 +252,29 @@ message LiquidationChanged {
   int64 fee = 12;
   int64 returned = 13;
   bool finished = 14;
+}
+
+enum TriggerKind {
+  TRIGGER_KIND_UNSPECIFIED = 0;
+  TRIGGER_KIND_TAKE_PROFIT = 1;
+  TRIGGER_KIND_STOP_LOSS = 2;
+}
+
+enum TriggerStatus {
+  TRIGGER_STATUS_UNSPECIFIED = 0;
+  TRIGGER_STATUS_ACTIVE = 1;
+  TRIGGER_STATUS_TRIGGERED = 2;
+  TRIGGER_STATUS_CANCELLED = 3;
+}
+
+// TriggerChanged describes the complete trigger after a change.
+message TriggerChanged {
+  string trigger_id = 1;
+  string user_id = 2;
+  string symbol = 3;
+  TriggerKind kind = 4;
+  int64 price = 5;
+  TriggerStatus status = 6;
+  // Why it was cancelled.
+  string reason = 7;
 }

@@ -258,7 +258,7 @@ A take-profit (TP) or stop-loss (SL) closes the **whole position** when the mark
 
 - **Setting them:** on an open position, or as optional fields on a new order. Those from an order become active at the first fill that opens or adds to a position, and replace any existing ones.
 - **Validation:** a price on the wrong side is rejected. An open position is checked against the mark price, a limit order against its limit price, and a market order against the mark price.
-- **When triggered:** the engine cancels the other one and sends a reduce-only market order for the position's current size. If some remains, it retries on each tick until the position is closed.
+- **When triggered:** the engine cancels the other one and sends a reduce-only market order for the position's current size. If some remains, it retries on each tick until the position is closed. If one of the user's own resting orders is in the way, that order is cancelled, because protecting the position is more important.
 - **Fees and price:** the normal taker fee applies. The fill price isn't guaranteed, so a stop-loss can lose more than expected in a fast market.
 - **Clean-up:** both are cancelled when the position closes, flips, or is liquidated.
 - **Limits:** they reserve no margin and don't count toward the 100-order limit.

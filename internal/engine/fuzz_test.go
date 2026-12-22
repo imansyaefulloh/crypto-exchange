@@ -42,6 +42,12 @@ func checkRules(e *Engine, balances map[string]int64) error {
 			if h.Liquidation != nil && (p.Size == 0 || len(h.orders) > 0) {
 				return fmt.Errorf("the liquidation of %s in %s has position %+v and %d orders", user, symbol, p, len(h.orders))
 			}
+			if p.Size == 0 && (h.TakeProfit != nil || h.StopLoss != nil || h.Closing != "") {
+				return fmt.Errorf("%s has triggers in %s without a position", user, symbol)
+			}
+			if h.Closing != "" && (h.TakeProfit != nil || h.StopLoss != nil) {
+				return fmt.Errorf("%s has triggers in %s while the position is closing", user, symbol)
+			}
 			closing := fixed.Qty(0)
 			for _, o := range h.orders {
 				reserved += o.Reserved
@@ -112,9 +118,13 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 		return cancelAll(user, symbol)
 	case n < 20:
 		return setLeverage(user, symbol, r.Int64N(52))
-	case n < 30: // The price moves by up to 2%, and sometimes jumps by up to 20%.
+	case n < 24:
+		mark := int64(e.Markets[symbol].Mark)
+		near := func() int64 { return r.Int64N(2) * (mark + (r.Int64N(41)-20)*mark/400) }
+		return setTriggers(user, symbol, near(), near())
+	case n < 34: // The price moves by up to 2%, and sometimes jumps by up to 20%.
 		index, limit := int64(e.Markets[symbol].Index), int64(20)
-		if n == 29 {
+		if n == 33 {
 			limit = 200
 		}
 		// Without the pull to the start, the price would end near zero.
@@ -141,7 +151,7 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 // runRandom sends random commands to an engine and checks every rule after each
 // one. A second engine is restarted from a snapshot now and then, and must
 // still produce exactly the same events.
-func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated int) {
+func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated, fired int) {
 	t.Helper()
 	r := rand.New(rand.NewPCG(seed, 0))
 	e, restarted := New(testMarkets), New(testMarkets)
@@ -170,6 +180,9 @@ func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated 
 			if ev.GetLiquidationChanged().GetFinished() {
 				liquidated++
 			}
+			if ev.GetTriggerChanged().GetStatus() == exchangev1.TriggerStatus_TRIGGER_STATUS_TRIGGERED {
+				fired++
+			}
 		}
 		if err := checkRules(e, balances); err != nil {
 			t.Fatalf("seed %d, command %d (%v): %v", seed, i, cmd, err)
@@ -180,7 +193,7 @@ func runRandom(t *testing.T, seed uint64, commands int) (tradesSeen, liquidated 
 	if err1 != nil || err2 != nil || !bytes.Equal(first, second) {
 		t.Fatalf("seed %d: the final snapshots differ (%v, %v)", seed, err1, err2)
 	}
-	return tradesSeen, liquidated
+	return tradesSeen, liquidated, fired
 }
 
 func restart(t *testing.T, e *Engine) *Engine {
@@ -198,15 +211,15 @@ func restart(t *testing.T, e *Engine) *Engine {
 
 func TestEngine_RandomCommandsKeepEveryRule(t *testing.T) {
 	t.Parallel()
-	trades, liquidated := 0, 0
+	trades, liquidated, fired := 0, 0, 0
 	for seed := range uint64(40) {
-		n, l := runRandom(t, seed, 500)
-		trades, liquidated = trades+n, liquidated+l
+		n, l, f := runRandom(t, seed, 500)
+		trades, liquidated, fired = trades+n, liquidated+l, fired+f
 	}
-	if trades < 2000 || liquidated < 50 {
-		t.Errorf("only %d trades and %d liquidations happened, so this test proves little", trades, liquidated)
+	if trades < 2000 || liquidated < 50 || fired < 30 {
+		t.Errorf("only %d trades, %d liquidations, and %d triggers happened, so this test proves little", trades, liquidated, fired)
 	}
-	t.Logf("%d trades, %d liquidations", trades, liquidated)
+	t.Logf("%d trades, %d liquidations, %d triggers", trades, liquidated, fired)
 }
 
 func FuzzEngine(f *testing.F) {

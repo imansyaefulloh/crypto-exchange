@@ -28,4 +28,8 @@ func (e *Engine) tick(userID string, c *exchangev1.IndexTick) {
 		}}})
 		e.checkPositions(p.GetSymbol())
 	}
+	e.liquidateUnsafe()
+	for _, p := range c.GetPrices() {
+		e.fireTriggers(p.GetSymbol())
+	}
 }

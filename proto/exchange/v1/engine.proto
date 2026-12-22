@@ -51,6 +51,11 @@ message Position {
   // Zero when the position can't be liquidated.
   int64 liquidation_price = 7;
   int64 leverage = 8;
+  // Zero when there is none.
+  int64 take_profit = 9;
+  int64 stop_loss = 10;
+  // A trigger or a liquidation is closing the position now.
+  bool closing = 11;
 }
 
 message GetBalancesRequest {}

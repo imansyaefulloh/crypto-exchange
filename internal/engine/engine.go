@@ -64,6 +64,8 @@ func (e *Engine) Apply(cmd *exchangev1.Command, offset, timeMS int64) *exchangev
 		e.setLeverage(cmd.GetUserId(), action.SetLeverage)
 	case *exchangev1.Command_ReplaceQuotes:
 		e.replaceQuotes(cmd.GetUserId(), action.ReplaceQuotes)
+	case *exchangev1.Command_SetTriggers:
+		e.setTriggers(cmd.GetUserId(), action.SetTriggers)
 	case *exchangev1.Command_IndexTick:
 		e.tick(cmd.GetUserId(), action.IndexTick)
 	default:

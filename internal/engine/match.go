@@ -78,6 +78,9 @@ func (e *Engine) fill(m *market, money *posting, o *order, price fixed.Price, qt
 		pnl, paid := e.reducePosition(money, a, h, o, price, closing, rate)
 		f.RealizedPnl, f.Fee = int64(pnl), int64(paid)
 	}
+	if closing > 0 && h.Position.Size == 0 {
+		e.dropTriggers(positionKey{o.UserID, o.Symbol}, h, reasonPositionClosed)
+	}
 	if opening := qty - closing; opening > 0 {
 		f.Fee += int64(e.increasePosition(money, a, h, o, price, opening, rate, freed))
 	}

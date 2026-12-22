@@ -64,7 +64,8 @@ func (e *Engine) liquidateUnsafe() {
 				continue
 			}
 			e.cancelAll(key.userID, key.symbol, reasonLiquidation)
-			h.Liquidation = &liquidation{ID: e.newOrderID(), Tried: -1, Start: h.Position, Mark: m.Mark}
+			e.dropTriggers(key, h, reasonLiquidation)
+			h.Liquidation = &liquidation{ID: e.newID(), Tried: -1, Start: h.Position, Mark: m.Mark}
 			e.emitLiquidation(key, h, 0, 0)
 		}
 		if h.Liquidation.Tried < e.LastCommand {
@@ -137,10 +138,10 @@ func (e *Engine) emitLiquidation(key positionKey, h *holding, paid, returned fix
 	}}})
 }
 
-// newOrderID returns an id for an order that no user has asked for. Like other
-// ids, it is a UUID that starts with the time, so that newer orders come later.
+// newID returns an id for something that no user has asked for. Like other
+// ids, it is a UUID that starts with the time, so that newer ones come later.
 // The rest must be random in such an id, but here it is a counter.
-func (e *Engine) newOrderID() string {
-	e.OwnOrders++
-	return fmt.Sprintf("%08x-%04x-7000-8000-%012x", e.Now>>16, e.Now&0xffff, e.OwnOrders)
+func (e *Engine) newID() string {
+	e.OwnIDs++
+	return fmt.Sprintf("%08x-%04x-7000-8000-%012x", e.Now>>16, e.Now&0xffff, e.OwnIDs)
 }

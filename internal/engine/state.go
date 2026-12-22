@@ -25,8 +25,8 @@ type state struct {
 	Orders openOrders `json:"orders"`
 	// OrderIDs are the orders of the last ten minutes, finished or not.
 	OrderIDs recentIDs `json:"order_ids"`
-	// OwnOrders counts the orders that the engine itself has made.
-	OwnOrders int64 `json:"own_orders"`
+	// OwnIDs counts the ids that the engine itself has made.
+	OwnIDs int64 `json:"own_ids"`
 }
 
 func newState() state {
@@ -50,6 +50,11 @@ type holding struct {
 	Position position `json:"position"`
 	// Liquidation is set while the position is being closed by force.
 	Liquidation *liquidation `json:"liquidation,omitempty"`
+	// Both are nil when the user hasn't set them.
+	TakeProfit *trigger `json:"take_profit,omitempty"`
+	StopLoss   *trigger `json:"stop_loss,omitempty"`
+	// Closing is set after one of them was reached, until the position is gone.
+	Closing string `json:"closing,omitempty"`
 
 	orders []*order // resting, oldest first
 }

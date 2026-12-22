@@ -197,13 +197,13 @@ func TestLiquidation_FundMayGoNegative(t *testing.T) {
 	}
 }
 
-func TestNewOrderID_SortsByTime(t *testing.T) {
+func TestNewID_SortsByTime(t *testing.T) {
 	t.Parallel()
 	e := New(testMarkets)
 	e.Now = 1_797_935_594_373
-	first, second := e.newOrderID(), e.newOrderID()
+	first, second := e.newID(), e.newID()
 	e.Now += 100_000
-	third := e.newOrderID()
+	third := e.newID()
 	if first != "01a29d4f-fb85-7000-8000-000000000001" || second <= first || third <= second {
 		t.Errorf("ids = %s, %s, %s", first, second, third)
 	}

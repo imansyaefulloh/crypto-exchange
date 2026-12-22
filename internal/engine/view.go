@@ -20,6 +20,10 @@ type PositionView struct {
 	// Liquidation is the estimated price at which the position is closed by
 	// force. It is zero when the price can't fall that far.
 	Liquidation fixed.Price
+	// Both are zero when they aren't set.
+	TakeProfit, StopLoss fixed.Price
+	// Closing means that a trigger or a liquidation is closing the position.
+	Closing bool
 }
 
 func (e *Engine) positionViews(a *account) []PositionView {
@@ -30,12 +34,20 @@ func (e *Engine) positionViews(a *account) []PositionView {
 		if p.Size == 0 {
 			continue
 		}
-		views = append(views, PositionView{
+		view := PositionView{
 			Symbol: symbol, Size: p.Size, Mark: m.Mark, Margin: p.Margin, Leverage: h.Leverage,
 			Entry:       fixed.Price((int64(p.EntryCost) + oneTick(p.abs())/2) / oneTick(p.abs())),
 			PnL:         p.pnl(m.Mark),
 			Liquidation: p.liquidationPrice(m.cfg.Maintenance),
-		})
+			Closing:     h.Closing != "" || h.Liquidation != nil,
+		}
+		if h.TakeProfit != nil {
+			view.TakeProfit = h.TakeProfit.Price
+		}
+		if h.StopLoss != nil {
+			view.StopLoss = h.StopLoss.Price
+		}
+		views = append(views, view)
 	}
 	return views
 }

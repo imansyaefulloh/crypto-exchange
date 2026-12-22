@@ -217,8 +217,13 @@ type Position struct {
 	// Zero when the position can't be liquidated.
 	LiquidationPrice int64 `protobuf:"varint,7,opt,name=liquidation_price,json=liquidationPrice,proto3" json:"liquidation_price,omitempty"`
 	Leverage         int64 `protobuf:"varint,8,opt,name=leverage,proto3" json:"leverage,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Zero when there is none.
+	TakeProfit int64 `protobuf:"varint,9,opt,name=take_profit,json=takeProfit,proto3" json:"take_profit,omitempty"`
+	StopLoss   int64 `protobuf:"varint,10,opt,name=stop_loss,json=stopLoss,proto3" json:"stop_loss,omitempty"`
+	// A trigger or a liquidation is closing the position now.
+	Closing       bool `protobuf:"varint,11,opt,name=closing,proto3" json:"closing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Position) Reset() {
@@ -305,6 +310,27 @@ func (x *Position) GetLeverage() int64 {
 		return x.Leverage
 	}
 	return 0
+}
+
+func (x *Position) GetTakeProfit() int64 {
+	if x != nil {
+		return x.TakeProfit
+	}
+	return 0
+}
+
+func (x *Position) GetStopLoss() int64 {
+	if x != nil {
+		return x.StopLoss
+	}
+	return 0
+}
+
+func (x *Position) GetClosing() bool {
+	if x != nil {
+		return x.Closing
+	}
+	return false
 }
 
 type GetBalancesRequest struct {
@@ -879,7 +905,7 @@ const file_exchange_v1_engine_proto_rawDesc = "" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1a\n" +
 	"\bleverage\x18\x02 \x01(\x03R\bleverage\x12\x1f\n" +
 	"\vopen_orders\x18\x03 \x01(\x05R\n" +
-	"openOrders\"\xfe\x01\n" +
+	"openOrders\"\xd6\x02\n" +
 	"\bPosition\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x1f\n" +
@@ -890,7 +916,12 @@ const file_exchange_v1_engine_proto_rawDesc = "" +
 	"\x06margin\x18\x05 \x01(\x03R\x06margin\x12%\n" +
 	"\x0eunrealized_pnl\x18\x06 \x01(\x03R\runrealizedPnl\x12+\n" +
 	"\x11liquidation_price\x18\a \x01(\x03R\x10liquidationPrice\x12\x1a\n" +
-	"\bleverage\x18\b \x01(\x03R\bleverage\"\x14\n" +
+	"\bleverage\x18\b \x01(\x03R\bleverage\x12\x1f\n" +
+	"\vtake_profit\x18\t \x01(\x03R\n" +
+	"takeProfit\x12\x1b\n" +
+	"\tstop_loss\x18\n" +
+	" \x01(\x03R\bstopLoss\x12\x18\n" +
+	"\aclosing\x18\v \x01(\bR\aclosing\"\x14\n" +
 	"\x12GetBalancesRequest\"\xb2\x01\n" +
 	"\x13GetBalancesResponse\x12%\n" +
 	"\x0ecommand_offset\x18\x01 \x01(\x03R\rcommandOffset\x124\n" +

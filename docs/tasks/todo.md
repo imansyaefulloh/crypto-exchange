@@ -997,10 +997,10 @@ Module: `risk` · Tag: `slice-16-tpsl`
 
 Add one of each to a position, following spec section 4.8.
 
-- [ ] **T67 done**
-  - [ ] All four trigger directions work, and the other trigger is cancelled
-  - [ ] Unfilled size is retried on each tick until the position is closed
-  - [ ] Liquidation wins when both happen on one tick, and closed or flipped positions leave no triggers
+- [x] **T67 done**
+  - [x] All four trigger directions work, and the other trigger is cancelled
+  - [x] Unfilled size is retried on each tick until the position is closed
+  - [x] Liquidation wins when both happen on one tick, and closed or flipped positions leave no triggers
 - **Verify:** `go test -cover ./internal/engine && go test -fuzz=Fuzz -fuzztime=60s ./internal/engine`
 - **Depends on:** T64
 - **Size:** M
