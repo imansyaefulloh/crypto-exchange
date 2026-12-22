@@ -115,10 +115,10 @@ Add the worker service, Mailpit, and single-use tokens created at sending time.
 
 Add the verify and resend endpoints.
 
-- [ ] **T08 done**
-  - [ ] A valid link verifies the user exactly once, even with two requests at the same time
-  - [ ] Expired, used, and unknown links are rejected with the same error
-  - [ ] Resending cancels older links and doesn't reveal whether the email exists
+- [x] **T08 done**
+  - [x] A valid link verifies the user exactly once, even with two requests at the same time
+  - [x] Expired, used, and unknown links are rejected with the same error
+  - [x] Resending cancels older links and doesn't reveal whether the email exists
 - **Verify:** `go test -tags=integration ./internal/identity/...`
 - **Depends on:** T07
 - **Size:** S

@@ -36,6 +36,8 @@ func NewHandler(d Deps) http.Handler {
 	auth := authHandlers{log: d.Log, identity: d.Identity}
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/register", auth.register)
+		r.Post("/auth/email/verify", auth.verifyEmail)
+		r.Post("/auth/email/resend", auth.resendVerification)
 	})
 	return r
 }

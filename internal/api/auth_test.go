@@ -16,10 +16,24 @@ import (
 )
 
 type fakeIdentity struct {
-	registerErr error
+	identityService // Panics if a test calls a method it didn't expect.
+	registerErr     error
+	verifyErr       error
 }
 
 func (f fakeIdentity) Register(context.Context, string, string) error { return f.registerErr }
+
+func (f fakeIdentity) VerifyEmail(context.Context, string) error { return f.verifyErr }
+
+func TestVerifyEmail_Responses(t *testing.T) {
+	t.Parallel()
+	for want, err := range map[int]error{200: nil, 422: identity.ErrInvalidToken, 500: errors.New("db")} {
+		rec := postJSON(Deps{Identity: fakeIdentity{verifyErr: err}}, "/api/v1/auth/email/verify", `{"token":"abc"}`)
+		if rec.Code != want {
+			t.Errorf("error %v: status = %d, want %d", err, rec.Code, want)
+		}
+	}
+}
 
 func postJSON(d Deps, path, body string) *httptest.ResponseRecorder {
 	d.Log, d.Metrics, d.Tracer = slog.New(slog.DiscardHandler), prometheus.NewRegistry(), noop.NewTracerProvider()
