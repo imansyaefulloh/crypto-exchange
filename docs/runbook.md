@@ -41,12 +41,13 @@ alias dc='docker compose -f deploy/compose.prod.yml'
 
    ```bash
    sudo certbot certonly --nginx -d exchange.example.com
-   sudo cp deploy/nginx/exchange.conf.example /etc/nginx/conf.d/exchange.conf
-   sudo nano /etc/nginx/conf.d/exchange.conf   # replace the domain
+   sudo cp deploy/nginx/exchange.conf.example /etc/nginx/sites-available/exchange.example.com
+   sudo nano /etc/nginx/sites-available/exchange.example.com   # replace the domain and the port
+   sudo ln -s ../sites-available/exchange.example.com /etc/nginx/sites-enabled/
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
-   Reload only if `nginx -t` reports no problem. A broken file would affect every site on the server.
+   Reload only if `nginx -t` reports no problem. A broken file would affect every site on the server. To take the site away again, remove the link in `sites-enabled` and reload.
 
 7. Run the smoke test below.
 
@@ -143,6 +144,6 @@ dc down -v
 ## Remove the site
 
 ```bash
-sudo rm /etc/nginx/conf.d/exchange.conf && sudo nginx -t && sudo systemctl reload nginx
+sudo rm /etc/nginx/sites-enabled/exchange.example.com && sudo nginx -t && sudo systemctl reload nginx
 dc down      # add -v to delete the data too
 ```

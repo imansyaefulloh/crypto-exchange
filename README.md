@@ -2,6 +2,8 @@
 
 A complete futures exchange with its own matching engine, written in Go. You can register, deposit fake money, trade BTC and ETH with leverage, and lose it all in a crash. The market never sleeps: bots trade day and night.
 
+**Try it:** [exchange.imans.dev](https://exchange.imans.dev)
+
 **Everything is simulated.** The project has no blockchain, no real money, and no connection to a real exchange.
 
 ![Opening a 25x long position, and its liquidation when the market crashes](docs/images/demo.gif)
