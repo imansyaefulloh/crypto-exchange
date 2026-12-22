@@ -5,13 +5,14 @@ import { orderCost, parseUnits, toDecimal } from '../../lib/decimal'
 import { formatUsdt } from '../../lib/format'
 import { useSession } from '../auth/useSession'
 import { useBalance } from '../wallet/api'
-import { useBook, usePlaceOrder, type Market, type NewOrder, type Side } from './api'
+import { LeverageControl } from './LeverageControl'
+import { useBook, usePlaceOrder, type Market, type PlacedOrder, type Side } from './api'
 
 interface Props {
   market: Market
   price: string
   onPrice: (price: string) => void
-  onPlaced: (order: NewOrder & { id: string }) => void
+  onPlaced: (order: PlacedOrder) => void
 }
 
 export function OrderForm(props: Props) {
@@ -30,50 +31,49 @@ export function OrderForm(props: Props) {
 }
 
 function Form({ market, price, onPrice, onPlaced }: Props) {
+  const [type, setType] = useState<'limit' | 'market'>('limit')
+  const [reduceOnly, setReduceOnly] = useState(false)
   const [quantity, setQuantity] = useState('')
-  const [attempt, setAttempt] = useState({ order: '', key: '' })
-  const balance = useBalance()
+  const account = useBalance()
   const book = useBook(market.symbol)
-  const place = usePlaceOrder()
+  const { place, isPending, error } = usePlaceOrder((order) => {
+    setQuantity('')
+    onPlaced(order)
+  })
+  const leverage = account.data?.leverage[market.symbol] ?? market.default_leverage
 
-  const ticks = parseUnits(price, market.price_decimals)
+  const units = (text: string | undefined) => parseUnits(text ?? '0', market.price_decimals) ?? 0n
+  const ticks = units(price)
   const lots = parseUnits(quantity, market.quantity_decimals)
+  const badPrice = type === 'limit' && price !== '' && !ticks
   const problem =
-    (price && !ticks && `Use a price with up to ${String(market.price_decimals)} decimals.`) ||
+    (badPrice && `Use a price with up to ${String(market.price_decimals)} decimals.`) ||
     (quantity && !lots && `Use a quantity with up to ${String(market.quantity_decimals)} decimals.`) ||
     null
+  const ready = lots && (type === 'market' || ticks)
 
   function cost(side: Side) {
-    if (!ticks || !lots) return null
-    // A sell order can fill at the best buy price, which needs more margin.
-    const bestBid = parseUnits(book.data?.bids[0]?.[0] ?? '0', market.price_decimals) ?? 0n
-    const worst = side === 'sell' && bestBid > ticks ? bestBid : ticks
-    return orderCost(worst, lots, market.default_leverage, market.taker_fee)
+    if (!lots || !ready) return null
+    if (reduceOnly) return { margin: 0n, fee: null }
+    // A market order can fill up to 1% away from the mark price.
+    const mark = units(market.mark_price)
+    const limit = type === 'limit' ? ticks : side === 'buy' ? (mark * 101n) / 100n : (mark * 99n + 99n) / 100n
+    // A sell order can also fill at the best buy price, which needs more margin.
+    const bestBid = units(book.data?.bids[0]?.[0])
+    const worst = side === 'sell' && bestBid > limit ? bestBid : limit
+    return orderCost(worst, lots, leverage, market.taker_fee)
   }
 
   function submit(side: Side) {
-    const order: NewOrder = { symbol: market.symbol, side, type: 'limit', price: price.trim(), quantity: quantity.trim() }
-    // Trying the same order again after an error must not place it twice.
-    const text = JSON.stringify(order)
-    const key = attempt.order === text ? attempt.key : crypto.randomUUID()
-    setAttempt({ order: text, key })
-    place.mutate(
-      { order, key },
-      {
-        onSuccess: ({ id }) => {
-          setAttempt({ order: '', key: '' })
-          setQuantity('')
-          onPlaced({ ...order, id })
-        },
-      },
-    )
+    const order = { symbol: market.symbol, side, type, quantity: quantity.trim(), reduce_only: reduceOnly }
+    place(type === 'limit' ? { ...order, price: price.trim() } : order)
   }
 
   const button = (side: Side, label: string, color: string) => (
     <div className="flex-1">
       <button
         type="button"
-        disabled={place.isPending || !ticks || !lots}
+        disabled={isPending || !ready}
         className={`w-full rounded-md px-4 py-2 font-medium text-black disabled:cursor-not-allowed disabled:opacity-60 ${color}`}
         onClick={() => {
           submit(side)
@@ -87,18 +87,40 @@ function Form({ market, price, onPrice, onPlaced }: Props) {
 
   return (
     <section aria-label="New order" className="space-y-3 rounded-lg border border-line bg-panel p-4">
-      <h2 className="font-semibold">Limit order</h2>
-      <p className="text-sm text-muted">Available: {balance.data ? formatUsdt(balance.data.available) : '–'}</p>
-      <ErrorMessage error={problem ?? place.error?.message} />
-      <TextField
-        label="Price in USDT"
-        inputMode="decimal"
-        autoComplete="off"
-        value={price}
-        onChange={(e) => {
-          onPrice(e.target.value)
-        }}
-      />
+      <h2 className="sr-only">New order</h2>
+      <fieldset className="flex gap-4">
+        <legend className="sr-only">Order type</legend>
+        {(['limit', 'market'] as const).map((t) => (
+          <label key={t} className={type === t ? 'font-semibold' : 'text-muted'}>
+            <input
+              type="radio"
+              name="type"
+              className="mr-1 accent-accent"
+              checked={type === t}
+              onChange={() => {
+                setType(t)
+              }}
+            />
+            {t === 'limit' ? 'Limit' : 'Market'}
+          </label>
+        ))}
+      </fieldset>
+      <LeverageControl market={market} leverage={leverage} />
+      <p className="text-sm text-muted">Available: {account.data ? formatUsdt(account.data.available) : '–'}</p>
+      <ErrorMessage error={problem ?? error?.message} />
+      {type === 'limit' ? (
+        <TextField
+          label="Price in USDT"
+          inputMode="decimal"
+          autoComplete="off"
+          value={price}
+          onChange={(e) => {
+            onPrice(e.target.value)
+          }}
+        />
+      ) : (
+        <p className="text-sm text-muted">Fills now at the best prices, at most 1% away from the mark price.</p>
+      )}
       <TextField
         label={`Quantity in ${market.symbol.replace('USDT-PERP', '')}`}
         inputMode="decimal"
@@ -108,6 +130,17 @@ function Form({ market, price, onPrice, onPlaced }: Props) {
           setQuantity(e.target.value)
         }}
       />
+      <label className="block text-sm">
+        <input
+          type="checkbox"
+          className="mr-2 accent-accent"
+          checked={reduceOnly}
+          onChange={(e) => {
+            setReduceOnly(e.target.checked)
+          }}
+        />
+        Reduce only: never open or increase a position
+      </label>
       <div className="flex gap-3">
         {button('buy', 'Buy / Long', 'bg-buy')}
         {button('sell', 'Sell / Short', 'bg-sell')}
@@ -116,7 +149,7 @@ function Form({ market, price, onPrice, onPlaced }: Props) {
   )
 }
 
-function Cost({ label, cost }: { label: string; cost: { margin: bigint; fee: bigint } | null }) {
+function Cost({ label, cost }: { label: string; cost: { margin: bigint; fee: bigint | null } | null }) {
   return (
     <dl aria-label={`Cost of ${label}`} className="mt-2 text-xs text-muted">
       <div className="flex justify-between">
@@ -125,7 +158,7 @@ function Cost({ label, cost }: { label: string; cost: { margin: bigint; fee: big
       </div>
       <div className="flex justify-between">
         <dt>Fee, at most</dt>
-        <dd className="tabular-nums">{cost ? formatUsdt(toDecimal(cost.fee, 6)) : '–'}</dd>
+        <dd className="tabular-nums">{cost?.fee == null ? '–' : formatUsdt(toDecimal(cost.fee, 6))}</dd>
       </div>
     </dl>
   )

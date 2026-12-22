@@ -56,11 +56,12 @@ function Orders() {
             <SideLabel side={o.side} />
           </td>
           <td>{o.type === 'limit' ? 'Limit' : 'Market'}</td>
-          <td>{formatDecimal(o.price, 1)}</td>
+          <td>{o.type === 'market' ? '–' : formatDecimal(o.price, 1)}</td>
           <td>{formatDecimal(o.quantity, 0)}</td>
           <td>{formatDecimal(o.filled, 0)}</td>
           <td className="whitespace-normal">
             {STATUS[o.status]}
+            {o.reduce_only && <span className="text-muted"> · Reduce only</span>}
             {o.reason && <p className="text-xs text-muted">{explainReason(o.reason)}</p>}
           </td>
         </tr>

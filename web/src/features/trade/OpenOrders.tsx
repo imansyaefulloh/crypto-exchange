@@ -1,8 +1,8 @@
 import { ErrorMessage } from '../../components/form'
 import { formatDecimal, formatTime } from '../../lib/format'
-import { useCancelAll, useCancelOrder, useOpenOrders, type Market, type NewOrder, type Order } from './api'
+import { useCancelAll, useCancelOrder, useOpenOrders, type Market, type Order, type PlacedOrder } from './api'
 
-type Row = Pick<Order, 'id' | 'side' | 'price' | 'quantity' | 'filled' | 'status' | 'created_at'>
+type Row = Pick<Order, 'id' | 'side' | 'price' | 'quantity' | 'filled' | 'status' | 'reduce_only' | 'created_at'>
 
 const STATUS: Partial<Record<Order['status'], string>> = {
   pending: 'Pending',
@@ -10,7 +10,7 @@ const STATUS: Partial<Record<Order['status'], string>> = {
   partially_filled: 'Partly filled',
 }
 
-export function OpenOrders({ market, pending }: { market: Market; pending: (NewOrder & { id: string }) | null }) {
+export function OpenOrders({ market, pending }: { market: Market; pending: PlacedOrder | null }) {
   const orders = useOpenOrders(market.symbol)
   const cancel = useCancelOrder()
   const cancelAll = useCancelAll(market.symbol)
@@ -18,7 +18,7 @@ export function OpenOrders({ market, pending }: { market: Market; pending: (NewO
   const open = orders.data?.items ?? []
   const rows: Row[] =
     pending && !open.some((o) => o.id === pending.id)
-      ? [{ ...pending, filled: '0', status: 'pending', created_at: '' }, ...open]
+      ? [{ ...pending, price: pending.price ?? '', filled: '0', status: 'pending', created_at: '' }, ...open]
       : open
 
   return (
@@ -57,10 +57,11 @@ export function OpenOrders({ market, pending }: { market: Market; pending: (NewO
                 <tr key={o.id} className="border-t border-line tabular-nums">
                   <td className="py-2 pr-4">{o.created_at ? formatTime(o.created_at) : '–'}</td>
                   <td className={`pr-4 ${o.side === 'buy' ? 'text-buy' : 'text-sell'}`}>{o.side === 'buy' ? 'Buy' : 'Sell'}</td>
-                  <td className="pr-4">{formatDecimal(o.price, market.price_decimals)}</td>
+                  <td className="pr-4">{o.price ? formatDecimal(o.price, market.price_decimals) : 'Market'}</td>
                   <td className="pr-4">{formatDecimal(o.quantity, market.quantity_decimals)}</td>
                   <td className="pr-4">{formatDecimal(o.filled, market.quantity_decimals)}</td>
-                  <td className="pr-4">{STATUS[o.status] ?? o.status}</td>
+                  <td className="pr-4">{STATUS[o.status] ?? o.status}
+                    {o.reduce_only && <span className="text-muted"> · Reduce only</span>}</td>
                   <td className="text-right">
                     {o.status !== 'pending' && (
                       <button

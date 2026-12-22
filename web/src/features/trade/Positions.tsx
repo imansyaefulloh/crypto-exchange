@@ -2,17 +2,19 @@ import { ErrorMessage } from '../../components/form'
 import { Pnl, Table } from '../../components/table'
 import { formatDecimal, formatUsdt } from '../../lib/format'
 import { useBalance } from '../wallet/api'
+import { usePlaceOrder, type PlacedOrder } from './api'
 
-export function Positions() {
+export function Positions({ onPlaced }: { onPlaced: (order: PlacedOrder) => void }) {
+  const { place, isPending, error } = usePlaceOrder(onPlaced)
   const account = useBalance()
   const positions = account.data?.positions ?? []
   return (
     <section aria-label="Positions" className="rounded-lg border border-line bg-panel p-4 text-sm">
       <h2 className="mb-2 font-semibold">Positions</h2>
-      <ErrorMessage error={account.error?.message} />
+      <ErrorMessage error={(account.error ?? error)?.message} />
       {account.isSuccess && positions.length === 0 && <p className="text-muted">You have no open positions.</p>}
       {positions.length > 0 && (
-        <Table columns={['Market', 'Side', 'Quantity', 'Entry price', 'Mark price', 'Liquidation price', 'Margin', 'Unrealized PnL']}>
+        <Table columns={['Market', 'Side', 'Quantity', 'Entry price', 'Mark price', 'Liquidation price', 'Margin', 'Unrealized PnL', '']}>
           {positions.map((p) => (
             <tr key={p.symbol}>
               <td>{p.symbol}</td>
@@ -26,6 +28,20 @@ export function Positions() {
               <td>{formatUsdt(p.margin)}</td>
               <td>
                 <Pnl value={p.unrealized_pnl}>{formatUsdt(p.unrealized_pnl)}</Pnl>
+              </td>
+              <td className="text-right">
+                <button
+                  type="button"
+                  className="text-accent underline"
+                  aria-label={`Close ${p.symbol}`}
+                  disabled={isPending}
+                  onClick={() => {
+                    const side = p.side === 'long' ? 'sell' : 'buy'
+                    place({ symbol: p.symbol, side, type: 'market', quantity: p.quantity, reduce_only: true })
+                  }}
+                >
+                  Close
+                </button>
               </td>
             </tr>
           ))}

@@ -3,7 +3,7 @@ import { NavLink, useParams } from 'react-router'
 import { ErrorMessage, FormPage } from '../../components/form'
 import { formatDecimal } from '../../lib/format'
 import { useSession } from '../auth/useSession'
-import { useMarkets, useRecentOrders, type Market, type NewOrder } from './api'
+import { useMarkets, usePlacedOrder, type Market, type Order, type PlacedOrder } from './api'
 import { OpenOrders } from './OpenOrders'
 import { OrderBook } from './OrderBook'
 import { OrderForm } from './OrderForm'
@@ -45,11 +45,10 @@ export function TradePage() {
 function Market({ market }: { market: Market }) {
   const session = useSession()
   const [price, setPrice] = useState('')
-  const [placed, setPlaced] = useState<(NewOrder & { id: string }) | null>(null)
+  const [placed, setPlaced] = useState<PlacedOrder | null>(null)
   // The answer to a new order comes from the engine a moment later.
-  const recent = useRecentOrders(market.symbol, placed !== null)
-  const result = placed && recent.data?.items.find((o) => o.id === placed.id)
-  const pending = result ? null : placed
+  const result = usePlacedOrder(placed)
+  const pending = !result && placed?.symbol === market.symbol ? placed : null
 
   return (
     <>
@@ -57,14 +56,29 @@ function Market({ market }: { market: Market }) {
         <Price label="Mark price" value={market.mark_price} market={market} />
         <Price label="Index price" value={market.index_price} market={market} />
       </dl>
-      {result?.status === 'rejected' && <ErrorMessage error={`Order rejected. ${explainReason(result.reason)}`} />}
+      {result && <Outcome order={result} />}
       <div className="grid gap-4 md:grid-cols-2">
         <OrderBook market={market} onPick={setPrice} />
         <OrderForm market={market} price={price} onPrice={setPrice} onPlaced={setPlaced} />
       </div>
-      {session.data && <Positions />}
+      {session.data && <Positions onPlaced={setPlaced} />}
       {session.data && <OpenOrders market={market} pending={pending} />}
     </>
+  )
+}
+
+function Outcome({ order }: { order: Order }) {
+  if (order.status === 'rejected') return <ErrorMessage error={`Order rejected. ${explainReason(order.reason)}`} />
+  if (order.status === 'cancelled' && order.reason !== 'cancelled_by_user') {
+    const filled = /[1-9]/.test(order.filled)
+    const start = filled ? `Only ${formatDecimal(order.filled, 0)} was filled.` : "Your order wasn't filled."
+    return <ErrorMessage error={`${start} ${explainReason(order.reason)}`} />
+  }
+  if (order.status !== 'filled') return null
+  return (
+    <p role="status" className="rounded-md border border-line p-3 text-sm">
+      Your order was filled.
+    </p>
   )
 }
 

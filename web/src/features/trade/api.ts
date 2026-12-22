@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '../../lib/api'
 import type { Page } from '../wallet/api'
@@ -27,6 +28,7 @@ export interface Order {
   filled: string
   status: 'pending' | 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected'
   reason: string
+  reduce_only: boolean
   created_at: string
 }
 
@@ -62,28 +64,59 @@ export function useOpenOrders(symbol: string) {
   })
 }
 
-/** The newest orders in any state, to find out what became of a new one. */
-export function useRecentOrders(symbol: string, enabled: boolean) {
-  return useQuery({
-    queryKey: ['orders', 'recent', symbol],
-    queryFn: ({ signal }) => request<Page<Order>>(`/orders?symbol=${symbol}`, { signal }),
-    refetchInterval: 500,
-    enabled,
+/** Finds out what the engine decided about a new order. */
+export function usePlacedOrder(placed: PlacedOrder | null) {
+  const query = useQuery({
+    queryKey: ['orders', 'recent', placed?.symbol, placed?.id],
+    queryFn: ({ signal }) => request<Page<Order>>(`/orders?symbol=${placed?.symbol ?? ''}`, { signal }),
+    refetchInterval: ({ state }) => (state.data?.items.some((o) => o.id === placed?.id) ? false : 500),
+    enabled: placed !== null,
   })
+  return query.data?.items.find((o) => o.id === placed?.id)
 }
 
 export interface NewOrder {
   symbol: string
   side: Side
-  type: 'limit'
-  price: string
+  type: 'limit' | 'market'
+  price?: string
   quantity: string
+  reduce_only: boolean
 }
 
-export function usePlaceOrder() {
-  return useMutation({
+export type PlacedOrder = NewOrder & { id: string }
+
+/**
+ * Places orders. Sending the same order again after an error uses the same key,
+ * so it can't be placed twice.
+ */
+export function usePlaceOrder(onPlaced: (order: PlacedOrder) => void) {
+  const [attempt, setAttempt] = useState({ order: '', key: '' })
+  const mutation = useMutation({
     mutationFn: ({ order, key }: { order: NewOrder; key: string }) =>
       request<{ id: string }>('/orders', { method: 'POST', body: order, headers: { 'Idempotency-Key': key } }),
+    onSuccess: ({ id }, { order }) => {
+      setAttempt({ order: '', key: '' })
+      onPlaced({ ...order, id })
+    },
+  })
+  return {
+    isPending: mutation.isPending,
+    error: mutation.error,
+    place(order: NewOrder) {
+      const text = JSON.stringify(order)
+      const key = attempt.order === text ? attempt.key : crypto.randomUUID()
+      setAttempt({ order: text, key })
+      mutation.mutate({ order, key })
+    },
+  }
+}
+
+export function useSetLeverage(symbol: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (leverage: number) => request(`/markets/${symbol}/leverage`, { method: 'PUT', body: { leverage } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['account'] }),
   })
 }
 

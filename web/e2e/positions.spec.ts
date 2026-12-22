@@ -21,22 +21,27 @@ test('two people trade with each other', async ({ browser }) => {
 
   await order(ana, 'Sell / Short', '3000', '0.5')
   await expect(ana.getByRole('region', { name: 'Open orders' }).getByRole('cell', { name: 'Open', exact: true })).toBeVisible()
-  await order(ben, 'Buy / Long', '3000', '0.5')
+  await ben.getByText('Leverage 10x').click()
+  await ben.getByLabel('New leverage').fill('20')
+  await ben.getByRole('button', { name: 'Change leverage' }).click()
+  await expect(ben.getByText('Leverage 20x')).toBeVisible()
+  await ben.getByLabel('Market', { exact: true }).check()
+  await ben.getByLabel(/^Quantity in/).fill('0.5')
+  await ben.getByRole('button', { name: 'Buy / Long' }).click()
 
   const positions = (page: Page) => page.getByRole('region', { name: 'Positions' })
-  await expect(positions(ben).getByText('Long 10x')).toBeVisible()
+  await expect(positions(ben).getByText('Long 20x')).toBeVisible()
   await expect(positions(ana).getByText('Short 10x')).toBeVisible()
-  // 0.5 ETH at 3,000 with 10x leverage.
-  await expect(positions(ben).getByText('150.00 USDT')).toBeVisible()
+  // 0.5 ETH at 3,000 with 20x leverage.
+  await expect(positions(ben).getByText('75.00 USDT')).toBeVisible()
 
   // Both close again, so that nothing stays behind for other tests.
-  await order(ben, 'Sell / Short', '3000', '0.5')
-  await expect(ben.getByRole('region', { name: 'Open orders' }).getByRole('cell', { name: 'Open', exact: true })).toBeVisible()
   await order(ana, 'Buy / Long', '3000', '0.5')
+  await expect(ana.getByRole('region', { name: 'Open orders' }).getByRole('cell', { name: 'Open', exact: true })).toBeVisible()
+  await ben.getByRole('button', { name: 'Close ETHUSDT-PERP' }).click()
   await expect(positions(ana).getByText('You have no open positions.')).toBeVisible()
   await expect(positions(ben).getByText('You have no open positions.')).toBeVisible()
 
   await ben.goto('/history/fills')
-  await expect(ben.getByRole('cell', { name: 'Maker' })).toBeVisible()
-  await expect(ben.getByRole('cell', { name: 'Taker' })).toBeVisible()
+  await expect(ben.getByRole('cell', { name: 'Taker' })).toHaveCount(2)
 })

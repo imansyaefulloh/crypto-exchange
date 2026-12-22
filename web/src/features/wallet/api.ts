@@ -18,6 +18,8 @@ export interface Balance {
   in_orders: string
   in_positions: string
   positions: Position[]
+  /** By market, only where the user has used it. */
+  leverage: Record<string, number>
 }
 
 export interface LedgerEntry {

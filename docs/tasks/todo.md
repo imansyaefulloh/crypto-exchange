@@ -624,10 +624,10 @@ Set leverage from 1x to 50x for each user and market.
 
 Add market orders, reduce-only, leverage, and the **Close** button.
 
-- [ ] **T43 done**
-  - [ ] All order types work in both markets
-  - [ ] Close sends a reduce-only market order for the full size
-  - [ ] Rejection messages explain what to do next
+- [x] **T43 done**
+  - [x] All order types work in both markets
+  - [x] Close sends a reduce-only market order for the full size
+  - [x] Rejection messages explain what to do next
 - **Verify:** `npm --prefix web test -- --run`; then open and close a 10x position
 - **Depends on:** T41, T42, T39
 - **Size:** M
