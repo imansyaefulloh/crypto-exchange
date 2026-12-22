@@ -814,7 +814,10 @@ type PlaceOrder struct {
 	// In lots, the smallest quantity step of the market.
 	Qty int64 `protobuf:"varint,6,opt,name=qty,proto3" json:"qty,omitempty"`
 	// The order may only shrink a position.
-	ReduceOnly    bool `protobuf:"varint,7,opt,name=reduce_only,json=reduceOnly,proto3" json:"reduce_only,omitempty"`
+	ReduceOnly bool `protobuf:"varint,7,opt,name=reduce_only,json=reduceOnly,proto3" json:"reduce_only,omitempty"`
+	// They belong to the position that this order opens. Zero means none.
+	TakeProfit    int64 `protobuf:"varint,8,opt,name=take_profit,json=takeProfit,proto3" json:"take_profit,omitempty"`
+	StopLoss      int64 `protobuf:"varint,9,opt,name=stop_loss,json=stopLoss,proto3" json:"stop_loss,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -896,6 +899,20 @@ func (x *PlaceOrder) GetReduceOnly() bool {
 		return x.ReduceOnly
 	}
 	return false
+}
+
+func (x *PlaceOrder) GetTakeProfit() int64 {
+	if x != nil {
+		return x.TakeProfit
+	}
+	return 0
+}
+
+func (x *PlaceOrder) GetStopLoss() int64 {
+	if x != nil {
+		return x.StopLoss
+	}
+	return 0
 }
 
 type SetLeverage struct {
@@ -1692,8 +1709,11 @@ type OrderChanged struct {
 	Filled  int64                  `protobuf:"varint,8,opt,name=filled,proto3" json:"filled,omitempty"`
 	Status  OrderStatus            `protobuf:"varint,9,opt,name=status,proto3,enum=exchange.v1.OrderStatus" json:"status,omitempty"`
 	// Why the order was rejected or cancelled.
-	Reason        string `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
-	ReduceOnly    bool   `protobuf:"varint,11,opt,name=reduce_only,json=reduceOnly,proto3" json:"reduce_only,omitempty"`
+	Reason     string `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	ReduceOnly bool   `protobuf:"varint,11,opt,name=reduce_only,json=reduceOnly,proto3" json:"reduce_only,omitempty"`
+	// For the position that the order opens. Zero means none.
+	TakeProfit    int64 `protobuf:"varint,12,opt,name=take_profit,json=takeProfit,proto3" json:"take_profit,omitempty"`
+	StopLoss      int64 `protobuf:"varint,13,opt,name=stop_loss,json=stopLoss,proto3" json:"stop_loss,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1803,6 +1823,20 @@ func (x *OrderChanged) GetReduceOnly() bool {
 		return x.ReduceOnly
 	}
 	return false
+}
+
+func (x *OrderChanged) GetTakeProfit() int64 {
+	if x != nil {
+		return x.TakeProfit
+	}
+	return 0
+}
+
+func (x *OrderChanged) GetStopLoss() int64 {
+	if x != nil {
+		return x.StopLoss
+	}
+	return 0
 }
 
 // Trade happens when an incoming order (the taker) meets a resting one (the
@@ -2399,7 +2433,7 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\aDeposit\x12\x1d\n" +
 	"\n" +
 	"deposit_id\x18\x01 \x01(\tR\tdepositId\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\xdb\x01\n" +
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\x99\x02\n" +
 	"\n" +
 	"PlaceOrder\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x16\n" +
@@ -2409,7 +2443,10 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\x05price\x18\x05 \x01(\x03R\x05price\x12\x10\n" +
 	"\x03qty\x18\x06 \x01(\x03R\x03qty\x12\x1f\n" +
 	"\vreduce_only\x18\a \x01(\bR\n" +
-	"reduceOnly\"A\n" +
+	"reduceOnly\x12\x1f\n" +
+	"\vtake_profit\x18\b \x01(\x03R\n" +
+	"takeProfit\x12\x1b\n" +
+	"\tstop_loss\x18\t \x01(\x03R\bstopLoss\"A\n" +
 	"\vSetLeverage\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1a\n" +
 	"\bleverage\x18\x02 \x01(\x03R\bleverage\"(\n" +
@@ -2462,7 +2499,7 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\aentries\x18\x02 \x03(\v2\x18.exchange.v1.LedgerEntryR\aentries\"?\n" +
 	"\vLedgerEntry\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\xd8\x02\n" +
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\x96\x03\n" +
 	"\fOrderChanged\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x16\n" +
@@ -2476,7 +2513,10 @@ const file_exchange_v1_events_proto_rawDesc = "" +
 	"\x06reason\x18\n" +
 	" \x01(\tR\x06reason\x12\x1f\n" +
 	"\vreduce_only\x18\v \x01(\bR\n" +
-	"reduceOnly\"\xe6\x01\n" +
+	"reduceOnly\x12\x1f\n" +
+	"\vtake_profit\x18\f \x01(\x03R\n" +
+	"takeProfit\x12\x1b\n" +
+	"\tstop_loss\x18\r \x01(\x03R\bstopLoss\"\xe6\x01\n" +
 	"\x05Trade\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x19\n" +
 	"\btrade_id\x18\x02 \x01(\x03R\atradeId\x12\x14\n" +

@@ -145,6 +145,13 @@ func randomCommand(r *rand.Rand, e *Engine, i int) *exchangev1.Command {
 		p.Type, p.Price = exchangev1.OrderType_ORDER_TYPE_MARKET, 0
 	}
 	p.ReduceOnly = r.IntN(4) == 0
+	if !p.ReduceOnly && r.IntN(4) == 0 {
+		distance := (3 + r.Int64N(20)) * mark / 400
+		if side == sell {
+			distance = -distance
+		}
+		p.TakeProfit, p.StopLoss = mark+distance, mark-distance
+	}
 	return cmd
 }
 

@@ -23,10 +23,10 @@ func (e *Engine) place(userID string, p *exchangev1.PlaceOrder) {
 	o := &order{
 		ID: p.GetOrderId(), UserID: userID, Symbol: p.GetSymbol(), Side: sideOf(p.GetSide()), Type: p.GetType(),
 		Price: fixed.Price(p.GetPrice()), Qty: fixed.Qty(p.GetQty()), Remaining: fixed.Qty(p.GetQty()),
-		ReduceOnly: p.GetReduceOnly(), Seq: e.LastCommand,
+		ReduceOnly: p.GetReduceOnly(), TakeProfit: fixed.Price(p.GetTakeProfit()), StopLoss: fixed.Price(p.GetStopLoss()), Seq: e.LastCommand,
 	}
 	m := e.Markets[o.Symbol]
-	if m != nil && o.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
+	if m != nil && o.isMarket() {
 		o.Price = m.bandPrice(o.Side, priceBand)
 	}
 	if reason := e.checkOrder(m, o); reason != "" {
@@ -50,7 +50,7 @@ func (e *Engine) place(userID string, p *exchangev1.PlaceOrder) {
 	e.touch(userID)
 
 	stopped := e.match(m, o)
-	if stopped == "" && o.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
+	if stopped == "" && o.isMarket() {
 		stopped = reasonNoLiquidity
 	}
 	switch {
@@ -93,6 +93,8 @@ func (e *Engine) checkOrder(m *market, o *order) string {
 		return "price_too_far"
 	case int64(o.Price-m.bandPrice(o.Side, priceBand))*int64(o.Side) > 0:
 		return "price_band"
+	case !validOrderTriggers(m, o):
+		return reasonInvalidTrigger
 	}
 	var h *holding
 	if a := e.Accounts[o.UserID]; a != nil {
@@ -160,11 +162,12 @@ func (s Side) proto() exchangev1.Side {
 
 func (e *Engine) emitOrder(o *order, status exchangev1.OrderStatus, reason string) {
 	price := o.Price
-	if o.Type == exchangev1.OrderType_ORDER_TYPE_MARKET {
+	if o.isMarket() {
 		price = 0 // The band is our limit, not the user's.
 	}
 	e.emit(&exchangev1.Event{Kind: &exchangev1.Event_OrderChanged{OrderChanged: &exchangev1.OrderChanged{
 		OrderId: o.ID, UserId: o.UserID, Symbol: o.Symbol, Side: o.Side.proto(), Type: o.Type,
 		Price: int64(price), Qty: int64(o.Qty), Filled: int64(o.Qty - o.Remaining), Status: status, Reason: reason, ReduceOnly: o.ReduceOnly,
+		TakeProfit: int64(o.TakeProfit), StopLoss: int64(o.StopLoss),
 	}}})
 }

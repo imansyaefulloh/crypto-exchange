@@ -83,6 +83,7 @@ func (e *Engine) fill(m *market, money *posting, o *order, price fixed.Price, qt
 	}
 	if opening := qty - closing; opening > 0 {
 		f.Fee += int64(e.increasePosition(money, a, h, o, price, opening, rate, freed))
+		e.startTriggers(h, o)
 	}
 	e.touch(o.UserID)
 	e.movePosition(o.UserID, o.Symbol)

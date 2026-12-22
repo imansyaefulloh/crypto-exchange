@@ -83,6 +83,9 @@ message PlaceOrder {
   int64 qty = 6;
   // The order may only shrink a position.
   bool reduce_only = 7;
+  // They belong to the position that this order opens. Zero means none.
+  int64 take_profit = 8;
+  int64 stop_loss = 9;
 }
 
 message SetLeverage {
@@ -188,6 +191,9 @@ message OrderChanged {
   // Why the order was rejected or cancelled.
   string reason = 10;
   bool reduce_only = 11;
+  // For the position that the order opens. Zero means none.
+  int64 take_profit = 12;
+  int64 stop_loss = 13;
 }
 
 // Trade happens when an incoming order (the taker) meets a resting one (the

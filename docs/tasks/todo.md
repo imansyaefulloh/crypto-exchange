@@ -1010,10 +1010,10 @@ Add one of each to a position, following spec section 4.8.
 
 Accept optional trigger prices with an order.
 
-- [ ] **T68 done**
-  - [ ] Triggers start at the first fill that opens or adds to a position, and replace existing ones
-  - [ ] Prices on the wrong side are rejected for limit and market orders
-  - [ ] An order that only reduces a position doesn't change its triggers
+- [x] **T68 done**
+  - [x] Triggers start at the first fill that opens or adds to a position, and replace existing ones
+  - [x] Prices on the wrong side are rejected for limit and market orders
+  - [x] An order that only reduces a position doesn't change its triggers
 - **Verify:** `go test ./internal/engine`
 - **Depends on:** T67
 - **Size:** S

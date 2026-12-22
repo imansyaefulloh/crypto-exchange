@@ -9,6 +9,7 @@ import (
 )
 
 const (
+	reasonInvalidTrigger = "invalid_trigger"
 	reasonPositionClosed = "position_closed"
 	reasonOtherTriggered = "other_triggered"
 )
@@ -78,7 +79,7 @@ func (e *Engine) setTriggers(userID string, c *exchangev1.SetTriggers) {
 	case h.Closing != "" || h.Liquidation != nil:
 		reason = "position_closing"
 	case !m.validTriggers(h.Position.side(), take, stop, m.Mark):
-		reason = "invalid_trigger"
+		reason = reasonInvalidTrigger
 	}
 	if reason != "" {
 		e.reject(userID, "", reason)

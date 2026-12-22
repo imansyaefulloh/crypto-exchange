@@ -34,6 +34,11 @@ type order struct {
 	Reserved fixed.USDT `json:"reserved"`
 	// ReservePrice is the price for which the money was reserved.
 	ReservePrice fixed.Price `json:"reserve_price"`
+	// TakeProfit and StopLoss are for the position that this order opens. Zero
+	// means none.
+	TakeProfit      fixed.Price `json:"take_profit,omitempty"`
+	StopLoss        fixed.Price `json:"stop_loss,omitempty"`
+	TriggersStarted bool        `json:"triggers_started,omitempty"`
 	// Seq is higher for newer orders.
 	Seq int64 `json:"seq"`
 
@@ -41,6 +46,8 @@ type order struct {
 	level      *level
 	prev, next *order
 }
+
+func (o *order) isMarket() bool { return o.Type == exchangev1.OrderType_ORDER_TYPE_MARKET }
 
 // level holds all orders with one price, oldest first. The orders themselves
 // form a linked list, so removing one from the middle is quick.
