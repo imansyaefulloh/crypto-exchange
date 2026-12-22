@@ -37,6 +37,12 @@ func (s QueryServer) GetAccount(ctx context.Context, req *exchangev1.GetAccountR
 		a := e.Account(req.GetUserId())
 		resp.CommandOffset = e.Offset()
 		resp.Available, resp.InOrders = int64(a.Available), int64(a.InOrders)
+		for _, p := range a.Positions {
+			resp.Positions = append(resp.Positions, &exchangev1.Position{
+				Symbol: p.Symbol, Size: int64(p.Size), EntryPrice: int64(p.Entry), MarkPrice: int64(p.Mark), Margin: int64(p.Margin),
+				UnrealizedPnl: int64(p.PnL), LiquidationPrice: int64(p.Liquidation), Leverage: p.Leverage,
+			})
+		}
 	})
 	if err != nil {
 		return nil, status.FromContextError(err).Err()

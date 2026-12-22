@@ -553,10 +553,10 @@ Realize profit and loss with the loss order in spec section 4.4, and create the 
 
 Turn fills, fees, margin moves, and profit or loss into balanced entries.
 
-- [ ] **T38 done**
-  - [ ] Ledger balances equal engine balances after opening, reducing, and flipping
-  - [ ] Both sides of a trade are saved with their maker or taker fee
-  - [ ] `GET /fills` returns only the user's own fills
+- [x] **T38 done**
+  - [x] Ledger balances equal engine balances after opening, reducing, and flipping
+  - [x] Both sides of a trade are saved with their maker or taker fee
+  - [x] `GET /fills` returns only the user's own fills
 - **Verify:** `go test -tags=integration ./internal/worker/... ./internal/ledger/...`
 - **Depends on:** T37, T33, T21
 - **Size:** M

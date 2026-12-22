@@ -21,6 +21,7 @@ type tradingService interface {
 	Cancel(ctx context.Context, userID, orderID uuid.UUID) error
 	CancelAll(ctx context.Context, userID uuid.UUID, symbol string) error
 	Orders(ctx context.Context, userID uuid.UUID, f trading.OrderFilter) ([]db.Order, error)
+	Fills(ctx context.Context, userID uuid.UUID, symbol string, before int64) ([]db.Fill, error)
 	Markets(ctx context.Context) ([]*exchangev1.Market, error)
 	Settings(ctx context.Context) (map[string]*exchangev1.Market, error)
 	Book(ctx context.Context, symbol string) (*exchangev1.GetBookResponse, *exchangev1.Market, error)

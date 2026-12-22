@@ -45,6 +45,21 @@ type EventProgress struct {
 	CommandOffset int64
 }
 
+type Fill struct {
+	ID          int64
+	OrderID     uuid.UUID
+	UserID      uuid.UUID
+	Symbol      string
+	TradeID     int64
+	Side        string
+	Role        string
+	Price       int64
+	Qty         int64
+	Fee         int64
+	RealizedPnl int64
+	CreatedAt   time.Time
+}
+
 type LedgerAccount struct {
 	ID      int64
 	Name    string

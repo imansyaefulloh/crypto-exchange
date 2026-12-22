@@ -52,6 +52,35 @@ func (f fakeTrading) Orders(_ context.Context, _ uuid.UUID, filter trading.Order
 	return []db.Order{{ID: orderID, Symbol: "BTC", Side: "buy", Type: "limit", Price: 600_005, Qty: 100, Filled: 1, Status: "open", CreatedAt: time.Unix(0, 0).UTC()}}, f.err
 }
 
+func (f fakeTrading) Fills(_ context.Context, _ uuid.UUID, _ string, before int64) ([]db.Fill, error) {
+	rows := make([]db.Fill, trading.PageSize)
+	for i := range rows {
+		rows[i] = db.Fill{ID: min(before, 1000) - 1 - int64(i), Symbol: "BTC", Side: "sell", Role: "maker", Price: 600_005, Qty: 100, Fee: 3_000_000, RealizedPnl: -5}
+	}
+	if before < 1000 {
+		rows = rows[:3]
+	}
+	return rows, f.err
+}
+
+func TestFills_List(t *testing.T) {
+	t.Parallel()
+	for query, want := range map[string]string{
+		"":            `"price":"60000.5","quantity":"0.100","fee":"3.000000","realized_pnl":"-0.000005","role":"maker"`,
+		"?symbol=BTC": `"next":"950"`,
+		"?before=950": `"next":null`,
+		"?before=x":   "invalid_cursor",
+	} {
+		rec := send("GET", "/api/v1/fills"+query, "", withSession("good-token"))
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%q: got %s, want %s", query, rec.Body, want)
+		}
+	}
+	if rec := send("GET", "/api/v1/fills", "", nil); rec.Code != 401 {
+		t.Errorf("logged out: status = %d, want 401", rec.Code)
+	}
+}
+
 func TestOrders_Responses(t *testing.T) {
 	t.Parallel()
 	const order = `{"symbol":"BTC","side":"buy","type":"limit","price":"60000","quantity":"0.1"}`

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/accounts"
 	"crypto-exchange/internal/fixed"
 )
@@ -16,10 +17,54 @@ func (h accountHandlers) balance(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
-		Available string `json:"available"`
-		InOrders  string `json:"in_orders"`
-	}{b.Available.String(), b.InOrders.String()})
+	markets, err := h.trading.Settings(r.Context())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	body := struct {
+		Available   string         `json:"available"`
+		InOrders    string         `json:"in_orders"`
+		InPositions string         `json:"in_positions"`
+		Positions   []positionBody `json:"positions"`
+	}{Available: b.Available.String(), InOrders: b.InOrders.String(), Positions: make([]positionBody, 0, len(b.Positions))}
+	var margins fixed.USDT
+	for _, p := range b.Positions {
+		margins += fixed.USDT(p.GetMargin())
+		body.Positions = append(body.Positions, newPositionBody(markets[p.GetSymbol()], p))
+	}
+	body.InPositions = margins.String()
+	writeJSON(w, http.StatusOK, body)
+}
+
+type positionBody struct {
+	Symbol     string `json:"symbol"`
+	Side       string `json:"side"`
+	Quantity   string `json:"quantity"`
+	EntryPrice string `json:"entry_price"`
+	MarkPrice  string `json:"mark_price"`
+	Margin     string `json:"margin"`
+	Unrealized string `json:"unrealized_pnl"`
+	// Liquidation is null when the position can't be liquidated.
+	Liquidation *string `json:"liquidation_price"`
+	Leverage    int64   `json:"leverage"`
+}
+
+func newPositionBody(m *exchangev1.Market, p *exchangev1.Position) positionBody {
+	side, size := "long", p.GetSize()
+	if size < 0 {
+		side, size = "short", -size
+	}
+	body := positionBody{
+		Symbol: p.GetSymbol(), Side: side, Quantity: qtyText(m, size), EntryPrice: priceText(m, p.GetEntryPrice()),
+		MarkPrice: priceText(m, p.GetMarkPrice()), Margin: fixed.USDT(p.GetMargin()).String(),
+		Unrealized: fixed.USDT(p.GetUnrealizedPnl()).String(), Leverage: p.GetLeverage(),
+	}
+	if price := p.GetLiquidationPrice(); price > 0 {
+		text := priceText(m, price)
+		body.Liquidation = &text
+	}
+	return body
 }
 
 func (h accountHandlers) ledger(w http.ResponseWriter, r *http.Request) {

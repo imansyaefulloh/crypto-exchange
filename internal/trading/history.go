@@ -34,3 +34,13 @@ func (s *Service) Orders(ctx context.Context, userID uuid.UUID, f OrderFilter) (
 	}
 	return orders, nil
 }
+
+// Fills returns a page of the user's fills, newest first: those older than the
+// fill called before.
+func (s *Service) Fills(ctx context.Context, userID uuid.UUID, symbol string, before int64) ([]db.Fill, error) {
+	fills, err := db.New(s.db).ListFills(ctx, db.ListFillsParams{UserID: userID, Symbol: symbol, Before: before, PageSize: PageSize})
+	if err != nil {
+		return nil, fmt.Errorf("list fills: %w", err)
+	}
+	return fills, nil
+}

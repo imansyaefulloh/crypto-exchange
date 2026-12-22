@@ -11,6 +11,7 @@ import (
 	"crypto-exchange/gen/db"
 	"crypto-exchange/internal/accounts"
 	"crypto-exchange/internal/fixed"
+	"crypto-exchange/internal/trading"
 )
 
 type accountsService interface {
@@ -23,6 +24,7 @@ type accountsService interface {
 type accountHandlers struct {
 	log      *slog.Logger
 	accounts accountsService
+	trading  tradingService
 }
 
 type depositBody struct {
@@ -87,7 +89,7 @@ func (h accountHandlers) fail(w http.ResponseWriter, r *http.Request, err error)
 		writeError(w, r, http.StatusUnprocessableEntity, "daily_limit", "You can deposit up to 50,000 USDT per day.")
 	case errors.Is(err, accounts.ErrKeyReused):
 		writeError(w, r, http.StatusUnprocessableEntity, "idempotency_key_reused", "This Idempotency-Key was used for another request.")
-	case errors.Is(err, accounts.ErrUnavailable):
+	case errors.Is(err, accounts.ErrUnavailable), errors.Is(err, trading.ErrUnavailable):
 		h.log.ErrorContext(r.Context(), "engine unavailable", "error", err)
 		writeUnavailable(w, r)
 	default:

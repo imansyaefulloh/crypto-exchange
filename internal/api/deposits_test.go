@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"crypto-exchange/gen/db"
+	exchangev1 "crypto-exchange/gen/exchange/v1"
 	"crypto-exchange/internal/accounts"
 	"crypto-exchange/internal/fixed"
 )
@@ -23,7 +24,10 @@ func (f fakeAccounts) Deposits(context.Context, uuid.UUID, uuid.UUID) ([]db.Depo
 }
 
 func (f fakeAccounts) Balance(context.Context, uuid.UUID) (accounts.Balance, error) {
-	return accounts.Balance{Available: 1_500_000, InOrders: 1}, f.err
+	return accounts.Balance{Available: 1_500_000, InOrders: 1, Positions: []*exchangev1.Position{
+		{Symbol: "BTC", Size: -100, EntryPrice: 600_000, MarkPrice: 600_005, Margin: 600_000_000, UnrealizedPnl: -5, LiquidationPrice: 656_717, Leverage: 10},
+		{Symbol: "BTC", Size: 1, Margin: 1},
+	}}, f.err
 }
 
 func (f fakeAccounts) Ledger(_ context.Context, _ uuid.UUID, before int64) ([]db.ListLedgerEntriesRow, error) {
@@ -40,8 +44,15 @@ func (f fakeAccounts) Ledger(_ context.Context, _ uuid.UUID, before int64) ([]db
 func TestAccount_ShowsMoneyAsText(t *testing.T) {
 	t.Parallel()
 	rec := send("GET", "/api/v1/account", "", withSession("good-token"))
-	if want := `{"available":"1.500000","in_orders":"0.000001"}`; strings.TrimSpace(rec.Body.String()) != want {
-		t.Errorf("got %s, want %s", rec.Body, want)
+	for _, want := range []string{
+		`{"available":"1.500000","in_orders":"0.000001","in_positions":"600.000001",`,
+		`{"symbol":"BTC","side":"short","quantity":"0.100","entry_price":"60000.0","mark_price":"60000.5","margin":"600.000000",` +
+			`"unrealized_pnl":"-0.000005","liquidation_price":"65671.7","leverage":10}`,
+		`"side":"long","quantity":"0.001"`, `"liquidation_price":null`,
+	} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("got %s, want %s", rec.Body, want)
+		}
 	}
 	d := testDeps()
 	d.Accounts = fakeAccounts{err: accounts.ErrUnavailable}

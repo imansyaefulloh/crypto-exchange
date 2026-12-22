@@ -54,6 +54,8 @@ type holding struct {
 type AccountView struct {
 	Available fixed.USDT
 	InOrders  fixed.USDT
+	// Positions are sorted by market.
+	Positions []PositionView
 }
 
 // Account returns the money of a user. Unknown users have none.
@@ -62,7 +64,7 @@ func (e *Engine) Account(userID string) AccountView {
 	if !ok {
 		return AccountView{}
 	}
-	return AccountView{Available: a.Available, InOrders: a.InOrders}
+	return AccountView{Available: a.Available, InOrders: a.InOrders, Positions: e.positionViews(a)}
 }
 
 // Balances returns what every ledger account should contain now, sorted by

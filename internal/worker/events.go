@@ -156,6 +156,8 @@ func saveEvents(ctx context.Context, q *db.Queries, events *exchangev1.Events) e
 			err = finishDeposit(ctx, q, kind.CommandRejected.GetRequestId(), "rejected", at)
 		case *exchangev1.Event_OrderChanged:
 			err = saveOrder(ctx, q, events.GetCommandOffset(), at, kind.OrderChanged)
+		case *exchangev1.Event_Trade:
+			err = saveFills(ctx, q, at, kind.Trade)
 		case *exchangev1.Event_MoneyMoved:
 			err = ledger.Record(ctx, q, events.GetCommandOffset(), int32(i), at, kind.MoneyMoved)
 		}

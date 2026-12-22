@@ -43,7 +43,7 @@ func NewHandler(d Deps) http.Handler {
 
 	limits := limits{limiter: d.Limiter, trusted: d.TrustedProxies, log: d.Log}
 	auth := authHandlers{log: d.Log, identity: d.Identity, limits: limits}
-	account := accountHandlers{log: d.Log, accounts: d.Accounts}
+	account := accountHandlers{log: d.Log, accounts: d.Accounts, trading: d.Trading}
 	orders := tradingHandlers{log: d.Log, trading: d.Trading, limits: limits}
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(refuseOtherSites(d.PublicURL), limits.general)
@@ -65,6 +65,7 @@ func NewHandler(d Deps) http.Handler {
 			r.Get("/ledger", account.ledger)
 			r.Get("/deposits", account.deposits)
 			r.Get("/orders", orders.list)
+			r.Get("/fills", orders.fills)
 			r.Delete("/orders", orders.cancelAll)
 			r.Delete("/orders/{id}", orders.cancel)
 			r.With(requireVerified).Post("/deposits", account.deposit)
