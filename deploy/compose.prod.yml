@@ -7,9 +7,9 @@ name: crypto-exchange
 
 # "!reset" removes a setting of compose.yml. The images come from GitHub, so the
 # server never compiles anything. Nothing is published unless it says so here.
+# Every service needs its own "!reset": Docker Compose 2 ignores the ones that
+# come from a shared block like the two below.
 x-ours: &ours
-  build: !reset null
-  ports: !reset []
   restart: unless-stopped
   # A program that never writes files or changes its user doesn't need to.
   read_only: true
@@ -17,14 +17,13 @@ x-ours: &ours
   security_opt: ["no-new-privileges:true"]
 
 x-not-ours: &not-ours
-  profiles: !reset []
-  ports: !reset []
   restart: unless-stopped
 
 services:
   postgres:
     <<: *not-ours
     extends: { file: compose.yml, service: postgres }
+    ports: !reset []
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       # The database chooses its settings when it starts for the first time.
@@ -36,11 +35,13 @@ services:
   redis:
     <<: *not-ours
     extends: { file: compose.yml, service: redis }
+    ports: !reset []
     mem_limit: 128m
 
   kafka:
     <<: *not-ours
     extends: { file: compose.yml, service: kafka }
+    ports: !reset []
     environment:
       # Without the third listener of compose.yml, which is for programs outside Docker.
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
@@ -51,6 +52,7 @@ services:
   migrate:
     <<: *ours
     extends: { file: compose.yml, service: migrate }
+    build: !reset null
     image: ${IMAGE_PREFIX:?}-migrate:${VERSION:?}
     restart: on-failure:3
     environment:
@@ -60,6 +62,8 @@ services:
   api:
     <<: *ours
     extends: { file: compose.yml, service: api }
+    build: !reset null
+    ports: !reset []
     image: ${IMAGE_PREFIX:?}-api:${VERSION:?}
     environment:
       DATABASE_URL: &database-url postgres://exchange_app:${APP_DATABASE_PASSWORD:?}@postgres:5432/exchange?sslmode=disable
@@ -75,6 +79,7 @@ services:
   engine:
     <<: *ours
     extends: { file: compose.yml, service: engine }
+    build: !reset null
     image: ${IMAGE_PREFIX:?}-engine:${VERSION:?}
     environment:
       SERVICE_TOKEN: *service-token
@@ -86,6 +91,7 @@ services:
   worker:
     <<: *ours
     extends: { file: compose.yml, service: worker }
+    build: !reset null
     image: ${IMAGE_PREFIX:?}-worker:${VERSION:?}
     environment:
       DATABASE_URL: *database-url
@@ -105,6 +111,7 @@ services:
   simulator:
     <<: *ours
     extends: { file: compose.yml, service: simulator }
+    build: !reset null
     image: ${IMAGE_PREFIX:?}-simulator:${VERSION:?}
     environment:
       SERVICE_TOKEN: *service-token
@@ -116,6 +123,7 @@ services:
   admin:
     <<: *ours
     extends: { file: compose.yml, service: admin }
+    build: !reset null
     image: ${IMAGE_PREFIX:?}-admin:${VERSION:?}
     restart: "no"
     environment:
@@ -125,6 +133,7 @@ services:
   web:
     <<: *ours
     extends: { file: compose.yml, service: web }
+    build: !reset null
     image: ${IMAGE_PREFIX:?}-web:${VERSION:?}
     # The only way in. It passes requests on to the API, and the Nginx of the
     # server stands in front of it.
@@ -136,23 +145,29 @@ services:
   prometheus:
     <<: *not-ours
     extends: { file: compose.yml, service: prometheus }
+    profiles: !reset []
 
   loki:
     <<: *not-ours
     extends: { file: compose.yml, service: loki }
+    profiles: !reset []
 
   tempo:
     <<: *not-ours
     extends: { file: compose.yml, service: tempo }
+    profiles: !reset []
 
   alloy:
     <<: *not-ours
     extends: { file: compose.yml, service: alloy }
+    profiles: !reset []
 
   # Not published. The runbook shows how to open it through an SSH tunnel.
   grafana:
     <<: *not-ours
     extends: { file: compose.yml, service: grafana }
+    ports: !reset []
+    profiles: !reset []
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
 
