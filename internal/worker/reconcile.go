@@ -27,8 +27,10 @@ type Reconciler struct {
 	engine     exchangev1.EngineQueryServiceClient
 	log        *slog.Logger
 	mismatches prometheus.Counter
-	lastRun    prometheus.Gauge
-	insurance  prometheus.Gauge
+	// These two are vectors without labels, because a vector has no value until
+	// the first check. A plain gauge would start at a misleading zero.
+	lastRun   *prometheus.GaugeVec
+	insurance *prometheus.GaugeVec
 	// patience is how long the ledger may be behind the engine.
 	patience time.Duration
 }
@@ -40,12 +42,12 @@ func NewReconciler(pool *pgxpool.Pool, engine exchangev1.EngineQueryServiceClien
 		mismatches: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "ledger_mismatches_total", Help: "Differences found between the engine and the ledger.",
 		}),
-		lastRun: prometheus.NewGauge(prometheus.GaugeOpts{
+		lastRun: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "ledger_last_check_timestamp_seconds", Help: "When the last complete check finished.",
-		}),
-		insurance: prometheus.NewGauge(prometheus.GaugeOpts{
+		}, nil),
+		insurance: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "insurance_fund_usdt", Help: "Money in the insurance fund. It can be negative.",
-		}),
+		}, nil),
 	}
 	reg.MustRegister(r.mismatches, r.lastRun, r.insurance)
 	return r
@@ -90,10 +92,10 @@ func (r *Reconciler) Check(ctx context.Context) error {
 	r.report(ctx, problems)
 	for _, b := range want.GetBalances() {
 		if b.GetAccount() == "house:insurance" {
-			r.insurance.Set(float64(b.GetAmount()) / fixed.USDTScale)
+			r.insurance.WithLabelValues().Set(float64(b.GetAmount()) / fixed.USDTScale)
 		}
 	}
-	r.lastRun.SetToCurrentTime()
+	r.lastRun.WithLabelValues().SetToCurrentTime()
 	return nil
 }
 
