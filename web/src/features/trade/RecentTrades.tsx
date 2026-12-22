@@ -2,7 +2,7 @@ import { formatDecimal } from '../../lib/format'
 import { useTrades, type Market } from './api'
 
 export function RecentTrades({ market }: { market: Market }) {
-  const trades = useTrades(market.symbol).data ?? []
+  const trades = useTrades(market.symbol)
   return (
     <section aria-label="Recent trades" className="rounded-lg border border-line bg-panel p-4 text-sm">
       <h2 className="mb-2 font-semibold">Recent trades</h2>

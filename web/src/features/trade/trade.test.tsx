@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { fakeApi, renderAt } from '../../test/render'
 import { FakeSocket } from '../../test/socket'
 
@@ -16,7 +16,11 @@ const page = (...items: unknown[]) => ({ items, next: null })
 const OPEN = 'GET /api/v1/orders?state=open&symbol=BTCUSDT-PERP'
 const RECENT = 'GET /api/v1/orders?symbol=BTCUSDT-PERP'
 const PLACE = 'POST /api/v1/orders'
+// A real chart needs a canvas. Chart.test.tsx covers it.
+vi.mock('./Chart', () => ({ default: () => null }))
+
 const base = {
+  'GET /api/v1/markets/BTCUSDT-PERP/trades': [200, []] as [number, unknown],
   'GET /api/v1/me': [200, { id: '1', email: 'ana@example.com', verified: true }] as [number, unknown],
   'GET /api/v1/account': [200, { available: '1000.000000', in_orders: '0.000000', in_positions: '0.000000', positions: [], leverage: {} }] as [number, unknown],
   'GET /api/v1/markets': [200, [market, { ...market, symbol: 'ETHUSDT-PERP' }]] as [number, unknown],

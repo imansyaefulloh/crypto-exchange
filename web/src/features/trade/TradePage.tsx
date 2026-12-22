@@ -4,6 +4,7 @@ import { ErrorMessage, FormPage } from '../../components/form'
 import { formatDecimal } from '../../lib/format'
 import { useSession } from '../auth/useSession'
 import { useMarkets, usePlacedOrder, type Market, type Order, type PlacedOrder } from './api'
+import { ChartPanel } from './ChartPanel'
 import { OpenOrders } from './OpenOrders'
 import { OrderBook } from './OrderBook'
 import { OrderForm } from './OrderForm'
@@ -66,6 +67,7 @@ function Market({ market }: { market: Market }) {
         <Price label="Mark price" value={market.mark_price} market={market} />
         <Price label="Index price" value={market.index_price} market={market} />
       </dl>
+      <ChartPanel market={market} />
       {result && <Outcome order={result} />}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <OrderBook market={market} onPick={setPrice} />

@@ -65,9 +65,17 @@ export function useBook(symbol: string) {
   })
 }
 
-/** The newest trades, newest first. useLiveMarket fills them in. */
-export function useTrades(symbol: string) {
-  return useQuery<Trade[]>({ queryKey: ['trades', symbol], queryFn: skipToken })
+export const MAX_TRADES = 50
+
+/** The newest trades, newest first. */
+export function useTrades(symbol: string): Trade[] {
+  const saved = useQuery({
+    queryKey: ['trades', symbol],
+    queryFn: ({ signal }) => request<Trade[]>(`/markets/${symbol}/trades`, { signal }),
+  }).data
+  const live = useQuery<Trade[]>({ queryKey: ['trades', 'live', symbol], queryFn: skipToken }).data
+  const byId = new Map([...(saved ?? []), ...(live ?? [])].map((t) => [t.id, t]))
+  return [...byId.values()].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, MAX_TRADES)
 }
 
 const useLiveOrders = () => useQuery<LiveOrders>({ queryKey: ['orders', 'live'], queryFn: skipToken }).data

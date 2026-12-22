@@ -1,0 +1,122 @@
+import { act, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { fakeApi, renderAt } from '../../test/render'
+import { FakeSocket } from '../../test/socket'
+
+// jsdom has no canvas, so we only look at what the chart is told to draw.
+const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false }))
+vi.mock('lightweight-charts', () => ({
+  CandlestickSeries: 'candles',
+  HistogramSeries: 'volume',
+  TickMarkType: { Time: 3 },
+  createChart: () => ({
+    addSeries: (type: string) => {
+      let last = -Infinity
+      return {
+        setData: (data: { time: number }[]) => {
+          if (drawn.broken) throw new Error('the chart is broken')
+          last = data.at(-1)?.time ?? -Infinity
+          if (type === 'candles') drawn.calls.push(['set', data])
+        },
+        update: (data: { time: number }) => {
+          if (data.time < last) throw new Error('Cannot update oldest data') // like the real one
+          last = data.time
+          if (type === 'candles') drawn.calls.push(['update', data])
+        },
+        priceScale: () => ({ applyOptions: () => undefined }),
+      }
+    },
+    remove: () => drawn.removed++,
+  }),
+}))
+beforeEach(() => {
+  drawn.calls = []
+  drawn.removed = 0
+  drawn.broken = false
+})
+
+const market = (symbol: string) => ({
+  symbol, price_decimals: 1, quantity_decimals: 3, max_quantity: '10.000', max_leverage: 50, default_leverage: 10,
+  maintenance_rate: '0.005000', maker_fee: '0.000200', taker_fee: '0.000500', index_price: '60000.0', mark_price: '60000.0', last_price: null,
+})
+const candle = (minute: number, close: string, volume: string) => ({
+  time: `2026-01-02T12:0${String(minute)}:00Z`, open: '60000.0', high: '70000.0', low: '50000.0', close, volume,
+})
+const bar = (minute: number, close: number) => ({ time: Date.UTC(2026, 0, 2, 12, minute) / 1000, open: 60000, high: 70000, low: 50000, close })
+const history = (symbol: string, interval: string) => `GET /api/v1/markets/${symbol}/candles?interval=${interval}`
+
+const api = {
+  'GET /api/v1/me': [401, { error: { code: 'not_logged_in', message: '' } }] as [number, unknown],
+  'GET /api/v1/markets': [200, [market('BTC'), market('ETH')]] as [number, unknown],
+  'GET /api/v1/markets/BTC/book': [200, { bids: [], asks: [] }] as [number, unknown],
+  'GET /api/v1/markets/ETH/book': [200, { bids: [], asks: [] }] as [number, unknown],
+  'GET /api/v1/markets/BTC/trades': [200, []] as [number, unknown],
+  'GET /api/v1/markets/ETH/trades': [200, []] as [number, unknown],
+  [history('BTC', '1m')]: [200, [candle(0, '1', '1'), candle(1, '2', '1')]] as [number, unknown],
+  [history('BTC', '5m')]: [200, [candle(5, '500', '1')]] as [number, unknown],
+  [history('ETH', '1m')]: [200, []] as [number, unknown],
+}
+
+function receive(channel: string, data: unknown) {
+  act(() => {
+    FakeSocket.last().receive({ type: 'data', channel, data })
+  })
+}
+
+test('history comes first, and then only changes are drawn', async () => {
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.calls).toContainEqual(['set', [bar(0, 1), bar(1, 2)]]) })
+  drawn.calls = []
+
+  receive('candles:BTC:1m', candle(1, '3', '2'))
+  await waitFor(() => { expect(drawn.calls).toEqual([['update', bar(1, 3)]]) })
+  receive('candles:BTC:1m', candle(2, '4', '1'))
+  await waitFor(() => { expect(drawn.calls).toEqual([['update', bar(1, 3)], ['update', bar(2, 4)]]) })
+  expect(screen.getByRole('img', { name: /BTC, 1m candles. The last price is 4.0/ })).toBeInTheDocument()
+})
+
+test('another interval or market never shows the old candles', async () => {
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.calls).toContainEqual(['set', [bar(0, 1), bar(1, 2)]]) })
+
+  drawn.calls = []
+  await userEvent.click(screen.getByRole('button', { name: '5m' }))
+  await waitFor(() => { expect(drawn.calls.at(-1)).toEqual(['set', [bar(5, 500)]]) })
+  expect(drawn.removed).toBe(1)
+  expect(JSON.stringify(drawn.calls)).not.toContain(JSON.stringify(bar(1, 2)))
+  receive('candles:BTC:1m', candle(2, '4', '1')) // A late message of the old interval.
+  expect(JSON.stringify(drawn.calls)).not.toContain(JSON.stringify(bar(2, 4)))
+
+  drawn.calls = []
+  await userEvent.click(screen.getByRole('link', { name: 'ETH' }))
+  expect(await screen.findByText('The chart starts with the first trade.')).toBeInTheDocument()
+  expect(drawn.calls.every(([, data]) => Array.isArray(data) && data.length === 0)).toBe(true)
+})
+
+test('a live candle can arrive before the history', async () => {
+  let answer: (() => void) | undefined
+  fakeApi(api)
+  const fetchNow = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes('/candles')) await new Promise<void>((resolve) => { answer = resolve })
+    return fetchNow(url, init)
+  })
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(answer).toBeDefined() })
+  receive('candles:BTC:1m', candle(1, '3', '2'))
+  await waitFor(() => { expect(drawn.calls.at(-1)?.[1]).toEqual([bar(1, 3)]) })
+  answer?.()
+  await waitFor(() => { expect(drawn.calls.at(-1)).toEqual(['set', [bar(0, 1), bar(1, 3)]]) })
+})
+
+test('a broken chart does not take the rest of the page with it', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  drawn.broken = true
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  expect(await screen.findByText("The chart can't be shown.")).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Order book' })).toBeInTheDocument()
+})

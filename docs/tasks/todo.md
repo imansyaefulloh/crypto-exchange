@@ -760,10 +760,10 @@ Add the candle and trade endpoints and the live candle channel.
 
 Use TradingView Lightweight Charts with volume and its required attribution.
 
-- [ ] **T52 done**
-  - [ ] History and live updates join without gaps or duplicates
-  - [ ] Switching market or interval never shows the previous data
-  - [ ] The trading screen is usable at 375 px wide
+- [x] **T52 done**
+  - [x] History and live updates join without gaps or duplicates
+  - [x] Switching market or interval never shows the previous data
+  - [x] The trading screen is usable at 375 px wide
 - **Verify:** `npm --prefix web test -- --run`; then switch markets and intervals
 - **Depends on:** T51, T49
 - **Size:** M

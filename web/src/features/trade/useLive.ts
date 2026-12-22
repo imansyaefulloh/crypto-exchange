@@ -2,12 +2,11 @@ import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react
 import { use, useEffect, useState } from 'react'
 import { LiveContext, useChannel, useIsLive } from '../../lib/liveContext'
 import type { Balance } from '../wallet/api'
-import type { Book, LiveOrders, Market, Order, Trade } from './api'
+import { MAX_TRADES, type Book, type LiveOrders, type Market, type Order, type Trade } from './api'
 
 // Live messages go into the same cache that holds the answers of the API. The
 // components don't need to know where their data came from.
 
-const MAX_TRADES = 30
 const MAX_ORDERS = 500
 
 /** Replaces cached data. An answer that is still on its way would be older. */
@@ -27,7 +26,7 @@ export function useLiveMarket(symbol: string) {
   })
   useChannel(`trades:${symbol}`, (data) => {
     const trade = data as Trade
-    queryClient.setQueryData<Trade[]>(['trades', symbol], (old = []) =>
+    queryClient.setQueryData<Trade[]>(['trades', 'live', symbol], (old = []) =>
       old.some((t) => t.id === trade.id) ? old : [trade, ...old].slice(0, MAX_TRADES),
     )
   })
