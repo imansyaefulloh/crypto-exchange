@@ -33,10 +33,8 @@ const crash = {
 test('a crash starts only after a confirmation, and shows its progress', async () => {
   const calls = fakeApi({
     [ME]: [200, root],
-    [STATUS]: [
-      [200, quiet],
-      [200, crash],
-    ],
+    // The page asks every second, so the answer depends on the click, not on the time.
+    [STATUS]: [200, { toJSON: () => (calls.length > 0 ? crash : quiet) }],
     [START]: [202, { status: 'started' }],
   })
   renderAt('/admin')
