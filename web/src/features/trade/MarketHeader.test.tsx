@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Market } from './api'
 import { countdown, percent } from './funding'
@@ -37,6 +37,22 @@ test.each([
   render(<MarketHeader market={{ ...market, funding_rate: rate }} />)
   expect(screen.getByText(shown)).toBeInTheDocument()
   expect(screen.getByText(who)).toBeInTheDocument()
+})
+
+test.each([
+  ['0.000100', 'a long position worth 1,000 USDT pays about 0.10 USDT'],
+  ['-0.005000', 'a short position worth 1,000 USDT pays about 5.00 USDT'],
+  ['0.000000', 'nobody pays anything'],
+])('a popup explains what a rate of %s costs', (rate, example) => {
+  render(<MarketHeader market={{ ...market, funding_rate: rate }} />)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'What is funding?' }))
+  const popup = within(screen.getByRole('dialog', { name: 'What is funding?' }))
+  expect(popup.getByText(/^At this rate/)).toHaveTextContent(example)
+  expect(popup.getByText('1:01:03')).toBeInTheDocument()
+
+  fireEvent.click(popup.getByRole('button', { name: 'Got it' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 test('no settlement is planned', () => {

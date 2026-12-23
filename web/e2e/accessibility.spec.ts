@@ -62,14 +62,22 @@ test('every page is accessible, on a desktop and on a phone', async ({ browser }
   await check(trader, [...forTraders, '/trade/BTCUSDT-PERP'])
 
   // Popups are checked too, and the keyboard can open, use, and leave them.
-  const leverage = trader.getByRole('button', { name: /^Leverage/ })
-  await tabTo(trader, leverage)
-  await trader.keyboard.press('Enter')
-  await expect(trader.getByRole('slider', { name: 'Leverage' })).toBeFocused()
-  problems.push(...(await findBarriers(trader)).map((p) => `leverage popup: ${p}`))
-  await trader.keyboard.press('Escape')
-  await expect(trader.getByRole('dialog')).toHaveCount(0)
-  await expect(leverage).toBeFocused()
+  const chart = trader.getByRole('region', { name: 'Chart' })
+  const place = await chart.evaluate((e) => e.getBoundingClientRect().height)
+  for (const [name, first] of [
+    [/^Leverage/, trader.getByRole('slider', { name: 'Leverage' })],
+    ['What is funding?', trader.getByRole('button', { name: 'Got it' })],
+  ] as const) {
+    const opener = trader.getByRole('button', { name })
+    await opener.focus()
+    await trader.keyboard.press('Enter')
+    await expect(first).toBeFocused()
+    problems.push(...(await findBarriers(trader)).map((p) => `popup ${String(name)}: ${p}`))
+    expect(await chart.evaluate((e) => e.getBoundingClientRect().height), 'a popup moves nothing').toBe(place)
+    await trader.keyboard.press('Escape')
+    await expect(trader.getByRole('dialog')).toHaveCount(0)
+    await expect(opener).toBeFocused()
+  }
 
   expect(problems).toEqual([])
   expect(titles.size, 'every page has its own title').toBe(forVisitors.length + forTraders.length)

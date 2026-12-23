@@ -4,6 +4,7 @@ import { formatDecimal } from '../../lib/format'
 import type { Market } from './api'
 import type { DaySummary } from './candles'
 import { countdown, percent, whoPays } from './funding'
+import { FundingInfo } from './FundingInfo'
 
 export function MarketHeader({ market, day = null, children }: { market: Market; day?: DaySummary; children?: ReactNode }) {
   const price = (value: string | null | undefined) => (value ? formatDecimal(value, market.price_decimals) : '–')
@@ -40,15 +41,7 @@ export function MarketHeader({ market, day = null, children }: { market: Market;
           {day ? formatDecimal(day.volume, market.quantity_decimals) : '–'}
         </Item>
       </dl>
-      {/* When it opens, it moves to a line of its own. */}
-      <details className="text-muted open:basis-full">
-        <summary className="cursor-pointer leading-6">What is funding?</summary>
-        <p className="mt-1 max-w-3xl">
-          Everyone who has a position at that moment pays or receives this part of its value. When the price here is
-          above the index price, longs usually pay shorts, and below it, shorts pay longs. This keeps both prices close
-          together. The payment changes the margin of your position, and with it the liquidation price.
-        </p>
-      </details>
+      <FundingInfo market={market} countdown={market.next_funding_at ? <Countdown until={market.next_funding_at} /> : '–'} />
     </section>
   )
 }
