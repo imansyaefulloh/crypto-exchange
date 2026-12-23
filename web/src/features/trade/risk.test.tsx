@@ -100,7 +100,8 @@ test('the closing order cannot be cancelled', async () => {
   }
   fakeApi({ ...base, 'GET /api/v1/orders?state=open&symbol=BTCUSDT-PERP': [200, { items: [order], next: null }] })
   renderAt('/trade/BTCUSDT-PERP')
-  const orders = await screen.findByRole('region', { name: 'Open orders' })
+  await userEvent.click(await screen.findByRole('tab', { name: /^Open orders/ }))
+  const orders = screen.getByRole('region', { name: 'Open orders' })
   expect(await within(orders).findByText(/Liquidation/)).toBeInTheDocument()
   expect(within(orders).queryByRole('button', { name: /Cancel/ })).not.toBeInTheDocument()
 })

@@ -101,7 +101,7 @@ test('a live candle can arrive before the history', async () => {
   fakeApi(api)
   const fetchNow = globalThis.fetch
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (url.includes('/candles')) await new Promise<void>((resolve) => { answer = resolve })
+    if (url.includes('interval=1m')) await new Promise<void>((resolve) => { answer = resolve })
     return fetchNow(url, init)
   })
   renderAt('/trade/BTC')

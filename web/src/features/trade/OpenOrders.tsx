@@ -25,9 +25,9 @@ export function OpenOrders({ market, pending }: { market: Market; pending: Place
       : open
 
   return (
-    <section aria-label="Open orders" className="rounded-lg border border-line bg-panel p-4 text-sm">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-semibold">Open orders</h2>
+    <section aria-label="Open orders" className="text-xs">
+      <div className="flex justify-end">
+        <h2 className="sr-only">Open orders</h2>
         {open.some((o) => o.reason !== 'liquidation') && (
           <button
             type="button"

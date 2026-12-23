@@ -9,8 +9,8 @@ const Chart = lazy(() => import('./Chart'))
 export function ChartPanel({ market }: { market: Market }) {
   const [interval, setInterval] = useState<Interval>('1m')
   return (
-    <section aria-label="Chart" className="rounded-lg border border-line bg-panel p-4">
-      <div role="group" aria-label="Candle length" className="mb-2 flex gap-1 text-sm">
+    <section aria-label="Chart" className="flex min-w-0 flex-col rounded bg-panel">
+      <div role="group" aria-label="Candle length" className="flex gap-1 border-b border-line px-3 py-1.5 text-xs">
         {INTERVALS.map((name) => (
           <button
             key={name}
@@ -19,18 +19,23 @@ export function ChartPanel({ market }: { market: Market }) {
             onClick={() => {
               setInterval(name)
             }}
-            className={`rounded px-2 py-1 ${name === interval ? 'bg-line font-semibold text-accent' : 'text-muted'}`}
+            className={`rounded px-2 py-1 ${name === interval ? 'font-semibold text-accent' : 'text-muted'}`}
           >
             {name}
           </button>
         ))}
       </div>
-      <ErrorBoundary key={interval} fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96">The chart can't be shown.</p>}>
-        <Suspense fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96">Loading…</p>}>
+      <div className="relative flex-1">
+      {/* On a wide screen, the chart is as tall as the book, whatever that needs. */}
+      <div className="xl:absolute xl:inset-0">
+      <ErrorBoundary key={interval} fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96 xl:h-full">The chart can't be shown.</p>}>
+        <Suspense fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96 xl:h-full">Loading…</p>}>
           <Chart market={market} interval={interval} />
         </Suspense>
       </ErrorBoundary>
-      <p className="mt-2 text-xs text-muted">
+      </div>
+      </div>
+      <p className="px-3 py-1 text-xs text-muted">
         Charts by{' '}
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer" className="underline">
           TradingView Lightweight Charts™

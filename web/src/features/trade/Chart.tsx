@@ -16,8 +16,8 @@ import { useCandles, type Candle, type Interval } from './candles'
 // The same colors as in index.css. A canvas can't read them from there.
 const BUY = '#2ebd85'
 const SELL = '#f6637a'
-const LINE = '#2a3441'
-const MUTED = '#9aa7b6'
+const LINE = '#2b3139'
+const MUTED = '#929aa5'
 
 interface Drawing {
   chart: IChartApi
@@ -56,8 +56,20 @@ export default function Chart({ market, interval }: { market: Market; interval: 
   const last = candles.at(-1)
   const summary = last ? `The last price is ${formatDecimal(last.close, market.price_decimals)}.` : 'No trades yet.'
   return (
-    <div className="relative">
-      <div ref={box} role="img" aria-label={`Price chart of ${market.symbol}, ${interval} candles. ${summary}`} className="h-72 md:h-96" />
+    <div className="relative xl:h-full">
+      <div ref={box} role="img" aria-label={`Price chart of ${market.symbol}, ${interval} candles. ${summary}`} className="h-72 md:h-96 xl:h-full" />
+      {last && !error && (
+        <p aria-hidden="true" className="pointer-events-none absolute top-2 left-3 z-10 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
+          {(['open', 'high', 'low', 'close'] as const).map((name) => (
+            <span key={name}>
+              {name.charAt(0).toUpperCase()}{' '}
+              <span className={Number(last.close) >= Number(last.open) ? 'text-buy' : 'text-sell'}>
+                {formatDecimal(last[name], market.price_decimals)}
+              </span>
+            </span>
+          ))}
+        </p>
+      )}
       {(!last || error) && (
         <div className="absolute inset-0 grid place-items-center bg-panel text-sm text-muted">
           {error ? <ErrorMessage error={error.message} /> : <p>{isSuccess ? 'The chart starts with the first trade.' : 'Loading…'}</p>}
@@ -106,6 +118,7 @@ function chartOptions(interval: Interval) {
     rightPriceScale: { borderColor: LINE },
     timeScale: {
       borderColor: LINE,
+      rightOffset: 4,
       timeVisible: interval !== '1d',
       tickMarkFormatter: (time: unknown, type: TickMarkType) => show(time, type >= TickMarkType.Time ? clock : day),
     },

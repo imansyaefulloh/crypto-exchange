@@ -51,6 +51,7 @@ test('every page is accessible, on a desktop and on a phone', async ({ browser }
   await trader.getByLabel('Price in USDT').fill('31000.1')
   await trader.getByLabel(/^Quantity in/).fill('0.1')
   await trader.getByRole('button', { name: 'Buy / Long' }).click()
+  await trader.getByRole('tab', { name: 'Open orders (1)' }).click()
   await expect(trader.getByRole('region', { name: 'Open orders' }).getByRole('cell', { name: 'Open', exact: true })).toBeVisible()
   await trader.getByRole('radio', { name: 'Market' }).check()
   await trader.getByLabel(/^Quantity in/).fill('0.01')

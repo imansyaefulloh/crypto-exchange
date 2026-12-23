@@ -14,6 +14,7 @@ test('place and cancel a limit order in each market', async ({ page }) => {
     await page.getByLabel(/^Quantity in/).fill(quantity)
     await page.getByRole('button', { name: 'Buy / Long' }).click()
 
+    await page.getByRole('tab', { name: /^Open orders/ }).click()
     const orders = page.getByRole('region', { name: 'Open orders' })
     await expect(orders.getByRole('cell', { name: 'Open', exact: true })).toBeVisible()
     await orders.getByRole('button', { name: 'Cancel', exact: true }).click()

@@ -48,7 +48,7 @@ const STATUS = {
   rejected: 'Rejected',
 }
 
-function Orders() {
+export function Orders() {
   const query = useOrderHistory()
   const orders = query.data?.pages.flatMap((page) => page.items) ?? []
   return (
@@ -85,7 +85,7 @@ function Orders() {
   )
 }
 
-function Fills() {
+export function Fills() {
   const query = useFillHistory()
   const fills = query.data?.pages.flatMap((page) => page.items) ?? []
   return (
@@ -180,7 +180,7 @@ function Triggers() {
   )
 }
 
-function Funding() {
+export function Funding() {
   const query = useFundingHistory()
   const payments = query.data?.pages.flatMap((page) => page.items) ?? []
   return (

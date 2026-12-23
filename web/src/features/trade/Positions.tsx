@@ -16,8 +16,8 @@ export function Positions({ onPlaced }: { onPlaced: (order: PlacedOrder) => void
   const edited = positions.find((p) => p.symbol === editing && !p.closing)
   const editedMarket = markets.data?.find((m) => m.symbol === editing)
   return (
-    <section aria-label="Positions" className="rounded-lg border border-line bg-panel p-4 text-sm">
-      <h2 className="mb-2 font-semibold">Positions</h2>
+    <section aria-label="Positions" className="text-xs">
+      <h2 className="sr-only">Positions</h2>
       <ErrorMessage error={(account.error ?? error)?.message} />
       {account.isSuccess && positions.length === 0 && <p className="text-muted">You have no open positions.</p>}
       {positions.length > 0 && (

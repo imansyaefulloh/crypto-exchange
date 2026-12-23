@@ -1,10 +1,15 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { NavLink, useParams } from 'react-router'
 import { ErrorMessage, FormPage } from '../../components/form'
 import { PageTitle } from '../../components/PageTitle'
+import { Tabs } from '../../components/Tabs'
 import { formatDecimal } from '../../lib/format'
 import { useSession } from '../auth/useSession'
-import { useMarkets, usePlacedOrder, type Market, type Order, type PlacedOrder } from './api'
+import { Fills, Funding, Orders } from '../history/HistoryPage'
+import { useBalance } from '../wallet/api'
+import { useMarkets, useOpenOrders, usePlacedOrder, type Market, type Order, type PlacedOrder } from './api'
+import { AccountPanel } from './AccountPanel'
+import { useDay } from './candles'
 import { ChartPanel } from './ChartPanel'
 import { MarketHeader } from './MarketHeader'
 import { OpenOrders } from './OpenOrders'
@@ -29,28 +34,30 @@ export function TradePage() {
   const market = markets.data.find((m) => m.symbol === symbol)
   if (!market) return <FormPage title="There is no such market">{null}</FormPage>
   return (
-    <div className="mx-auto mt-4 max-w-6xl space-y-4">
-      <nav aria-label="Markets" className="flex gap-4">
+    <div className="-mx-3 mt-1 space-y-1">
+      {/* The key starts every market with an empty form. */}
+      <Market key={market.symbol} market={market}>
+        <nav aria-label="Markets" className="flex items-baseline gap-4">
         {markets.data.map((m) => (
           <NavLink
             key={m.symbol}
             to={`/trade/${m.symbol}`}
-            className={({ isActive }) => (isActive ? 'font-semibold text-accent' : 'text-muted')}
+            className={({ isActive }) => (isActive ? 'text-lg font-semibold' : 'text-sm text-muted')}
           >
             {m.symbol}
           </NavLink>
         ))}
-      </nav>
-      {/* The key starts every market with an empty form. */}
-      <Market key={market.symbol} market={market} />
+        </nav>
+      </Market>
     </div>
   )
 }
 
-function Market({ market }: { market: Market }) {
+function Market({ market, children }: { market: Market; children: ReactNode }) {
   useLiveMarket(market.symbol)
   const stale = useIsStale()
   const session = useSession()
+  const day = useDay(market.symbol)
   const [price, setPrice] = useState('')
   const [placed, setPlaced] = useState<PlacedOrder | null>(null)
   // The answer to a new order comes from the engine a moment later.
@@ -65,17 +72,53 @@ function Market({ market }: { market: Market }) {
           Live updates are interrupted, so everything here may be old. Reconnecting…
         </p>
       )}
-      <MarketHeader market={market} />
-      <ChartPanel market={market} />
-      {result && <Outcome order={result} />}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <MarketHeader market={market} day={day}>
+        {children}
+      </MarketHeader>
+      {/* On a wide screen, all of it is visible at once. */}
+      <div className="grid gap-1 md:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_17rem_18rem]">
+        <div className="grid min-w-0 md:col-span-2 xl:min-h-[31rem]">
+          <ChartPanel market={market} />
+        </div>
         <OrderBook market={market} onPick={setPrice} />
-        <OrderForm market={market} price={price} onPrice={setPrice} onPlaced={setPlaced} />
         <RecentTrades market={market} />
+        <div className="space-y-1 md:col-span-2 xl:col-start-3 xl:row-start-2">
+          {result && <Outcome order={result} />}
+          <OrderForm market={market} price={price} onPrice={setPrice} onPlaced={setPlaced} />
+        </div>
+        {session.data ? (
+          <>
+            <div className="min-w-0 md:col-span-2 xl:col-span-1 xl:col-start-2 xl:row-start-2">
+              <Lists market={market} pending={pending} onPlaced={setPlaced} />
+            </div>
+            <div className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
+              <AccountPanel />
+            </div>
+          </>
+        ) : (
+          <p className="rounded bg-panel p-4 text-sm text-muted md:col-span-2 xl:row-start-2">
+            Your positions and orders appear here after you log in.
+          </p>
+        )}
       </div>
-      {session.data && <Positions onPlaced={setPlaced} />}
-      {session.data && <OpenOrders market={market} pending={pending} />}
     </>
+  )
+}
+
+function Lists({ market, pending, onPlaced }: { market: Market; pending: PlacedOrder | null; onPlaced: (order: PlacedOrder) => void }) {
+  const positions = useBalance().data?.positions.length ?? 0
+  const orders = useOpenOrders(market.symbol).orders.length
+  return (
+    <Tabs
+      label="Your trading"
+      tabs={[
+        { name: 'positions', title: `Positions (${String(positions)})`, content: <Positions onPlaced={onPlaced} />, keep: true },
+        { name: 'open', title: `Open orders (${String(orders)})`, content: <OpenOrders market={market} pending={pending} />, keep: true },
+        { name: 'orders', title: 'Order history', content: <Orders /> },
+        { name: 'fills', title: 'Trade history', content: <Fills /> },
+        { name: 'funding', title: 'Funding history', content: <Funding /> },
+      ]}
+    />
   )
 }
 
@@ -88,7 +131,7 @@ function Outcome({ order }: { order: Order }) {
   }
   if (order.status !== 'filled') return null
   return (
-    <p role="status" className="rounded-md border border-line p-3 text-sm">
+    <p role="status" className="rounded bg-panel p-3 text-sm">
       Your order was filled.
     </p>
   )

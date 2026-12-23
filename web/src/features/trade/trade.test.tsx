@@ -58,6 +58,7 @@ test('an order is pending until the engine accepts it, and can be cancelled', as
 
   await userEvent.click(screen.getByRole('button', { name: 'Buy / Long' }))
 
+  await userEvent.click(await screen.findByRole('tab', { name: /^Open orders/ }))
   const orders = screen.getByRole('region', { name: 'Open orders' })
   expect(await within(orders).findByText('Pending')).toBeInTheDocument()
   expect(calls[0]?.body).toEqual({ symbol: 'BTCUSDT-PERP', side: 'buy', type: 'limit', price: '59000', quantity: '0.1', reduce_only: false })
@@ -203,7 +204,7 @@ test('the market changes without asking the API again', async () => {
   expect(within(book).queryByText('60,100.0')).not.toBeInTheDocument()
 
   send(socket, 'ticker:BTCUSDT-PERP', { index_price: '60010.0', mark_price: '60020.0', last_price: '60030.0', funding_rate: '-0.000200', next_funding_at: null })
-  expect(await screen.findByText('60,030.0')).toBeInTheDocument()
+  expect(await within(screen.getByRole('region', { name: 'Market prices' })).findByText('60,030.0')).toBeInTheDocument()
   expect(screen.getByText('Shorts pay longs')).toBeInTheDocument()
 
   const trade = { id: '9', price: '60030.0', quantity: '0.250', side: 'sell', time: '2026-01-02T03:04:05Z' }
@@ -215,7 +216,8 @@ test('the market changes without asking the API again', async () => {
 test('an old answer of the API cannot undo a newer live message', async () => {
   fakeApi({ ...base, [OPEN]: [200, page(order)] })
   renderAt('/trade/BTCUSDT-PERP')
-  const orders = await screen.findByRole('region', { name: 'Open orders' })
+  await userEvent.click(await screen.findByRole('tab', { name: /^Open orders/ }))
+  const orders = screen.getByRole('region', { name: 'Open orders' })
   expect(await within(orders).findByText('Open')).toBeInTheDocument()
   news(await connected(), { type: 'order', order: { ...order, version: 5, status: 'filled', filled: '0.100' } })
   expect(await within(orders).findByText('You have no open orders.')).toBeInTheDocument()
