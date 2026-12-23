@@ -28,22 +28,31 @@ const base = {
   [OPEN]: [200, page()] as [number, unknown],
 }
 
-async function fill(price: string, quantity: string) {
-  await userEvent.type(await screen.findByLabelText('Price in USDT'), price)
-  await userEvent.type(screen.getByLabelText('Quantity in BTC'), quantity)
+const side = async (name: 'Buy' | 'Sell') => within(await screen.findByRole('group', { name: `${name} order` }))
+
+async function fill(name: 'Buy' | 'Sell', price: string, quantity: string) {
+  const form = await side(name)
+  await userEvent.clear(form.getByLabelText('Price in USDT'))
+  await userEvent.type(form.getByLabelText('Price in USDT'), price)
+  await userEvent.type(form.getByLabelText('Size in BTC'), quantity)
 }
 
 test('the form shows the cost before an order is sent', async () => {
   fakeApi(base)
   renderAt('/trade/BTCUSDT-PERP')
 
-  await fill('59000', '0.1')
-
+  await fill('Buy', '59000', '0.1')
   const buy = screen.getByLabelText('Cost of Buy / Long')
-  expect(buy).toHaveTextContent('Margin590.00 USDT')
-  expect(buy).toHaveTextContent('Fee, at most2.95 USDT')
+  // The margin is 590, and the fee at most 2.95.
+  expect(buy).toHaveTextContent('Cost592.95 USDT')
+  expect(buy).toHaveTextContent('Includes fees up to2.95 USDT')
+  expect(buy).toHaveTextContent('Max0.168 BTC')
+  // Each side has its own size.
+  expect(screen.getByLabelText('Cost of Sell / Short')).toHaveTextContent('Cost0.00 USDT')
+
   // A sell could fill at the best buy price, 59,500.
-  expect(screen.getByLabelText('Cost of Sell / Short')).toHaveTextContent('Margin595.00 USDT')
+  await fill('Sell', '59000', '0.1')
+  expect(screen.getByLabelText('Cost of Sell / Short')).toHaveTextContent('Cost597.98 USDT')
 })
 
 test('an order is pending until the engine accepts it, and can be cancelled', async () => {
@@ -54,7 +63,7 @@ test('an order is pending until the engine accepts it, and can be cancelled', as
     'DELETE /api/v1/orders/o1': [202, { status: 'pending' }],
   })
   renderAt('/trade/BTCUSDT-PERP')
-  await fill('59000', '0.1')
+  await fill('Buy', '59000', '0.1')
 
   await userEvent.click(screen.getByRole('button', { name: 'Buy / Long' }))
 
@@ -79,7 +88,7 @@ test('a rejected order says what to do next', async () => {
     [PLACE]: [202, { id: 'o1', status: 'pending' }],
   })
   renderAt('/trade/BTCUSDT-PERP')
-  await fill('59000', '5')
+  await fill('Sell', '59000', '5')
 
   await userEvent.click(screen.getByRole('button', { name: 'Sell / Short' }))
 
@@ -89,7 +98,7 @@ test('a rejected order says what to do next', async () => {
 test('bad numbers are explained and cannot be sent', async () => {
   fakeApi(base)
   renderAt('/trade/BTCUSDT-PERP')
-  await fill('59000.55', '0.1')
+  await fill('Buy', '59000.55', '0.1')
   expect(screen.getByRole('alert')).toHaveTextContent('up to 1 decimals')
   expect(screen.getByRole('button', { name: 'Buy / Long' })).toBeDisabled()
 })
@@ -128,11 +137,11 @@ test('a market order shows its worst cost and what happened', async () => {
   })
   renderAt('/trade/BTCUSDT-PERP')
   await userEvent.click(await screen.findByLabelText('Market'))
-  await userEvent.type(screen.getByLabelText('Quantity in BTC'), '0.1')
+  await userEvent.type((await side('Buy')).getByLabelText('Size in BTC'), '0.1')
 
-  // 0.1 BTC at 60,600 with 20x leverage.
+  // 0.1 BTC at 60,600 with 20x leverage, and a fee of 3.03.
   expect(await screen.findByRole('button', { name: 'Leverage 20x' })).toBeInTheDocument()
-  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Margin303.00 USDT')
+  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Cost306.03 USDT')
   expect(screen.queryByLabelText('Price in USDT')).not.toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Buy / Long' }))
@@ -221,6 +230,47 @@ test('the popup says why leverage cannot change now', async () => {
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
 })
 
+test('prices start at the last price, and come from the book on request', async () => {
+  fakeApi({ ...base, 'GET /api/v1/markets': [200, [{ ...market, last_price: '60001.5' }]] })
+  renderAt('/trade/BTCUSDT-PERP')
+  const [buy, sell] = [await side('Buy'), await side('Sell')]
+  expect(buy.getByLabelText('Price in USDT')).toHaveValue('60001.5')
+
+  // The best price on their own side of the book, so that the order waits there.
+  await userEvent.click(await buy.findByRole('button', { name: /^BBO/ }))
+  expect(buy.getByLabelText('Price in USDT')).toHaveValue('59500.0')
+  expect(sell.getByLabelText('Price in USDT')).toHaveValue('60001.5')
+  await userEvent.click(sell.getByRole('button', { name: /^BBO/ }))
+  expect(sell.getByLabelText('Price in USDT')).toHaveValue('60100.0')
+
+  // A click in the book is for both.
+  await userEvent.click(within(screen.getByRole('region', { name: 'Order book' })).getByRole('button', { name: /60100\.0/ }))
+  expect(buy.getByLabelText('Price in USDT')).toHaveValue('60100.0')
+})
+
+test('reduce-only offers the size of the position, and only against it', async () => {
+  const position = {
+    symbol: 'BTCUSDT-PERP', side: 'long', quantity: '0.200', entry_price: '60000.0', mark_price: '60000.0', margin: '1200.000000',
+    unrealized_pnl: '0.000000', liquidation_price: '54271.3', leverage: 10, take_profit: null, stop_loss: null, closing: false,
+  }
+  const calls = fakeApi({
+    ...base,
+    'GET /api/v1/account': [200, { available: '0.000000', in_orders: '0.000000', in_positions: '1200.000000', positions: [position], leverage: {} }],
+    [PLACE]: [202, { id: 'o1', status: 'pending' }],
+  })
+  renderAt('/trade/BTCUSDT-PERP')
+  await userEvent.click(await screen.findByLabelText('Reduce-only'))
+  const [buy, sell] = [await side('Buy'), await side('Sell')]
+  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Max0 BTC')
+  expect(buy.getByRole('slider')).toBeDisabled()
+  expect(screen.getByLabelText('Cost of Sell / Short')).toHaveTextContent('Max0.2 BTC')
+  expect(screen.getByLabelText('Cost of Sell / Short')).not.toHaveTextContent('fees')
+  fireEvent.change(sell.getByRole('slider'), { target: { value: '50' } })
+  expect(sell.getByLabelText('Size in BTC')).toHaveValue('0.100')
+  await userEvent.click(sell.getByRole('button', { name: 'Sell / Short' }))
+  expect(calls[0]?.body).toEqual({ symbol: 'BTCUSDT-PERP', side: 'sell', type: 'limit', price: '60000.0', quantity: '0.100', reduce_only: true })
+})
+
 async function connected() {
   await waitFor(() => {
     expect(FakeSocket.all.length).toBeGreaterThan(0)
@@ -276,9 +326,9 @@ test('balances arrive live, and lost updates are announced', async () => {
   fakeApi(base)
   renderAt('/trade/BTCUSDT-PERP')
   const socket = await connected()
-  await screen.findByText('Available: 1,000.00 USDT')
+  await screen.findByText('1,000.00 USDT', { selector: '[aria-label="New order"] *' })
   news(socket, { type: 'account', account: { available: '7.000000', in_orders: '0.000000', in_positions: '0.000000', positions: [], leverage: {} } })
-  expect(await screen.findByText('Available: 7.00 USDT')).toBeInTheDocument()
+  expect(await screen.findByText('7.00 USDT', { selector: '[aria-label="New order"] *' })).toBeInTheDocument()
 
   act(() => {
     socket.close()
@@ -288,5 +338,5 @@ test('balances arrive live, and lost updates are announced', async () => {
   await waitFor(() => { expect(FakeSocket.last()).not.toBe(socket) }, { timeout: 3000 })
   await connected()
   await waitFor(() => { expect(screen.queryByText(/Live updates are interrupted/)).not.toBeInTheDocument() })
-  expect(await screen.findByText('Available: 1,000.00 USDT')).toBeInTheDocument()
+  expect(await screen.findByText('1,000.00 USDT', { selector: '[aria-label="New order"] *' })).toBeInTheDocument()
 })

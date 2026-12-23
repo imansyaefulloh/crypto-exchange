@@ -26,13 +26,21 @@ const base = {
   'GET /api/v1/orders?symbol=BTCUSDT-PERP': [200, { items: [], next: null }] as [number, unknown],
 }
 
+type Form = ReturnType<typeof within>
+const buySide = async (): Promise<Form> => within(await screen.findByRole('group', { name: 'Buy order' }))
+
+async function setPrice(form: Form, price: string) {
+  await userEvent.clear(form.getByLabelText('Price in USDT'))
+  await userEvent.type(form.getByLabelText('Price in USDT'), price)
+}
+
 test('an order shows what both prices would mean, and sends them', async () => {
   const calls = fakeApi({ ...base, [PLACE]: [202, { id: 'o1', status: 'pending' }] })
   renderAt('/trade/BTCUSDT-PERP')
-  const form = within(await screen.findByRole('region', { name: 'New order' }))
-  await userEvent.type(await form.findByLabelText('Price in USDT'), '59000')
-  await userEvent.type(form.getByLabelText('Quantity in BTC'), '0.1')
-  await userEvent.click(form.getByText('Take-profit and stop-loss'))
+  const form = await buySide()
+  await setPrice(form, '59000')
+  await userEvent.type(form.getByLabelText('Size in BTC'), '0.1')
+  await userEvent.click(form.getByLabelText('TP/SL'))
   await userEvent.type(form.getByLabelText('Take-profit price'), '61000')
   await userEvent.type(form.getByLabelText('Stop-loss price'), '58000')
 
@@ -40,8 +48,13 @@ test('an order shows what both prices would mean, and sends them', async () => {
   expect(buy).toHaveTextContent('At take-profit+200.00 USDT')
   expect(buy).toHaveTextContent('At stop-loss-100.00 USDT')
   // The same prices make no sense for a short position.
-  expect(form.getByRole('button', { name: 'Sell / Short' })).toBeDisabled()
-  expect(form.getByLabelText('Cost of Sell / Short')).toHaveTextContent('These prices are on the wrong side for a short position.')
+  const sell = within(screen.getByRole('group', { name: 'Sell order' }))
+  await setPrice(sell, '59000')
+  await userEvent.type(sell.getByLabelText('Size in BTC'), '0.1')
+  await userEvent.click(sell.getByLabelText('TP/SL'))
+  await userEvent.type(sell.getByLabelText('Take-profit price'), '61000')
+  expect(sell.getByRole('button', { name: 'Sell / Short' })).toBeDisabled()
+  expect(sell.getByLabelText('Cost of Sell / Short')).toHaveTextContent('These prices are on the wrong side for a short position.')
 
   await userEvent.click(form.getByRole('button', { name: 'Buy / Long' }))
   await waitFor(() => {
@@ -53,10 +66,10 @@ test('an order shows what both prices would mean, and sends them', async () => {
 test('the form warns about a stop-loss that can never trigger', async () => {
   fakeApi(base)
   renderAt('/trade/BTCUSDT-PERP')
-  const form = within(await screen.findByRole('region', { name: 'New order' }))
-  await userEvent.type(await form.findByLabelText('Price in USDT'), '60000')
-  await userEvent.type(form.getByLabelText('Quantity in BTC'), '0.1')
-  await userEvent.click(form.getByText('Take-profit and stop-loss'))
+  const form = await buySide()
+  await setPrice(form, '60000')
+  await userEvent.type(form.getByLabelText('Size in BTC'), '0.1')
+  await userEvent.click(form.getByLabelText('TP/SL'))
   // A 10x long position is liquidated at 60,000 × 0.9 / 0.995 = 54,271.3.
   await userEvent.type(form.getByLabelText('Stop-loss price'), '54271.4')
   expect(form.queryByText(/never trigger/)).not.toBeInTheDocument()
@@ -68,14 +81,15 @@ test('the form warns about a stop-loss that can never trigger', async () => {
 test('reduce-only orders have no triggers', async () => {
   const calls = fakeApi({ ...base, [PLACE]: [202, { id: 'o1', status: 'pending' }] })
   renderAt('/trade/BTCUSDT-PERP')
-  const form = within(await screen.findByRole('region', { name: 'New order' }))
-  await userEvent.type(await form.findByLabelText('Price in USDT'), '60000')
-  await userEvent.type(form.getByLabelText('Quantity in BTC'), '0.1')
-  await userEvent.click(form.getByText('Take-profit and stop-loss'))
+  const form = await buySide()
+  await setPrice(form, '60000')
+  await userEvent.type(form.getByLabelText('Size in BTC'), '0.1')
+  await userEvent.click(form.getByLabelText('TP/SL'))
   await userEvent.type(form.getByLabelText('Stop-loss price'), '59000')
-  await userEvent.click(form.getByLabelText(/Reduce only/))
+  await userEvent.click(screen.getByLabelText('Reduce-only'))
   expect(form.queryByLabelText('Stop-loss price')).not.toBeInTheDocument()
-  await userEvent.click(form.getByRole('button', { name: 'Sell / Short' }))
+  expect(form.getByLabelText('TP/SL')).toBeDisabled()
+  await userEvent.click(form.getByRole('button', { name: 'Buy / Long' }))
   await waitFor(() => {
     expect(calls).toHaveLength(1)
   })

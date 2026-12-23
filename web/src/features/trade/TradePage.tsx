@@ -58,7 +58,10 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
   const stale = useIsStale()
   const session = useSession()
   const day = useDay(market.symbol)
-  const [price, setPrice] = useState('')
+  const [prices, setPrices] = useState(() => {
+    const now = market.last_price ?? market.mark_price
+    return { buy: now, sell: now }
+  })
   const [placed, setPlaced] = useState<PlacedOrder | null>(null)
   // The answer to a new order comes from the engine a moment later.
   const result = usePlacedOrder(placed)
@@ -80,11 +83,11 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
         <div className="grid min-w-0 md:col-span-2 xl:min-h-[31rem]">
           <ChartPanel market={market} />
         </div>
-        <OrderBook market={market} onPick={setPrice} />
+        <OrderBook market={market} onPick={(price) => { setPrices({ buy: price, sell: price }) }} />
         <RecentTrades market={market} />
         <div className="space-y-1 md:col-span-2 xl:col-start-3 xl:row-start-2">
           {result && <Outcome order={result} />}
-          <OrderForm market={market} price={price} onPrice={setPrice} onPlaced={setPlaced} />
+          <OrderForm market={market} prices={prices} onPrices={setPrices} onPlaced={setPlaced} />
         </div>
         {session.data ? (
           <>

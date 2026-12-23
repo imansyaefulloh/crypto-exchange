@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectExactLedger, micro, newAdmin, newTrader, read } from './helpers'
+import { expectExactLedger, micro, newAdmin, newTrader, orderSide, read } from './helpers'
 
 test('a stop-loss closes a position while its owner does nothing', async ({ browser }) => {
   const [admin, ben] = await Promise.all([newAdmin(browser), newTrader(browser, '1000')])
@@ -12,10 +12,11 @@ test('a stop-loss closes a position while its owner does nothing', async ({ brow
   ) ?? { mark_price: '' }
   const percent = (n: number) => ((Number(mark_price) * n) / 100).toFixed(2)
   await ben.getByLabel('Market', { exact: true }).check()
-  await ben.getByLabel('Quantity in ETH').fill('1')
-  await ben.getByText('Take-profit and stop-loss', { exact: true }).click()
-  await ben.getByLabel('Take-profit price').fill(percent(80))
-  await ben.getByLabel('Stop-loss price').fill(percent(103))
+  const sell = orderSide(ben, 'Sell')
+  await sell.getByLabel('Size in ETH').fill('1')
+  await sell.getByLabel('TP/SL').check()
+  await sell.getByLabel('Take-profit price').fill(percent(80))
+  await sell.getByLabel('Stop-loss price').fill(percent(103))
   await ben.getByRole('button', { name: 'Sell / Short' }).click()
   const positions = ben.getByRole('region', { name: 'Positions' })
   await expect(positions.getByText('Short 10x')).toBeVisible()

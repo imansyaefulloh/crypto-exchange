@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { findBarriers } from './audit'
-import { linkFromEmail, newEmail, newTrader } from './helpers'
+import { linkFromEmail, newEmail, newTrader, orderSide } from './helpers'
 
 const PHONE = { width: 375, height: 667 }
 
@@ -18,8 +18,8 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error(`the Tab key never reaches ${target.toString()}`)
 }
 
-async function typeInto(page: Page, label: string | RegExp, text: string) {
-  await tabTo(page, page.getByLabel(label))
+async function typeInto(page: Page, field: string | Locator, text: string) {
+  await tabTo(page, typeof field === 'string' ? page.getByLabel(field) : field)
   await page.keyboard.type(text)
 }
 
@@ -48,13 +48,13 @@ test('every page is accessible, on a desktop and on a phone', async ({ browser }
 
   const trader = await newTrader(browser, '5000')
   await trader.goto('/trade/BTCUSDT-PERP')
-  await trader.getByLabel('Price in USDT').fill('31000.1')
-  await trader.getByLabel(/^Quantity in/).fill('0.1')
+  await orderSide(trader, 'Buy').getByLabel('Price in USDT').fill('31000.1')
+  await orderSide(trader, 'Buy').getByLabel(/^Size in/).fill('0.1')
   await trader.getByRole('button', { name: 'Buy / Long' }).click()
   await trader.getByRole('tab', { name: 'Open orders (1)' }).click()
   await expect(trader.getByRole('region', { name: 'Open orders' }).getByRole('cell', { name: 'Open', exact: true })).toBeVisible()
   await trader.getByRole('radio', { name: 'Market' }).check()
-  await trader.getByLabel(/^Quantity in/).fill('0.01')
+  await orderSide(trader, 'Buy').getByLabel(/^Size in/).fill('0.01')
   await trader.getByRole('button', { name: 'Buy / Long' }).click()
   await expect(trader.getByText('Your order was filled.')).toBeVisible()
   const lists = ['orders', 'triggers', 'fills', 'funding', 'liquidations'].map((list) => `/history/${list}`)
@@ -105,7 +105,7 @@ test('register, deposit, and trade on a phone with only a keyboard', async ({ pa
   await tabTo(page, page.getByRole('radio', { name: 'Limit' }))
   await page.keyboard.press('ArrowRight') // Arrow keys move inside a group of choices.
   await expect(page.getByRole('radio', { name: 'Market' })).toBeChecked()
-  await typeInto(page, /^Quantity in/, '0.01')
+  await typeInto(page, orderSide(page, 'Buy').getByLabel(/^Size in/), '0.01')
   await tabTo(page, page.getByRole('button', { name: 'Buy / Long' }))
   await page.keyboard.press('Space')
   await expect(page.getByText('Your order was filled.')).toBeVisible()

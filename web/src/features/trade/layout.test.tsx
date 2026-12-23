@@ -94,13 +94,15 @@ test('the account adds up everything the user has', async () => {
 test('the slider chooses a quantity that the user can pay for', async () => {
   fakeApi(base)
   renderAt('/trade/BTCUSDT-PERP')
-  await userEvent.type(await screen.findByLabelText('Price in USDT'), '60000')
-  const slider = screen.getByRole('slider', { name: 'Part of your available money' })
+  const buy = within(await screen.findByRole('group', { name: 'Buy order' }))
+  await userEvent.clear(buy.getByLabelText('Price in USDT'))
+  await userEvent.type(buy.getByLabelText('Price in USDT'), '60000')
+  const slider = buy.getByRole('slider', { name: 'Part of the maximum size' })
   expect(slider).toHaveValue('0')
   fireEvent.change(slider, { target: { value: '50' } })
   // 0.001 BTC costs 6.03 USDT with 10x leverage and the fee, so 500 pay for 82 of them.
-  expect(screen.getByLabelText('Quantity in BTC')).toHaveValue('0.082')
-  await userEvent.clear(screen.getByLabelText('Quantity in BTC'))
+  expect(buy.getByLabelText('Size in BTC')).toHaveValue('0.082')
+  await userEvent.clear(buy.getByLabelText('Size in BTC'))
   expect(slider).toHaveValue('0')
 })
 
@@ -118,16 +120,18 @@ test('the most that somebody can afford is never too much', () => {
 test('an order shows where the new position would be liquidated', async () => {
   fakeApi(base)
   renderAt('/trade/BTCUSDT-PERP')
-  await userEvent.type(await screen.findByLabelText('Price in USDT'), '60000')
-  await userEvent.type(screen.getByLabelText('Quantity in BTC'), '0.01')
-  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Liquidation price54,271.3')
+  const buy = within(await screen.findByRole('group', { name: 'Buy order' }))
+  await userEvent.clear(buy.getByLabelText('Price in USDT'))
+  await userEvent.type(buy.getByLabelText('Price in USDT'), '60000')
+  await userEvent.type(buy.getByLabelText('Size in BTC'), '0.01')
+  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Liq. price54,271.3')
   // The exact fee is 0.30 USDT, and the margin 60.
-  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Margin60.00 USDTFee, at most0.30 USDT')
+  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Cost60.30 USDTIncludes fees up to0.30 USDT')
   // With a position, the result depends on both together.
   await waitFor(() => { expect(FakeSocket.all.length).toBeGreaterThan(0) })
   act(() => {
     FakeSocket.last().open()
     FakeSocket.last().receive({ type: 'data', channel: 'account', data: { type: 'account', account: account(position) } })
   })
-  await waitFor(() => { expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Liquidation price–') })
+  await waitFor(() => { expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Liq. price–') })
 })

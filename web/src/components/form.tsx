@@ -24,9 +24,9 @@ export function TextField({ label, hint, ...input }: { label: string; hint?: str
 }
 
 /** A number field for narrow places, with its label inside the frame. */
-export function InlineField({ label, ...input }: { label: string } & ComponentProps<'input'>) {
+export function InlineField({ label, unit, ...input }: { label: string; unit?: string } & ComponentProps<'input'>) {
   return (
-    <label className="flex items-center rounded border border-transparent bg-line px-3 focus-within:border-accent">
+    <label className="flex items-center rounded border border-transparent bg-line px-3 hover:border-muted focus-within:border-accent">
       <span className="shrink-0 text-muted">{label}</span>
       <input
         inputMode="decimal"
@@ -34,6 +34,7 @@ export function InlineField({ label, ...input }: { label: string } & ComponentPr
         {...input}
         className="w-full min-w-0 bg-transparent py-2 pl-3 text-right font-medium tabular-nums"
       />
+      {unit && <span className="shrink-0 pl-1.5 font-medium">{unit}</span>}
     </label>
   )
 }

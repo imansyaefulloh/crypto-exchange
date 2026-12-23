@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { changeLeverage, newTrader } from './helpers'
+import { changeLeverage, newTrader, orderSide } from './helpers'
 
 const positions = (page: Page) => page.getByRole('region', { name: 'Positions' })
 
-async function marketOrder(page: Page, side: 'Buy / Long' | 'Sell / Short', quantity: string) {
+async function marketOrder(page: Page, side: 'Buy' | 'Sell', quantity: string) {
   await page.getByLabel('Market', { exact: true }).check()
-  await page.getByLabel(/^Quantity in/).fill(quantity)
-  await page.getByRole('button', { name: side }).click()
+  await orderSide(page, side).getByLabel(/^Size in/).fill(quantity)
+  await orderSide(page, side).getByRole('button', { name: /^(Buy|Sell) \// }).click()
 }
 
 // The market maker takes the other side, so nobody has to wait for anybody.
@@ -23,7 +23,7 @@ test('two people trade in a live market', async ({ browser }) => {
   await changeLeverage(ben, '20')
 
   // An unusual quantity, so that both can find this trade among others.
-  await Promise.all([marketOrder(ana, 'Sell / Short', '0.43'), marketOrder(ben, 'Buy / Long', '0.37')])
+  await Promise.all([marketOrder(ana, 'Sell', '0.43'), marketOrder(ben, 'Buy', '0.37')])
   await expect(positions(ana).getByText('Short 10x')).toBeVisible()
   await expect(positions(ben).getByText('Long 20x')).toBeVisible()
 

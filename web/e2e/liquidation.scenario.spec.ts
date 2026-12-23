@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { changeLeverage, expectExactLedger, micro, newAdmin, newTrader, read } from './helpers'
+import { changeLeverage, expectExactLedger, micro, newAdmin, newTrader, orderSide, read } from './helpers'
 
 interface Liquidation {
   symbol: string
@@ -16,7 +16,7 @@ test('a new user registers, trades, and is liquidated in a crash', async ({ brow
   await ana.goto('/trade/BTCUSDT-PERP')
   await changeLeverage(ana, '50')
   await ana.getByLabel('Market', { exact: true }).check()
-  await ana.getByLabel('Quantity in BTC').fill('0.1')
+  await orderSide(ana, 'Buy').getByLabel('Size in BTC').fill('0.1')
   await ana.getByRole('button', { name: 'Buy / Long' }).click()
   await expect(ana.getByRole('region', { name: 'Positions' }).getByText('Long 50x')).toBeVisible()
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { deposit, signUp } from './helpers'
+import { deposit, orderSide, signUp } from './helpers'
 
 test('place and cancel a limit order in each market', async ({ page }) => {
   await signUp(page)
@@ -10,9 +10,10 @@ test('place and cancel a limit order in each market', async ({ page }) => {
     { symbol: 'ETHUSDT-PERP', price: '1600.01', quantity: '0.5' },
   ]) {
     await page.goto(`/trade/${symbol}`)
-    await page.getByLabel('Price in USDT').fill(price)
-    await page.getByLabel(/^Quantity in/).fill(quantity)
-    await page.getByRole('button', { name: 'Buy / Long' }).click()
+    const buy = orderSide(page, 'Buy')
+    await buy.getByLabel('Price in USDT').fill(price)
+    await buy.getByLabel(/^Size in/).fill(quantity)
+    await buy.getByRole('button', { name: 'Buy / Long' }).click()
 
     await page.getByRole('tab', { name: /^Open orders/ }).click()
     const orders = page.getByRole('region', { name: 'Open orders' })

@@ -76,6 +76,9 @@ export async function newAdmin(browser: Browser): Promise<Page> {
   return page
 }
 
+/** One half of the order form. */
+export const orderSide = (page: Page, side: 'Buy' | 'Sell') => page.getByRole('group', { name: `${side} order` })
+
 export async function changeLeverage(page: Page, leverage: string) {
   await page.getByRole('button', { name: /^Leverage \d+x$/ }).click()
   await page.getByRole('slider', { name: 'Leverage' }).fill(leverage)
