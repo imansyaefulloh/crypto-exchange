@@ -32,7 +32,7 @@ export function InlineField({ label, unit, small = false, ...input }: { label: s
         inputMode="decimal"
         autoComplete="off"
         {...input}
-        className={`w-full min-w-0 bg-transparent text-right -outline-offset-2 font-medium tabular-nums ${small ? 'py-1 pl-1' : 'py-2 pl-3 xl:py-1.5'}`}
+        className={`w-full min-w-0 bg-transparent text-right -outline-offset-2 font-medium tabular-nums ${small ? 'p-1' : 'py-2 pl-3 xl:py-1.5'}`}
       />
       {unit && <span className="shrink-0 pl-1.5 font-medium">{unit}</span>}
     </label>
