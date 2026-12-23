@@ -21,6 +21,7 @@ type candleService interface {
 	Add(symbol string, price, qty int64, at time.Time) []candles.Candle
 	Changed() []candles.Candle
 	History(ctx context.Context, symbol string, interval candles.Interval, before time.Time, n int) ([]candles.Candle, error)
+	CustomHistory(ctx context.Context, symbol string, custom candles.Custom, before time.Time, n int) ([]candles.Candle, error)
 	Trades(ctx context.Context, symbol string) ([]db.Trade, error)
 }
 
@@ -76,9 +77,10 @@ func (h candleHandlers) market(w http.ResponseWriter, r *http.Request) *exchange
 
 func (h candleHandlers) candles(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	interval, ok := candles.ParseInterval(query.Get("interval"))
-	if !ok {
-		writeError(w, r, http.StatusBadRequest, "invalid_interval", "The interval must be 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, or 1w.")
+	interval, isSaved := candles.ParseInterval(query.Get("interval"))
+	custom, isCustom := candles.ParseCustom(query.Get("interval"))
+	if !isSaved && !isCustom {
+		writeError(w, r, http.StatusBadRequest, "invalid_interval", "The interval must be a number and a unit: up to 59m, 23h, 365d, 52w, or 12M for months.")
 		return
 	}
 	limit, err := defaultCandles, error(nil)
@@ -100,7 +102,12 @@ func (h candleHandlers) candles(w http.ResponseWriter, r *http.Request) {
 	if m == nil {
 		return
 	}
-	found, err := h.service.History(r.Context(), m.GetSymbol(), interval, before, limit)
+	var found []candles.Candle
+	if isSaved {
+		found, err = h.service.History(r.Context(), m.GetSymbol(), interval, before, limit)
+	} else {
+		found, err = h.service.CustomHistory(r.Context(), m.GetSymbol(), custom, before, limit)
+	}
 	if err != nil {
 		h.fail(w, r, err)
 		return

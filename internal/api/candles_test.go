@@ -29,6 +29,10 @@ func (f fakeCandles) History(_ context.Context, symbol string, i candles.Interva
 	return []candles.Candle{{Symbol: symbol, Interval: i.Name, Start: noon, Open: 600_000, High: 600_005, Low: 599_990, Close: 600_001, Volume: 1500}}, f.err
 }
 
+func (f fakeCandles) CustomHistory(ctx context.Context, symbol string, c candles.Custom, before time.Time, n int) ([]candles.Candle, error) {
+	return f.History(ctx, symbol, candles.Interval{Name: "custom " + c.Name}, before, n)
+}
+
 func (f fakeCandles) Trades(context.Context, string) ([]db.Trade, error) {
 	return []db.Trade{{Symbol: "BTC", TradeID: 3, Price: 600_005, Qty: 100, TakerSide: "sell", CreatedAt: noon}}, f.err
 }
@@ -59,6 +63,10 @@ func TestCandles_Answer(t *testing.T) {
 	if asked != "BTC 4h 2026-01-02T12:00:00Z 7" {
 		t.Errorf("asked for %q", asked)
 	}
+	sendTo(d, "GET", "/api/v1/markets/BTC/candles?interval=7m&before=2026-01-02T12:00:00Z&limit=7", "", func(*http.Request) {})
+	if asked != "BTC custom 7m 2026-01-02T12:00:00Z 7" {
+		t.Errorf("asked for %q", asked)
+	}
 }
 
 func TestCandles_BadRequests(t *testing.T) {
@@ -67,7 +75,10 @@ func TestCandles_BadRequests(t *testing.T) {
 		"interval=1m":                  200,
 		"interval=1m&limit=1000":       200,
 		"":                             400,
-		"interval=2m":                  400,
+		"interval=2m":                  200,
+		"interval=12M":                 200,
+		"interval=60m":                 400,
+		"interval=2s":                  400,
 		"interval=1m&limit=1001":       400,
 		"interval=1m&limit=0":          400,
 		"interval=1m&limit=ten":        400,

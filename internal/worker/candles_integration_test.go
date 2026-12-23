@@ -93,6 +93,22 @@ func TestCandles_DatabaseAndLiveAgree(t *testing.T) {
 
 	compare := func(when string) {
 		t.Helper()
+		// Joined candles must be the same as the ones that the database makes.
+		for _, name := range []string{"3m", "30m", "2h", "8h", "1w"} {
+			interval, _ := candles.ParseInterval(name)
+			custom, _ := candles.ParseCustom(name)
+			for _, before := range []time.Time{{}, at.Add(-20*time.Hour - 17*time.Second)} {
+				want, err := second.History(t.Context(), btc, interval, before, 20)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := second.CustomHistory(t.Context(), btc, custom, before, 20)
+				// Without trades, there is no candle. So joined ones can go back further.
+				if err != nil || len(want) == 0 || len(got) < len(want) || !slices.Equal(got[len(got)-len(want):], want) {
+					t.Errorf("%s: joined %s candles before %s are\n%+v, %v; want\n%+v", when, name, before, got, err, want)
+				}
+			}
+		}
 		for _, interval := range candles.Intervals {
 			// A service without live candles shows only what the database has.
 			saved, err := candles.New(x.pool).History(t.Context(), btc, interval, at.Add(24*time.Hour), 5*24*60)
