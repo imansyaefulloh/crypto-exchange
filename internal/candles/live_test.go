@@ -39,12 +39,18 @@ func TestLive_StartsEveryIntervalAtTheRightTime(t *testing.T) {
 	t.Parallel()
 	l := newLive()
 	l.add(btc, 1, 1, time.Date(2026, 1, 2, 15, 59, 59, 999e6, time.UTC))
-	for interval, want := range map[string]string{
-		"1m": "2026-01-02T15:59:00Z", "5m": "2026-01-02T15:55:00Z", "15m": "2026-01-02T15:45:00Z",
-		"1h": "2026-01-02T15:00:00Z", "4h": "2026-01-02T12:00:00Z", "1d": "2026-01-02T00:00:00Z",
-	} {
-		if got := l.recent(btc, interval)[0].Start.Format(time.RFC3339); got != want {
-			t.Errorf("%s starts at %s, want %s", interval, got, want)
+	starts := map[string]string{
+		"1m": "2026-01-02T15:59:00Z", "3m": "2026-01-02T15:57:00Z", "5m": "2026-01-02T15:55:00Z", "15m": "2026-01-02T15:45:00Z", "30m": "2026-01-02T15:30:00Z",
+		"1h": "2026-01-02T15:00:00Z", "2h": "2026-01-02T14:00:00Z", "4h": "2026-01-02T12:00:00Z", "6h": "2026-01-02T12:00:00Z", "8h": "2026-01-02T08:00:00Z", "12h": "2026-01-02T12:00:00Z",
+		"1d": "2026-01-02T00:00:00Z", "1w": "2025-12-29T00:00:00Z", // A week begins on Monday.
+	}
+	if len(starts) != len(Intervals) {
+		t.Errorf("%d intervals, but this test knows %d", len(Intervals), len(starts))
+	}
+	for interval, want := range starts {
+		got := l.recent(btc, interval)
+		if len(got) != 1 || got[0].Start.Format(time.RFC3339) != want {
+			t.Errorf("%s: got %+v, want a start at %s", interval, got, want)
 		}
 	}
 }

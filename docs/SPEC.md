@@ -389,7 +389,7 @@ Commands that change engine state always go through Kafka, because replay depend
 |---|---|---|
 | Users, email tokens and jobs, deposits, orders, take-profit and stop-loss history, fills, funding, liquidations, ledger | PostgreSQL tables | No automatic deletion |
 | Public trades | TimescaleDB hypertable | 30 days |
-| Candles: 1m, 5m, 15m, 1h, 4h, 1d | TimescaleDB continuous aggregates | 1 year |
+| Candles: 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 1w | TimescaleDB continuous aggregates | 1 year |
 | Sessions, rate limits, idempotency keys | Redis | Until they expire |
 
 Bot orders are saved only if they fill. Otherwise, constant requoting would fill the disk.

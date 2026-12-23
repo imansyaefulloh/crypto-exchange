@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/twmb/franz-go/pkg/kgo"
 
 	exchangev1 "crypto-exchange/gen/exchange/v1"
@@ -31,12 +32,33 @@ func (x *exchange) tradeAt(maker, taker string, tradeID, price, qty int64, at ti
 	x.offset++
 }
 
+// pauseJobs stops the refreshes in the background. This test saves old trades,
+// and a refresh between two of them would keep half of a candle. Real trades are
+// new, and a refresh never touches the newest candle.
+func pauseJobs(t *testing.T, owner *pgxpool.Pool) {
+	t.Helper()
+	if _, err := owner.Exec(t.Context(), `
+		SELECT alter_job(job_id, scheduled => false) FROM timescaledb_information.jobs
+		WHERE proc_name = 'policy_refresh_continuous_aggregate'`); err != nil {
+		t.Fatal(err)
+	}
+	for running := 1; running > 0; time.Sleep(50 * time.Millisecond) {
+		if err := owner.QueryRow(t.Context(), `
+			SELECT count(*) FROM timescaledb_information.job_stats s JOIN timescaledb_information.jobs j USING (job_id)
+			WHERE s.job_status = 'Running' AND j.proc_name = 'policy_refresh_continuous_aggregate'`).Scan(&running); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // The same trades go through the database and through the live candles of the
 // API. Both must come to the same result, whether or not the database has
 // refreshed its candles.
 func TestCandles_DatabaseAndLiveAgree(t *testing.T) {
 	t.Parallel()
 	x := newExchange(t)
+	owner := testkit.Owner(t, x.pool) // The app may not change or refresh candles.
+	pauseJobs(t, owner)
 	ana, ben := x.trader(1).String(), x.trader(1).String()
 	random := rand.New(rand.NewPCG(1, 2))
 	at := time.Now().UTC().Add(-40 * time.Hour).Truncate(time.Hour)
@@ -92,7 +114,6 @@ func TestCandles_DatabaseAndLiveAgree(t *testing.T) {
 		}
 	}
 	compare("before a refresh")
-	owner := testkit.Owner(t, x.pool) // The app may not refresh candles.
 	for _, interval := range candles.Intervals {
 		if _, err := owner.Exec(t.Context(), "CALL refresh_continuous_aggregate('candles_"+interval.Name+"', NULL, now() - $1::interval)", interval.Length); err != nil {
 			t.Fatal(err)
@@ -140,7 +161,12 @@ func TestCandles_OldDataIsDeleted(t *testing.T) {
 		}
 		got = append(got, rule)
 	}
-	want := []string{"candles_15m 1 year", "candles_1d 1 year", "candles_1h 1 year", "candles_1m 1 year", "candles_4h 1 year", "candles_5m 1 year", "trades 30 days"}
+	want := []string{"trades 30 days"}
+	for _, interval := range candles.Intervals {
+		want = append(want, "candles_"+interval.Name+" 1 year")
+	}
+	slices.Sort(want)
+	slices.Sort(got)
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

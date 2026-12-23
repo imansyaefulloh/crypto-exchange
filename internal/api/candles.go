@@ -78,7 +78,7 @@ func (h candleHandlers) candles(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	interval, ok := candles.ParseInterval(query.Get("interval"))
 	if !ok {
-		writeError(w, r, http.StatusBadRequest, "invalid_interval", "The interval must be 1m, 5m, 15m, 1h, 4h, or 1d.")
+		writeError(w, r, http.StatusBadRequest, "invalid_interval", "The interval must be 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, or 1w.")
 		return
 	}
 	limit, err := defaultCandles, error(nil)

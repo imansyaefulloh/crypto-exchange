@@ -28,6 +28,16 @@ type Candle struct {
 	Volume   int64
 }
 
+type Candles12h struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
 type Candles15m struct {
 	Symbol string
 	Start  interface{}
@@ -68,6 +78,46 @@ type Candles1m struct {
 	Volume int64
 }
 
+type Candles1w struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles2h struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles30m struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles3m struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
 type Candles4h struct {
 	Symbol string
 	Start  interface{}
@@ -79,6 +129,26 @@ type Candles4h struct {
 }
 
 type Candles5m struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles6h struct {
+	Symbol string
+	Start  interface{}
+	Open   interface{}
+	High   interface{}
+	Low    interface{}
+	Close  interface{}
+	Volume int64
+}
+
+type Candles8h struct {
 	Symbol string
 	Start  interface{}
 	Open   interface{}

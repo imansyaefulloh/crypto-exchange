@@ -13,10 +13,13 @@ type Interval struct {
 	Length time.Duration
 }
 
-// Intervals are all lengths that a chart can show. The migration that creates
-// the candles must have the same ones.
+// Intervals are all lengths that a chart can show. The migrations that create
+// the candles must have the same ones. A month is missing, because its length
+// changes, and because we delete trades before the longest one is complete.
 var Intervals = []Interval{
-	{"1m", time.Minute}, {"5m", 5 * time.Minute}, {"15m", 15 * time.Minute}, {"1h", time.Hour}, {"4h", 4 * time.Hour}, {"1d", 24 * time.Hour},
+	{"1m", time.Minute}, {"3m", 3 * time.Minute}, {"5m", 5 * time.Minute}, {"15m", 15 * time.Minute}, {"30m", 30 * time.Minute},
+	{"1h", time.Hour}, {"2h", 2 * time.Hour}, {"4h", 4 * time.Hour}, {"6h", 6 * time.Hour}, {"8h", 8 * time.Hour}, {"12h", 12 * time.Hour},
+	{"1d", 24 * time.Hour}, {"1w", 7 * 24 * time.Hour},
 }
 
 // ParseInterval finds an interval by its name.
