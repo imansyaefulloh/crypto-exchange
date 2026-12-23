@@ -78,9 +78,12 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
       <MarketHeader market={market} day={day}>
         {children}
       </MarketHeader>
-      {/* On a wide screen, all of it is visible at once: the lower row is as tall
-          as the order form, and the chart gets the rest. */}
-      <div className="grid grow gap-1 md:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_17rem_18rem] xl:grid-rows-[minmax(26rem,1fr)_auto]">
+      {/* On a wide screen, all of it is visible at once. The chart row gets 65% of
+          the height, unless the window is too low for the order form. The 8.3rem
+          are everything above the grid, and the gaps. */}
+      <div
+        className={`grid grow gap-1 md:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_17rem_18rem] ${session.data ? 'xl:grid-rows-[minmax(22rem,1fr)_max(17rem,calc((100dvh-8.3rem)*0.35))]' : 'xl:grid-rows-[minmax(22rem,1fr)_auto]'}`}
+      >
         <div className="grid min-w-0 md:col-span-2">
           <ChartPanel market={market} />
         </div>

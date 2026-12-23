@@ -32,7 +32,7 @@ export function StopLossWarning({ liquidation }: { liquidation: string | null })
   if (!liquidation) return null
   return (
     <p role="status" className="text-sell">
-      This position would be liquidated at about {liquidation}, so this stop-loss would never trigger.
+      Liquidation comes first, at about {liquidation}. This stop-loss would never trigger.
     </p>
   )
 }

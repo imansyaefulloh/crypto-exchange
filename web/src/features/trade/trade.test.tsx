@@ -45,7 +45,7 @@ test('the form shows the cost before an order is sent', async () => {
   const buy = screen.getByLabelText('Cost of Buy / Long')
   // The margin is 590, and the fee at most 2.95.
   expect(buy).toHaveTextContent('Cost592.95 USDT')
-  expect(buy).toHaveTextContent('Includes fees up to2.95 USDT')
+  expect(buy).toHaveTextContent('Fees up to2.95 USDT')
   expect(buy).toHaveTextContent('Max0.168 BTC')
   // Each side has its own size.
   expect(screen.getByLabelText('Cost of Sell / Short')).toHaveTextContent('Cost0.00 USDT')

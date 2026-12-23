@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { newTrader } from './helpers'
+import { newTrader, orderSide } from './helpers'
 
-test('on a desktop, the trade page fills the screen down to its bottom', async ({ browser }) => {
+test('on a desktop, the trade page fills the screen, and the chart gets 65% of it', async ({ browser }) => {
   const page = await newTrader(browser, '1000')
   for (const size of [{ width: 1911, height: 960 }, { width: 2560, height: 1300 }]) {
     await page.setViewportSize(size)
@@ -21,5 +21,23 @@ test('on a desktop, the trade page fills the screen down to its bottom', async (
         expect(gap, `gap below ${panel.toString()}`).toBeLessThanOrEqual(8)
       }
     }).toPass({ timeout: 5_000 })
+
+    const height = async (name: string) => (await page.getByRole('region', { name }).boundingBox())?.height ?? 0
+    const chart = await height('Chart')
+    expect(chart / (chart + (await height('New order')))).toBeCloseTo(0.65, 2)
+
+    // The whole form is visible, and using it moves nothing.
+    const buy = orderSide(page, 'Buy')
+    await expect(buy.getByText('Max', { exact: true })).toBeInViewport({ ratio: 1 })
+    await buy.getByLabel('Size in BTC').fill('0.01')
+    await buy.getByLabel('TP/SL').check()
+    await buy.getByLabel('Take-profit price').fill('90000')
+    expect(await height('Chart')).toBe(chart)
+    await expect(buy.getByRole('button', { name: 'Buy / Long' })).toBeInViewport({ ratio: 1 })
   }
+
+  // A small laptop has no room for 65%, but still shows everything.
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBe(768)
+  await expect(orderSide(page, 'Buy').getByText('Max', { exact: true })).toBeInViewport({ ratio: 1 })
 })

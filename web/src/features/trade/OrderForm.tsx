@@ -40,15 +40,15 @@ function Form({ market, prices, onPrices, onPlaced }: Props) {
   const leverage = account?.leverage[market.symbol] ?? market.default_leverage
 
   return (
-    <section aria-label="New order" className="grow rounded bg-panel text-sm">
+    <section aria-label="New order" className="grow rounded bg-panel text-sm xl:h-0 xl:overflow-y-auto xl:[scrollbar-width:thin]">
       <h2 className="sr-only">New order</h2>
-      <div className="flex items-center justify-between gap-2 border-b border-line px-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 border-line px-4 xl:border-b">
         <fieldset className="flex gap-5">
           <legend className="sr-only">Order type</legend>
           {(['limit', 'market'] as const).map((t) => (
             <label
               key={t}
-              className={`relative border-b-2 py-2.5 -outline-offset-2 outline-accent has-focus-visible:outline-2 ${type === t ? 'border-accent font-semibold' : 'border-transparent text-muted'}`}
+              className={`relative border-b-2 py-2.5 xl:py-2 -outline-offset-2 outline-accent has-focus-visible:outline-2 ${type === t ? 'border-accent font-semibold' : 'border-transparent text-muted'}`}
             >
               {/* It covers the word invisibly, so a click and the arrow keys work as usual. */}
               <input
@@ -64,16 +64,14 @@ function Form({ market, prices, onPrices, onPlaced }: Props) {
             </label>
           ))}
         </fieldset>
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex items-center gap-3 text-xs xl:border-l xl:border-line xl:pl-5">
           <span className="text-muted" title="Every position has its own margin, so a loss can't reach the rest of your money.">
             Isolated
           </span>
           <LeverageControl market={market} leverage={leverage} />
         </div>
-      </div>
-
-      <div className="space-y-3 px-4 pt-3 pb-4">
-        <div className="flex items-center justify-between gap-2 text-xs">
+        {/* A line of its own, unless the form is wide and low. */}
+        <div className="-mx-4 flex basis-[calc(100%+2rem)] items-center justify-between gap-2 border-t border-line px-4 pt-3 text-xs xl:m-0 xl:grow xl:basis-0 xl:border-0 xl:p-0">
           <label className="flex min-h-6 items-center" title="Never open or increase a position.">
             <input
               type="checkbox"
@@ -90,7 +88,9 @@ function Form({ market, prices, onPrices, onPlaced }: Props) {
             <span className="font-medium tabular-nums">{account ? formatUsdt(account.available) : '–'}</span>
           </p>
         </div>
+      </div>
 
+      <div className="space-y-3 px-4 pt-3 pb-4 xl:py-2">
         <fieldset className="grid grid-cols-2 gap-1 rounded bg-surface p-1 text-center font-semibold sm:hidden">
           <legend className="sr-only">Side</legend>
           {(['buy', 'sell'] as const).map((s) => (

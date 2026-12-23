@@ -126,7 +126,7 @@ test('an order shows where the new position would be liquidated', async () => {
   await userEvent.type(buy.getByLabelText('Size in BTC'), '0.01')
   expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Liq. price54,271.3')
   // The exact fee is 0.30 USDT, and the margin 60.
-  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Cost60.30 USDTIncludes fees up to0.30 USDT')
+  expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Cost60.30 USDTFees up to0.30 USDT')
   // With a position, the result depends on both together.
   await waitFor(() => { expect(FakeSocket.all.length).toBeGreaterThan(0) })
   act(() => {

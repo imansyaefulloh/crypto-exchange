@@ -112,6 +112,7 @@ export function OrderSide({ side, market, type, reduceOnly, leverage, price, onP
   const priceText = (value: bigint) => formatDecimal(toDecimal(value, market.price_decimals), market.price_decimals)
   const triggerField = (name: keyof typeof triggers, text: string, fullName: string) => (
     <InlineField
+      small
       label={text}
       aria-label={fullName}
       value={triggers[name]}
@@ -122,7 +123,7 @@ export function OrderSide({ side, market, type, reduceOnly, leverage, price, onP
   )
 
   return (
-    <div role="group" aria-label={side === 'buy' ? 'Buy order' : 'Sell order'} className="space-y-2">
+    <div role="group" aria-label={side === 'buy' ? 'Buy order' : 'Sell order'} className="space-y-2 xl:space-y-1.5">
       {type === 'limit' && (
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">
@@ -172,53 +173,61 @@ export function OrderSide({ side, market, type, reduceOnly, leverage, price, onP
         onChange={choose}
       />
       {type === 'market' && <p className="text-xs text-muted">Slippage: at most 1% from the mark price</p>}
-      <label className={`flex min-h-6 items-center text-xs ${reduceOnly ? 'text-muted' : ''}`}>
-        <input
-          type="checkbox"
-          className="mr-2 size-4 accent-accent disabled:opacity-40"
-          checked={hasTriggers}
-          disabled={reduceOnly}
-          onChange={(e) => {
-            setWantsTriggers(e.target.checked)
-          }}
-        />
-        TP/SL
-      </label>
-      {hasTriggers && (
-        <>
-          {triggerField('take_profit', 'Take profit', 'Take-profit price')}
-          {triggerField('stop_loss', 'Stop loss', 'Stop-loss price')}
-          <p className="text-xs text-muted">Closes the whole position when the mark price gets there.</p>
-        </>
-      )}
+      {/* The fields appear next to the box, so nothing below them moves. */}
+      <div className="flex min-h-6.5 items-center gap-2">
+        <label
+          title="Take-profit and stop-loss: they close the whole position when the mark price gets there."
+          className={`flex min-h-6 shrink-0 items-center text-xs ${reduceOnly ? 'text-muted' : ''}`}
+        >
+          <input
+            type="checkbox"
+            className="mr-2 size-4 accent-accent disabled:opacity-40"
+            checked={hasTriggers}
+            disabled={reduceOnly}
+            onChange={(e) => {
+              setWantsTriggers(e.target.checked)
+            }}
+          />
+          TP/SL
+        </label>
+        {hasTriggers && (
+          <>
+            {triggerField('take_profit', 'TP', 'Take-profit price')}
+            {triggerField('stop_loss', 'SL', 'Stop-loss price')}
+          </>
+        )}
+      </div>
+      {/* Warnings come before the button. Below it, a low window could hide them. */}
+      <div className="text-xs empty:hidden">
+        {wrongSide && <p className="text-sell">These prices are on the wrong side for a {direction} position.</p>}
+        {plan && !wrongSide && <StopLossWarning liquidation={stopIsTooLate(plan) ? priceText(liquidation) : null} />}
+      </div>
       <ErrorMessage error={problem ?? error?.message} />
       <button
         type="button"
         disabled={isPending || !ready || wrongSide}
-        className={`w-full rounded-md px-4 py-2.5 font-semibold text-black disabled:cursor-not-allowed disabled:opacity-60 ${side === 'buy' ? 'bg-buy' : 'bg-sell'}`}
+        className={`w-full rounded-md px-4 py-2.5 font-semibold text-black xl:py-1.5 disabled:cursor-not-allowed disabled:opacity-60 ${side === 'buy' ? 'bg-buy' : 'bg-sell'}`}
         onClick={submit}
       >
         {label}
       </button>
       <div role="group" aria-label={`Cost of ${label}`} className="text-xs">
-        <dl className="space-y-1">
+        <dl className="grid gap-1 xl:grid-cols-[auto_auto] xl:justify-between xl:gap-x-3">
           {/* Together with an open position, the liquidation price depends on both. */}
           <Row label="Liq. price">
-            {!ready || reduceOnly || position ? '–' : liquidation === 0n ? 'None' : `${priceText(liquidation)} USDT`}
+            {!ready || reduceOnly || position ? '–' : liquidation === 0n ? 'None' : priceText(liquidation)}
           </Row>
           <Row label="Cost">{roundedUp(cost.margin + cost.fee)}</Row>
           {/* A reduce-only order pays its fee from the position. */}
-          {!reduceOnly && <Row label="Includes fees up to">{roundedUp(cost.fee)}</Row>}
+          {!reduceOnly && <Row label="Fees up to">{roundedUp(cost.fee)}</Row>}
           <Row label="Max">{max === null ? '–' : `${formatDecimal(toDecimal(max, market.quantity_decimals), 0)} ${coin}`}</Row>
           {plan && !wrongSide && (
             <>
-              <ProfitRow label="At take-profit" price={plan.take} plan={plan} />
-              <ProfitRow label="At stop-loss" price={plan.stop} plan={plan} />
+              <ProfitRow label="At TP" price={plan.take} plan={plan} />
+              <ProfitRow label="At SL" price={plan.stop} plan={plan} />
             </>
           )}
         </dl>
-        {wrongSide && <p className="mt-1 text-sell">These prices are on the wrong side for a {direction} position.</p>}
-        {plan && !wrongSide && <StopLossWarning liquidation={stopIsTooLate(plan) ? priceText(liquidation) : null} />}
       </div>
     </div>
   )

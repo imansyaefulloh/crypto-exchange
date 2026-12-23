@@ -45,8 +45,8 @@ test('an order shows what both prices would mean, and sends them', async () => {
   await userEvent.type(form.getByLabelText('Stop-loss price'), '58000')
 
   const buy = form.getByLabelText('Cost of Buy / Long')
-  expect(buy).toHaveTextContent('At take-profit+200.00 USDT')
-  expect(buy).toHaveTextContent('At stop-loss-100.00 USDT')
+  expect(buy).toHaveTextContent('At TP+200.00 USDT')
+  expect(buy).toHaveTextContent('At SL-100.00 USDT')
   // The same prices make no sense for a short position.
   const sell = within(screen.getByRole('group', { name: 'Sell order' }))
   await setPrice(sell, '59000')
@@ -54,7 +54,7 @@ test('an order shows what both prices would mean, and sends them', async () => {
   await userEvent.click(sell.getByLabelText('TP/SL'))
   await userEvent.type(sell.getByLabelText('Take-profit price'), '61000')
   expect(sell.getByRole('button', { name: 'Sell / Short' })).toBeDisabled()
-  expect(sell.getByLabelText('Cost of Sell / Short')).toHaveTextContent('These prices are on the wrong side for a short position.')
+  expect(sell.getByText('These prices are on the wrong side for a short position.')).toBeVisible()
 
   await userEvent.click(form.getByRole('button', { name: 'Buy / Long' }))
   await waitFor(() => {
@@ -75,7 +75,7 @@ test('the form warns about a stop-loss that can never trigger', async () => {
   expect(form.queryByText(/never trigger/)).not.toBeInTheDocument()
   await userEvent.clear(form.getByLabelText('Stop-loss price'))
   await userEvent.type(form.getByLabelText('Stop-loss price'), '54271.3')
-  expect(form.getByText(/liquidated at about 54,271.3, so this stop-loss would never trigger/)).toBeInTheDocument()
+  expect(form.getByText(/at about 54,271.3. This stop-loss would never trigger/)).toBeInTheDocument()
 })
 
 test('reduce-only orders have no triggers', async () => {
