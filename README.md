@@ -40,6 +40,8 @@ flowchart LR
 2. The engine reads one command after the other. It alone decides who trades and what everybody owns, in memory and without a database.
 3. The worker saves the result in PostgreSQL, while the API shows it to the browser. This takes about 4 milliseconds from start to end.
 
+[More diagrams](docs/diagrams/README.md) show each process step by step, the life of an order, the tables, and what runs where.
+
 Three decisions shape everything else:
 
 - [One goroutine owns the whole market](docs/decisions/0001-single-writer-engine.md), so there are no locks and every result can be repeated.
@@ -130,7 +132,7 @@ git switch --detach slice-07-limit-orders                    # see the code at t
 | `internal/` | Everything else in Go, one folder per topic |
 | `web/` | The React app and the browser tests |
 | `deploy/` | Docker Compose, dashboards, and an Nginx example |
-| `docs/` | [Specification](docs/SPEC.md), [plan](docs/tasks/plan.md), [runbook](docs/runbook.md), and decisions |
+| `docs/` | [Specification](docs/SPEC.md), [plan](docs/tasks/plan.md), [diagrams](docs/diagrams/README.md), [runbook](docs/runbook.md), and decisions |
 
 ## Limits
 
