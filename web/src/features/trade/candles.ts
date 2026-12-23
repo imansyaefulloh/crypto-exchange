@@ -1,5 +1,6 @@
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { sumDecimals } from '../../lib/decimal'
 import { request } from '../../lib/api'
 import { useChannel } from '../../lib/liveContext'
 
@@ -29,6 +30,30 @@ export function mergeCandles(history: Candle[], live: Candle[]): Candle[] {
     if (!known || Number(c.volume) > Number(known.volume)) byTime.set(c.time, c)
   }
   return [...byTime.values()].sort((a, b) => (a.time < b.time ? -1 : 1))
+}
+
+const DAY_MS = 24 * 3600_000
+
+/** The 24 hours until the newest candle. Before a full day, it's everything so far. */
+export function summarizeDay(candles: Candle[]) {
+  const newest = candles.at(-1)
+  if (!newest) return null
+  const day = candles.filter((c) => Date.parse(c.time) > Date.parse(newest.time) - DAY_MS)
+  const extreme = (pick: (c: Candle) => string, better: (a: number, b: number) => boolean) =>
+    day.map(pick).reduce((best, next) => (better(Number(next), Number(best)) ? next : best))
+  return {
+    open: (day[0] ?? newest).open,
+    high: extreme((c) => c.high, (a, b) => a > b),
+    low: extreme((c) => c.low, (a, b) => a < b),
+    volume: sumDecimals(day.map((c) => c.volume)),
+  }
+}
+
+export type DaySummary = ReturnType<typeof summarizeDay>
+
+export function useDay(symbol: string): DaySummary {
+  const { candles } = useCandles(symbol, '15m')
+  return useMemo(() => summarizeDay(candles), [candles])
 }
 
 export function useCandles(symbol: string, interval: Interval) {
