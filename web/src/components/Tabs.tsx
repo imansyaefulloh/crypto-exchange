@@ -24,7 +24,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: [Tab, ...Tab[]] }) 
   }
 
   return (
-    <div className="min-w-0 rounded bg-panel text-sm">
+    <div className="flex min-w-0 flex-col rounded bg-panel text-sm">
       <div role="tablist" aria-label={label} className="flex gap-5 overflow-x-auto [scrollbar-width:none] border-b border-line px-4" onKeyDown={move}>
         {tabs.map((t) => (
           <button
@@ -52,7 +52,8 @@ export function Tabs({ label, tabs }: { label: string; tabs: [Tab, ...Tab[]] }) 
           id={`${id}-${t.name}-panel`}
           aria-labelledby={`${id}-${t.name}`}
           hidden={t.name !== chosen}
-          className="min-h-40 p-4"
+          // On a wide screen, a long list scrolls instead of making the page longer.
+          className="relative min-h-40 p-4 xl:h-0 xl:grow xl:overflow-y-auto xl:[scrollbar-width:thin]"
         >
           {(t.keep || t.name === chosen) && t.content}
         </div>

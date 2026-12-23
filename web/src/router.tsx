@@ -65,7 +65,8 @@ function Layout() {
         </div>
         <Navigation />
       </header>
-      <main className="px-4 pb-10">
+      {/* A page with data-fill uses all the height that is left. */}
+      <main className="grow px-4 pb-10 has-data-fill:flex has-data-fill:flex-col has-data-fill:pb-1">
         <LiquidationNotice />
         <Outlet />
       </main>

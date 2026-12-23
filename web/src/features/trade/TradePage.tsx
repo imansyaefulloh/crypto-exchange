@@ -34,7 +34,7 @@ export function TradePage() {
   const market = markets.data.find((m) => m.symbol === symbol)
   if (!market) return <FormPage title="There is no such market">{null}</FormPage>
   return (
-    <div className="-mx-3 mt-1 space-y-1">
+    <div data-fill className="-mx-3 mt-1 flex grow flex-col gap-1">
       {/* The key starts every market with an empty form. */}
       <Market key={market.symbol} market={market}>
         <nav aria-label="Markets" className="flex items-baseline gap-4">
@@ -78,23 +78,24 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
       <MarketHeader market={market} day={day}>
         {children}
       </MarketHeader>
-      {/* On a wide screen, all of it is visible at once. */}
-      <div className="grid gap-1 md:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_17rem_18rem]">
-        <div className="grid min-w-0 md:col-span-2 xl:min-h-[31rem]">
+      {/* On a wide screen, all of it is visible at once: the lower row is as tall
+          as the order form, and the chart gets the rest. */}
+      <div className="grid grow gap-1 md:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_17rem_18rem] xl:grid-rows-[minmax(26rem,1fr)_auto]">
+        <div className="grid min-w-0 md:col-span-2">
           <ChartPanel market={market} />
         </div>
         <OrderBook market={market} onPick={(price) => { setPrices({ buy: price, sell: price }) }} />
         <RecentTrades market={market} />
-        <div className="space-y-1 md:col-span-2 xl:col-start-3 xl:row-start-2">
+        <div className="flex flex-col gap-1 md:col-span-2 xl:col-start-3 xl:row-start-2">
           {result && <Outcome order={result} />}
           <OrderForm market={market} prices={prices} onPrices={setPrices} onPlaced={setPlaced} />
         </div>
         {session.data ? (
           <>
-            <div className="min-w-0 md:col-span-2 xl:col-span-1 xl:col-start-2 xl:row-start-2">
+            <div className="grid min-w-0 md:col-span-2 xl:col-span-1 xl:col-start-2 xl:row-start-2">
               <Lists market={market} pending={pending} onPlaced={setPlaced} />
             </div>
-            <div className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
+            <div className="grid md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
               <AccountPanel />
             </div>
           </>

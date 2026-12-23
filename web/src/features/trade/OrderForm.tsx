@@ -20,7 +20,7 @@ export function OrderForm(props: Props) {
   const session = useSession()
   if (!session.data) {
     return (
-      <section aria-label="New order" className="rounded bg-panel p-4 text-sm">
+      <section aria-label="New order" className="grow rounded bg-panel p-4 text-sm">
         <Link to="/login" className="text-accent underline">
           Log in
         </Link>{' '}
@@ -40,7 +40,7 @@ function Form({ market, prices, onPrices, onPlaced }: Props) {
   const leverage = account?.leverage[market.symbol] ?? market.default_leverage
 
   return (
-    <section aria-label="New order" className="rounded bg-panel text-sm">
+    <section aria-label="New order" className="grow rounded bg-panel text-sm">
       <h2 className="sr-only">New order</h2>
       <div className="flex items-center justify-between gap-2 border-b border-line px-4">
         <fieldset className="flex gap-5">

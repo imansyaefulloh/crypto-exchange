@@ -9,7 +9,8 @@ export function RecentTrades({ market }: { market: Market }) {
       {trades.length === 0 && <p className="text-muted">No trades yet.</p>}
       {trades.length > 0 && (
         // Next to the book, the list is as tall as the book and scrolls.
-        <div className="h-80 overflow-y-auto pr-4 [scrollbar-width:thin] md:h-0 md:grow">
+        // "relative" keeps the hidden words for screen readers inside it.
+        <div className="relative h-80 overflow-y-auto pr-4 [scrollbar-width:thin] md:h-0 md:grow">
           <table className="w-full tabular-nums">
             <thead className="sticky top-0 bg-panel text-muted">
               <tr>

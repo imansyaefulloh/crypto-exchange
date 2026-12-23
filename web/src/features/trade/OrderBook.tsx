@@ -27,7 +27,7 @@ export function OrderBook({ market, onPick }: { market: Market; onPick: (price: 
       const share = `${((100 * Number(level.sum)) / Math.max(sell, buy)).toFixed(1)}%`
       const shade = `color-mix(in srgb, var(--color-${color}) 14%, transparent)`
       return (
-        <tr key={level.price} className="xl:h-7" style={{ backgroundImage: `linear-gradient(to left, ${shade} ${share}, transparent ${share})` }}>
+        <tr key={level.price} className="xl:h-6" style={{ backgroundImage: `linear-gradient(to left, ${shade} ${share}, transparent ${share})` }}>
           <td className="p-0">
             <button
               type="button"
@@ -50,6 +50,7 @@ export function OrderBook({ market, onPick }: { market: Market; onPick: (price: 
     <section aria-label="Order book" className="flex flex-col rounded bg-panel px-4 py-2 text-xs">
       <h2 className="mb-1 text-sm font-semibold">Order book</h2>
       <ErrorMessage error={book.error?.message} />
+      <div className="relative xl:h-0 xl:grow xl:overflow-y-auto xl:[scrollbar-width:thin]">
       <table className="w-full tabular-nums">
         <thead className="text-muted">
           <tr>
@@ -80,6 +81,7 @@ export function OrderBook({ market, onPick }: { market: Market; onPick: (price: 
         </tbody>
         <tbody aria-label="Buy orders">{rows(bids, 'Buy orders at', 'buy')}</tbody>
       </table>
+      </div>
       {sell + buy > 0 && <Balance buy={(100 * buy) / (sell + buy)} />}
     </section>
   )

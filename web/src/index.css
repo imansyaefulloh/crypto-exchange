@@ -14,6 +14,11 @@ body {
   @apply bg-surface text-slate-100 antialiased;
 }
 
+/* The page is at least as tall as the screen, so that main can fill it. */
+#root {
+  @apply flex min-h-dvh flex-col;
+}
+
 /* Small targets are hard to hit with a shaking hand or on a phone. */
 button,
 summary {
