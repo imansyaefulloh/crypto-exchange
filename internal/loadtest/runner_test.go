@@ -1,11 +1,13 @@
 package loadtest
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -23,6 +25,7 @@ type fakeExchange struct {
 	failFirst           bool // answers the first try of each order with an error, after saving it
 	mute                bool // sends no live results
 	lose, repeat, short bool // spoils the first order in the history
+	full                bool // refuses live connections
 }
 
 func (f *fakeExchange) serve(t *testing.T) string {
@@ -92,6 +95,10 @@ func (f *fakeExchange) serve(t *testing.T) string {
 		_ = json.NewEncoder(w).Encode(map[string]any{"items": items, "next": nil})
 	})
 	mux.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
+		if f.full {
+			reply(w, 429, "Too Many Requests")
+			return
+		}
 		conn, err := websocket.Accept(w, r, nil)
 		if err != nil {
 			return
@@ -161,5 +168,24 @@ func TestRun_FindsFaults(t *testing.T) {
 	}
 	if r := run(t, &fakeExchange{short: true}); r.WrongFills != 1 {
 		t.Errorf("with a missing fill:\n%s", r)
+	}
+}
+
+// The exchange allows 20 live connections per address. A browser tab can use
+// one of them, and the test once waited forever for the last user.
+func TestRun_StopsWhenLiveConnectionsAreRefused(t *testing.T) {
+	t.Parallel()
+	f := &fakeExchange{full: true}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, err := Run(ctx, Config{
+		URL: f.serve(t), Rate: 100, Duration: 200 * time.Millisecond, Settle: 300 * time.Millisecond,
+		Accounts: []Account{{"ana@example.com", "pw"}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "429") {
+		t.Errorf("error = %v, want the reason", err)
+	}
+	if len(f.orders) != 0 {
+		t.Errorf("%d orders were sent, although nobody could measure them", len(f.orders))
 	}
 }

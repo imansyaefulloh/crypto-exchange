@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"sync/atomic"
 	"time"
 	"uuid"
 
@@ -42,6 +43,8 @@ type client struct {
 	http    *http.Client
 	url     string
 	cookies []*http.Cookie
+	// refusal is why the last try to open a live connection failed.
+	refusal atomic.Pointer[error]
 }
 
 // apiError is any answer that isn't a success.
@@ -241,8 +244,10 @@ func (c *client) listenOnce(ctx context.Context, ready func(), finished func(ord
 	}
 	conn, _, err := websocket.Dial(ctx, c.url+"/ws", &websocket.DialOptions{HTTPHeader: header})
 	if err != nil {
+		c.refusal.Store(&err)
 		return err
 	}
+	c.refusal.Store(nil)
 	defer func() { _ = conn.CloseNow() }()
 	conn.SetReadLimit(1 << 20)
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"op":"subscribe","channel":"account"}`)); err != nil {

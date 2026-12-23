@@ -55,10 +55,9 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	}
 	liveCtx, stop := context.WithCancel(ctx)
 	defer stop()
-	var listening sync.WaitGroup
+	ready := make(chan struct{}, len(traders))
 	for _, t := range traders {
-		listening.Add(1)
-		go t.listen(liveCtx, sync.OnceFunc(listening.Done), func(id string) {
+		go t.listen(liveCtx, sync.OnceFunc(func() { ready <- struct{}{} }), func(id string) {
 			t.mu.Lock()
 			defer t.mu.Unlock()
 			if t.finished[id].IsZero() {
@@ -66,7 +65,9 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 			}
 		})
 	}
-	listening.Wait()
+	if err := waitForLive(ctx, traders, ready, cfg.Settle); err != nil {
+		return nil, err
+	}
 
 	report := &Report{Refused: map[string]int{}}
 	begin := time.Now().Add(-time.Second) // The clock of the server can be a little behind.
@@ -80,6 +81,28 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		}
 	}
 	return report, nil
+}
+
+// waitForLive waits until every trader sees live results. The exchange can refuse
+// a connection for as long as we ask, so waiting without a limit could take forever.
+func waitForLive(ctx context.Context, traders []*trader, ready <-chan struct{}, patience time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, patience)
+	defer cancel()
+	for n := range traders {
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			var reasons []error
+			for _, t := range traders {
+				if err := t.refusal.Load(); err != nil {
+					reasons = append(reasons, *err)
+					break // The others usually have the same reason.
+				}
+			}
+			return fmt.Errorf("only %d of %d users have a live connection: %w", n, len(traders), errors.Join(append(reasons, ctx.Err())...))
+		}
+	}
+	return nil
 }
 
 func logInAll(ctx context.Context, cfg Config) ([]*trader, error) {
