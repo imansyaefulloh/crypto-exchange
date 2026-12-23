@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { orderCost, parseUnits, toDecimal } from './decimal'
+import { orderCost, parseUnits, sumDecimals, toDecimal } from './decimal'
 
 test.each([
   ['60000.5', 1, 600005n],
@@ -26,4 +26,11 @@ test('units become text again', () => {
   expect(toDecimal(2_950_000n, 6)).toBe('2.950000')
   expect(toDecimal(-1n, 6)).toBe('-0.000001')
   expect(toDecimal(7n, 0)).toBe('7')
+})
+
+test('sums are exact, also with negative values', () => {
+  expect(sumDecimals(['0.1', '0.2'])).toBe('0.3')
+  expect(sumDecimals(['1.000000', '-1.5'])).toBe('-0.500000')
+  expect(sumDecimals(['-0.25', '2'])).toBe('1.75')
+  expect(sumDecimals([])).toBe('0')
 })

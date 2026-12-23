@@ -30,3 +30,14 @@ export function orderCost(price: bigint, quantity: bigint, leverage: number, rat
     fee: divideUp(value * (parseUnits(rate, 6) ?? 0n), 1_000_000n),
   }
 }
+
+/** Adds decimals of any length and sign without rounding. */
+export function sumDecimals(values: string[]): string {
+  const decimals = Math.max(0, ...values.map((v) => v.split('.')[1]?.length ?? 0))
+  const units = values.map((v) => {
+    const [whole = '0', fraction = ''] = v.replace('-', '').split('.')
+    const n = BigInt(whole + fraction.padEnd(decimals, '0'))
+    return v.startsWith('-') ? -n : n
+  })
+  return toDecimal(units.reduce((sum, n) => sum + n, 0n), decimals)
+}

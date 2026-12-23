@@ -1,54 +1,99 @@
 import { ErrorMessage } from '../../components/form'
+import { sumDecimals } from '../../lib/decimal'
 import { formatDecimal } from '../../lib/format'
-import { useBook, type Market } from './api'
+import { useBook, useTrades, type Market } from './api'
 
-const ROWS = 10
+const ROWS = 9
+
+/** Adds up the quantities from the best price to each level. */
+function withSums(levels: [price: string, quantity: string][]) {
+  const shown = levels.slice(0, ROWS)
+  return shown.map(([price, quantity], i) => ({ price, quantity, sum: sumDecimals(shown.slice(0, i + 1).map(([, q]) => q)) }))
+}
 
 export function OrderBook({ market, onPick }: { market: Market; onPick: (price: string) => void }) {
   const book = useBook(market.symbol)
-  const asks = (book.data?.asks ?? []).slice(0, ROWS).reverse()
-  const bids = (book.data?.bids ?? []).slice(0, ROWS)
+  const [lastTrade] = useTrades(market.symbol)
+  const asks = withSums(book.data?.asks ?? [])
+  const bids = withSums(book.data?.bids ?? [])
+  const [sell, buy] = [Number(asks.at(-1)?.sum ?? 0), Number(bids.at(-1)?.sum ?? 0)]
+  const coin = market.symbol.replace('USDT-PERP', '')
+  const price = (value: string) => formatDecimal(value, market.price_decimals)
+  const size = (value: string) => formatDecimal(value, market.quantity_decimals)
 
-  const rows = (levels: [string, string][], label: string, color: string) =>
-    levels.map(([price, quantity]) => (
-      <tr key={price}>
-        <td>
-          <button
-            type="button"
-            className={`${color} tabular-nums`}
-            aria-label={`${label} ${price}, use this price`}
-            onClick={() => {
-              onPick(price)
-            }}
-          >
-            {formatDecimal(price, market.price_decimals)}
-          </button>
-        </td>
-        <td className="text-right tabular-nums">{formatDecimal(quantity, market.quantity_decimals)}</td>
-      </tr>
-    ))
+  const rows = (levels: typeof asks, label: string, color: 'buy' | 'sell') =>
+    levels.map((level) => {
+      // The bar behind a row shows how much is offered up to this price.
+      const share = `${((100 * Number(level.sum)) / Math.max(sell, buy)).toFixed(1)}%`
+      const shade = `color-mix(in srgb, var(--color-${color}) 14%, transparent)`
+      return (
+        <tr key={level.price} className="xl:h-7" style={{ backgroundImage: `linear-gradient(to left, ${shade} ${share}, transparent ${share})` }}>
+          <td className="p-0">
+            <button
+              type="button"
+              className={`w-full text-left -outline-offset-2 ${color === 'buy' ? 'text-buy' : 'text-sell'}`}
+              aria-label={`${label} ${level.price}, use this price`}
+              onClick={() => {
+                onPick(level.price)
+              }}
+            >
+              {price(level.price)}
+            </button>
+          </td>
+          <td className="p-0 text-right">{size(level.quantity)}</td>
+          <td className="p-0 text-right">{size(level.sum)}</td>
+        </tr>
+      )
+    })
 
   return (
-    <section aria-label="Order book" className="rounded-lg border border-line bg-panel p-4 text-sm">
-      <h2 className="mb-2 font-semibold">Order book</h2>
+    <section aria-label="Order book" className="flex flex-col rounded bg-panel px-4 py-2 text-xs">
+      <h2 className="mb-1 text-sm font-semibold">Order book</h2>
       <ErrorMessage error={book.error?.message} />
-      <table className="w-full">
+      <table className="w-full tabular-nums">
         <thead className="text-muted">
           <tr>
-            <th className="text-left font-normal">Price</th>
-            <th className="text-right font-normal">Quantity</th>
+            <th className="pb-1 text-left font-normal">Price (USDT)</th>
+            <th className="pb-1 text-right font-normal">Size ({coin})</th>
+            <th className="pb-1 text-right font-normal">Sum ({coin})</th>
           </tr>
         </thead>
-        <tbody aria-label="Sell orders">{rows(asks, 'Sell orders at', 'text-sell')}</tbody>
+        <tbody aria-label="Sell orders">{rows(asks.toReversed(), 'Sell orders at', 'sell')}</tbody>
         <tbody>
-          <tr className="border-y border-line">
-            <td colSpan={2} className="py-1 text-center text-muted">
-              {book.isSuccess && asks.length + bids.length === 0 ? 'No orders yet' : `Mark ${formatDecimal(market.mark_price, market.price_decimals)}`}
+          <tr>
+            <td colSpan={3} className="py-1">
+              {book.isSuccess && asks.length + bids.length === 0 ? (
+                <span className="text-muted">No orders yet</span>
+              ) : (
+                <>
+                  {lastTrade && (
+                    <span className={`mr-2 text-base font-semibold ${lastTrade.side === 'buy' ? 'text-buy' : 'text-sell'}`}>
+                      <span className="sr-only">Last price </span>
+                      {price(lastTrade.price)} <span aria-hidden="true">{lastTrade.side === 'buy' ? '↑' : '↓'}</span>
+                    </span>
+                  )}
+                  <span className="text-muted">Mark {price(market.mark_price)}</span>
+                </>
+              )}
             </td>
           </tr>
         </tbody>
-        <tbody aria-label="Buy orders">{rows(bids, 'Buy orders at', 'text-buy')}</tbody>
+        <tbody aria-label="Buy orders">{rows(bids, 'Buy orders at', 'buy')}</tbody>
       </table>
+      {sell + buy > 0 && <Balance buy={(100 * buy) / (sell + buy)} />}
     </section>
+  )
+}
+
+/** Which side offers more, among the rows that are shown. */
+function Balance({ buy }: { buy: number }) {
+  return (
+    <div className="mt-auto flex items-center gap-2 pt-2 whitespace-nowrap tabular-nums">
+      <span className="text-buy">Buy {buy.toFixed(1)}%</span>
+      <span aria-hidden="true" className="h-1 flex-1 rounded bg-sell">
+        <span className="block h-1 rounded-l bg-buy" style={{ width: `${buy.toFixed(1)}%` }} />
+      </span>
+      <span className="text-sell">{(100 - buy).toFixed(1)}% Sell</span>
+    </div>
   )
 }

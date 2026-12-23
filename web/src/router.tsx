@@ -53,12 +53,12 @@ function AdminOnly() {
 function Layout() {
   return (
     <>
-      <p role="note" className="bg-accent px-4 py-1 text-center text-sm font-medium text-black">
+      <p role="note" className="bg-accent px-4 py-0.5 text-center text-xs font-medium text-black">
         Prices and money here are simulated. Nothing on this site is real.
       </p>
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2 text-sm">
         <div className="flex items-center gap-6">
-          <Link to="/" className="font-semibold">
+          <Link to="/" className="text-base font-semibold">
             Crypto Exchange Simulation
           </Link>
           <Link to="/trade">Trade</Link>

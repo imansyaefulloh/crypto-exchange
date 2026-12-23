@@ -4,7 +4,7 @@ import { ErrorMessage } from './form'
 export function Table({ columns, children }: { columns: string[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full whitespace-nowrap text-sm">
+      <table className="w-full whitespace-nowrap text-xs">
         <thead className="text-left text-muted">
           <tr>
             {columns.map((title) => (
