@@ -10,6 +10,18 @@
   --color-sell: #f6637a;
 }
 
+/* A wide screen that is also high, such as 2560 × 1440. There, the order form has room for more air. */
+@custom-variant roomy (@media (width >= 120rem) and (height >= 70rem));
+
+/* Above 1920 × 960 pixels, everything grows with the window: to about 112% on a
+   2K monitor, and 137% on a 4K one. Otherwise, it would be tiny and leave most of
+   the room empty. All sizes are in rem, so this one number is enough. */
+html {
+  font-size: max(100%, min(10px + 0.3125vw, 10.24px + 0.6vh));
+  /* The columns next to the chart get some of the additional width too. */
+  --extra: max(0px, (100vw - 1920px) * 0.06);
+}
+
 body {
   @apply bg-surface text-slate-100 antialiased;
 }

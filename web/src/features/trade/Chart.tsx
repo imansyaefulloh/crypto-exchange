@@ -43,7 +43,12 @@ export default function Chart({ market, interval }: { market: Market; interval: 
     prices.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.25 } })
     volumes.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } })
     drawing.current = { chart, prices, volumes, drawn: [] }
+    const resize = () => {
+      chart.applyOptions({ layout: { fontSize: fontSize() } })
+    }
+    window.addEventListener('resize', resize)
     return () => {
+      window.removeEventListener('resize', resize)
       drawing.current = null
       chart.remove()
     }
@@ -104,6 +109,9 @@ const seconds = (c: Candle) => (Date.parse(c.time) / 1000) as UTCTimestamp
 const priceBar = (c: Candle) => ({ time: seconds(c), open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close) })
 const volumeBar = (c: Candle) => ({ time: seconds(c), value: Number(c.volume), color: Number(c.close) >= Number(c.open) ? `${BUY}66` : `${SELL}66` })
 
+/** The same size as the small text around the chart. A canvas doesn't know rem. */
+const fontSize = () => 0.75 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+
 function chartOptions(interval: Interval) {
   // Days and weeks begin at midnight UTC. Everything shorter is shown in local time.
   const wholeDays = interval === '1d' || interval === '1w'
@@ -114,7 +122,7 @@ function chartOptions(interval: Interval) {
   return {
     autoSize: true,
     // ChartPanel names TradingView below the chart, where everyone can read it.
-    layout: { background: { color: 'transparent' }, textColor: MUTED, attributionLogo: false },
+    layout: { background: { color: 'transparent' }, textColor: MUTED, attributionLogo: false, fontSize: fontSize() },
     grid: { vertLines: { color: LINE }, horzLines: { color: LINE } },
     rightPriceScale: { borderColor: LINE },
     timeScale: {

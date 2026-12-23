@@ -1,21 +1,46 @@
+import { useEffect, useRef, useState } from 'react'
 import { ErrorMessage } from '../../components/form'
 import { sumDecimals } from '../../lib/decimal'
 import { formatDecimal } from '../../lib/format'
 import { useBook, useTrades, type Market } from './api'
 
 const ROWS = 9
+/** The title row and the row with the last price, and then one row, all in rem. */
+const FIXED = 3.25
+const ROW = 1.5
+
+/** How many rows of each side fit. Below a wide screen, the book is as tall as its rows instead. */
+function useRows() {
+  const box = useRef<HTMLDivElement>(null)
+  const [rows, setRows] = useState(ROWS)
+  useEffect(() => {
+    const element = box.current
+    if (!element || !('ResizeObserver' in window)) return
+    const wide = window.matchMedia('(width >= 80rem)')
+    const observer = new ResizeObserver(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      setRows(wide.matches ? Math.max(1, Math.floor((element.clientHeight / rem - FIXED) / ROW / 2)) : ROWS)
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+  return { box, rows }
+}
 
 /** Adds up the quantities from the best price to each level. */
-function withSums(levels: [price: string, quantity: string][]) {
-  const shown = levels.slice(0, ROWS)
+function withSums(levels: [price: string, quantity: string][], rows: number) {
+  const shown = levels.slice(0, rows)
   return shown.map(([price, quantity], i) => ({ price, quantity, sum: sumDecimals(shown.slice(0, i + 1).map(([, q]) => q)) }))
 }
 
 export function OrderBook({ market, onPick }: { market: Market; onPick: (price: string) => void }) {
   const book = useBook(market.symbol)
+  const { box, rows: count } = useRows()
   const [lastTrade] = useTrades(market.symbol)
-  const asks = withSums(book.data?.asks ?? [])
-  const bids = withSums(book.data?.bids ?? [])
+  const asks = withSums(book.data?.asks ?? [], count)
+  const bids = withSums(book.data?.bids ?? [], count)
   const [sell, buy] = [Number(asks.at(-1)?.sum ?? 0), Number(bids.at(-1)?.sum ?? 0)]
   const coin = market.symbol.replace('USDT-PERP', '')
   const price = (value: string) => formatDecimal(value, market.price_decimals)
@@ -50,7 +75,7 @@ export function OrderBook({ market, onPick }: { market: Market; onPick: (price: 
     <section aria-label="Order book" className="flex flex-col rounded bg-panel px-4 py-2 text-xs">
       <h2 className="mb-1 text-sm font-semibold">Order book</h2>
       <ErrorMessage error={book.error?.message} />
-      <div className="relative xl:h-0 xl:grow xl:overflow-y-auto xl:[scrollbar-width:thin]">
+      <div ref={box} className="relative xl:h-0 xl:grow xl:overflow-y-auto xl:[scrollbar-width:thin]">
       <table className="w-full tabular-nums">
         <thead className="text-muted">
           <tr>

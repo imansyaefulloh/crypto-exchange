@@ -90,7 +90,7 @@ function Form({ market, prices, onPrices, onPlaced }: Props) {
         </div>
       </div>
 
-      <div className="space-y-3 px-4 pt-3 pb-4 xl:py-2">
+      <div className="space-y-3 px-4 pt-3 pb-4 xl:py-2 roomy:py-3">
         <fieldset className="grid grid-cols-2 gap-1 rounded bg-surface p-1 text-center font-semibold sm:hidden">
           <legend className="sr-only">Side</legend>
           {(['buy', 'sell'] as const).map((s) => (

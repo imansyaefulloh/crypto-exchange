@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { findBarriers } from './audit'
 import { newTrader, orderSide } from './helpers'
 
 test('on a desktop, the trade page fills the screen, and the chart gets 65% of it', async ({ browser }) => {
   const page = await newTrader(browser, '1000')
-  for (const size of [{ width: 1911, height: 960 }, { width: 2560, height: 1300 }]) {
+  for (const size of [{ width: 1911, height: 960 }, { width: 2560, height: 1300 }, { width: 3840, height: 2000 }]) {
     await page.setViewportSize(size)
     await page.goto('/trade/BTCUSDT-PERP')
     await expect(page.getByText('You have no open positions.')).toBeVisible()
@@ -20,6 +21,17 @@ test('on a desktop, the trade page fills the screen, and the chart gets 65% of i
         expect(gap, `gap below ${panel.toString()}`).toBeGreaterThanOrEqual(0)
         expect(gap, `gap below ${panel.toString()}`).toBeLessThanOrEqual(8)
       }
+    }).toPass({ timeout: 5_000 })
+
+    // On a larger screen, the text grows, and the book uses its whole height.
+    const text = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))
+    expect(Math.round(text)).toBe({ 1911: 16, 2560: 18, 3840: 22 }[size.width])
+    const book = page.getByRole('region', { name: 'Order book' })
+    await expect(async () => {
+      const last = await book.getByRole('rowgroup', { name: 'Buy orders' }).boundingBox()
+      const end = await book.getByText(/^Buy \d/).boundingBox()
+      expect((end?.y ?? 0) - (last ? last.y + last.height : 0)).toBeLessThan(size.height * 0.05)
+      expect(last && end && last.y + last.height <= end.y).toBe(true)
     }).toPass({ timeout: 5_000 })
 
     const height = async (name: string) => (await page.getByRole('region', { name }).boundingBox())?.height ?? 0
@@ -67,4 +79,29 @@ test('hiding the account gives its room to the positions', async ({ browser }) =
   await page.getByRole('button', { name: 'Show the account' }).click()
   await expect(account.getByText('Total value')).toBeVisible()
   expect(await width(lists)).toBe(before)
+})
+
+test('the timeframe popup opens at its arrow and stays on the screen', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage()
+  for (const width of [1911, 375]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/trade/BTCUSDT-PERP')
+    const arrow = page.getByRole('button', { name: 'More timeframes' })
+    await arrow.click()
+    const popup = page.getByRole('dialog', { name: 'Timeframes' })
+    const [a, p] = [await arrow.boundingBox(), await popup.boundingBox()]
+    if (!a || !p) throw new Error('nothing to measure')
+    expect(Math.abs(p.y - a.y - a.height)).toBeLessThan(10)
+    expect(p.x).toBeGreaterThanOrEqual(0)
+    expect(p.x + p.width).toBeLessThanOrEqual(width)
+    expect(p.x).toBeLessThanOrEqual(a.x + 1) // The browser rounds one of them.
+    expect(p.x + p.width).toBeGreaterThan(a.x)
+    await popup.getByRole('button', { name: 'Edit' }).click()
+    expect(await findBarriers(page)).toEqual([])
+    await popup.getByRole('button', { name: 'Pin 2H' }).click()
+    await popup.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: '2H' }).click()
+    await expect(page.getByRole('img', { name: /2h candles. The last price/ })).toBeVisible()
+    await page.evaluate(() => { localStorage.clear() })
+  }
 })

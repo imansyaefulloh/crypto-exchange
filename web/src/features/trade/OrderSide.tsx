@@ -123,7 +123,7 @@ export function OrderSide({ side, market, type, reduceOnly, leverage, price, onP
   )
 
   return (
-    <div role="group" aria-label={side === 'buy' ? 'Buy order' : 'Sell order'} className="space-y-2 xl:space-y-1.5">
+    <div role="group" aria-label={side === 'buy' ? 'Buy order' : 'Sell order'} className="space-y-2 xl:space-y-1.5 roomy:space-y-2">
       {type === 'limit' && (
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">
@@ -206,13 +206,13 @@ export function OrderSide({ side, market, type, reduceOnly, leverage, price, onP
       <button
         type="button"
         disabled={isPending || !ready || wrongSide}
-        className={`w-full rounded-md px-4 py-2.5 font-semibold text-black xl:py-1.5 disabled:cursor-not-allowed disabled:opacity-60 ${side === 'buy' ? 'bg-buy' : 'bg-sell'}`}
+        className={`w-full rounded-md px-4 py-2.5 font-semibold text-black xl:py-1.5 roomy:py-2 disabled:cursor-not-allowed disabled:opacity-60 ${side === 'buy' ? 'bg-buy' : 'bg-sell'}`}
         onClick={submit}
       >
         {label}
       </button>
       <div role="group" aria-label={`Cost of ${label}`} className="text-xs">
-        <dl className="grid gap-1 xl:grid-cols-[auto_auto] xl:justify-between xl:gap-x-3">
+        <dl className="grid gap-1 roomy:gap-y-1.5 xl:grid-cols-[auto_auto] xl:justify-between xl:gap-x-3">
           {/* Together with an open position, the liquidation price depends on both. */}
           <Row label="Liq. price">
             {!ready || reduceOnly || position ? '–' : liquidation === 0n ? 'None' : priceText(liquidation)}
