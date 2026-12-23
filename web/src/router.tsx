@@ -58,7 +58,8 @@ function Layout() {
       </p>
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2 text-sm">
         <div className="flex items-center gap-6">
-          <Link to="/" className="text-base font-semibold">
+          <Link to="/" className="flex items-center gap-2 text-base font-semibold">
+            <Logo />
             Crypto Exchange Simulation
           </Link>
           <Link to="/trade">Trade</Link>
@@ -74,15 +75,24 @@ function Layout() {
   )
 }
 
+/** Two candles, as in a price chart. */
+function Logo() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 shrink-0 fill-accent">
+      <path d="M5 4h2v3h2v8H7v3H5v-3H3V7h2zM13 1h2v3h2v8h-2v3h-2v-3h-2V4h2z" />
+    </svg>
+  )
+}
+
 function Navigation() {
   const { data: user, isPending } = useSession()
   const logout = useLogout()
   if (isPending) return null
   if (!user) {
     return (
-      <nav aria-label="Your account" className="flex gap-4">
+      <nav aria-label="Your account" className="flex items-center gap-4">
         <Link to="/login">Log in</Link>
-        <Link to="/register" className="text-accent">
+        <Link to="/register" className="rounded bg-accent px-3 py-1 font-medium text-black">
           Create account
         </Link>
       </nav>
