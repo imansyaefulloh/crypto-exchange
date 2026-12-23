@@ -83,3 +83,63 @@ test('everything can be unpinned, and broken memories are ignored', async () => 
   await userEvent.click(popup().getByRole('button', { name: 'Save' }))
   expect(bar()).toEqual(['1m'])
 })
+
+const addCustom = async (count: string, type?: string) => {
+  await open()
+  await userEvent.click(popup().getByRole('button', { name: 'Add a custom interval' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Add custom interval' }))
+  if (type) await userEvent.selectOptions(dialog.getByLabelText('Type'), type)
+  await userEvent.type(dialog.getByLabelText('Interval'), count)
+  return dialog
+}
+
+test('a custom interval is shown at once, and can be pinned', async () => {
+  const { unmount } = show()
+  const dialog = await addCustom('7')
+  await userEvent.click(dialog.getByRole('button', { name: 'Add' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(await screen.findByText('chart of 7m')).toBeInTheDocument()
+  await open()
+  expect(names('Custom intervals')).toEqual(['7m', '+'])
+  await userEvent.click(popup().getByRole('button', { name: 'Edit' }))
+  await userEvent.click(popup().getByRole('button', { name: 'Pin 7m' }))
+  await userEvent.click(popup().getByRole('button', { name: 'Save' }))
+  expect(bar().slice(0, 4)).toEqual(['1m', '5m', '7m', '15m'])
+  unmount()
+  show()
+  expect(await screen.findByText('chart of 7m')).toBeInTheDocument()
+  expect(bar().slice(0, 4)).toEqual(['1m', '5m', '7m', '15m'])
+})
+
+test('a custom interval can be deleted, also when it is pinned', async () => {
+  localStorage.setItem('customTimeframes', '7m,1M,5m,9y')
+  localStorage.setItem('timeframes', '1m,7m')
+  show()
+  await open()
+  expect(names('Pinned')).toEqual(['1m', '7m'])
+  expect(names('Custom intervals')).toEqual(['1M', '+'])
+  await userEvent.click(popup().getByRole('button', { name: 'Delete custom intervals' }))
+  expect(popup().queryByRole('button', { name: 'Delete 1m' })).not.toBeInTheDocument()
+  await userEvent.click(popup().getByRole('button', { name: 'Delete 7m' }))
+  expect(names('Pinned')).toEqual(['1m'])
+  await userEvent.click(popup().getByRole('button', { name: 'Delete 1M' }))
+  expect(names('Custom intervals')).toEqual(['+'])
+  expect(popup().getByRole('button', { name: 'Add a custom interval' })).toHaveFocus()
+  expect(popup().queryByRole('button', { name: 'Delete custom intervals' })).not.toBeInTheDocument()
+  expect(localStorage.getItem('timeframes')).toBe('1m')
+})
+
+test.each([
+  ['60', undefined, 'Choose a whole number from 1 to 59.'],
+  ['0', 'Hours', 'Choose a whole number from 1 to 23.'],
+  ['1.5', 'Months', 'Choose a whole number from 1 to 12.'],
+  ['5', undefined, 'You already have 5m. Choose another one.'],
+  ['7', 'Days', 'You already have 1W. Choose another one.'],
+])('%s %s is refused', async (count, type, problem) => {
+  show()
+  const dialog = await addCustom(count, type)
+  expect(dialog.getByText(problem)).toBeInTheDocument()
+  expect(dialog.getByRole('button', { name: 'Add' })).toBeDisabled()
+  await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'More timeframes' })).toBeInTheDocument()
+})

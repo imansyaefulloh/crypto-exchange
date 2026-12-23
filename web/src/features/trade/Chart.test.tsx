@@ -96,6 +96,18 @@ test('another interval or market never shows the old candles', async () => {
   expect(drawn.calls.every(([, data]) => Array.isArray(data) && data.length === 0)).toBe(true)
 })
 
+test('a custom interval follows the live candles it is made of', async () => {
+  localStorage.setItem('timeframe', '2m')
+  fakeApi({ ...api, [history('BTC', '2m')]: [200, [{ ...candle(0, '2', '2'), time: '2026-01-02T12:00:00Z' }]] })
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.calls.at(-1)).toEqual(['set', [bar(0, 2)]]) })
+  drawn.calls = []
+  receive('candles:BTC:1m', candle(2, '4', '1'))
+  await waitFor(() => { expect(drawn.calls).toEqual([['update', bar(2, 4)]]) })
+  receive('candles:BTC:1m', candle(3, '5', '1'))
+  await waitFor(() => { expect(drawn.calls).toEqual([['update', bar(2, 4)], ['update', bar(2, 5)]]) })
+})
+
 test('a live candle can arrive before the history', async () => {
   let answer: (() => void) | undefined
   fakeApi(api)

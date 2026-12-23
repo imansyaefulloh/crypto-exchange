@@ -3,9 +3,7 @@ import { useMemo } from 'react'
 import { sumDecimals } from '../../lib/decimal'
 import { request } from '../../lib/api'
 import { useChannel } from '../../lib/liveContext'
-
-export const INTERVALS = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '1w'] as const
-export type Interval = (typeof INTERVALS)[number]
+import { baseOf, joinCandles, type Interval } from './intervals'
 
 export interface Candle {
   /** When the candle starts, in UTC. */
@@ -76,14 +74,32 @@ export function useDay(symbol: string): DaySummary {
   return useMemo(() => summarizeDay(candles), [candles])
 }
 
+/** The newest candle of a custom interval is joined from live shorter ones. */
 export function useCandles(symbol: string, interval: Interval) {
+  const base = baseOf(interval)
+  const shorter = useSavedCandles(symbol, base)
+  // Without a custom interval, this is the same request, and it's sent only once.
+  const history = useQuery(historyOf(symbol, interval))
+  const candles = useMemo(() => {
+    if (base === interval) return shorter.candles
+    if (!history.data) return []
+    // The oldest joined candle may lack its beginning. If the history doesn't have it, leave it out.
+    const oldest = history.data[0]?.time ?? ''
+    return mergeCandles(history.data, joinCandles(shorter.candles, interval).filter((c) => c.time >= oldest))
+  }, [base, interval, shorter.candles, history.data])
+  return { candles, isSuccess: history.isSuccess, error: history.error }
+}
+
+const historyOf = (symbol: string, interval: Interval) => ({
+  queryKey: ['candles', symbol, interval],
+  queryFn: ({ signal }: { signal: AbortSignal }) => request<Candle[]>(`/markets/${symbol}/candles?interval=${interval}`, { signal }),
+})
+
+function useSavedCandles(symbol: string, interval: Interval) {
   const queryClient = useQueryClient()
-  const historyKey = ['candles', symbol, interval]
+  const { queryKey: historyKey } = historyOf(symbol, interval)
   const liveKey = ['candles', 'live', symbol, interval]
-  const history = useQuery({
-    queryKey: historyKey,
-    queryFn: ({ signal }) => request<Candle[]>(`/markets/${symbol}/candles?interval=${interval}`, { signal }),
-  })
+  const history = useQuery(historyOf(symbol, interval))
   const live = useQuery<Candle[]>({ queryKey: liveKey, queryFn: skipToken }).data
 
   useChannel(`candles:${symbol}:${interval}`, (data) => {
@@ -97,5 +113,5 @@ export function useCandles(symbol: string, interval: Interval) {
   })
 
   const candles = useMemo(() => mergeCandles(history.data ?? [], live ?? []), [history.data, live])
-  return { candles, isSuccess: history.isSuccess, error: history.error }
+  return { candles }
 }

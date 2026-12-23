@@ -11,7 +11,8 @@ import { useEffect, useRef } from 'react'
 import { ErrorMessage } from '../../components/form'
 import { formatDecimal } from '../../lib/format'
 import type { Market } from './api'
-import { useCandles, type Candle, type Interval } from './candles'
+import { useCandles, type Candle } from './candles'
+import type { Interval } from './intervals'
 
 // The same colors as in index.css. A canvas can't read them from there.
 const BUY = '#2ebd85'
@@ -84,11 +85,14 @@ export default function Chart({ market, interval }: { market: Market; interval: 
   )
 }
 
+/** Joined candles are new objects every time. Every trade adds volume, so it tells whether one has changed. */
+const isSame = (a?: Candle, b?: Candle) => a === b || (a?.time === b?.time && a?.volume === b?.volume)
+
 /** Usually only the last candle has changed, and drawing just that is cheap. */
 function draw(drawing: Drawing, candles: Candle[]) {
   const { drawn, prices, volumes } = drawing
   let same = 0
-  while (same < drawn.length && drawn[same] === candles[same]) same++
+  while (same < drawn.length && isSame(drawn[same], candles[same])) same++
   const last = drawn.length - 1
   // Older candles can still arrive. Then the last one has moved.
   if (last >= 0 && same >= last && candles[last]?.time === drawn[last]?.time) {
@@ -113,8 +117,8 @@ const volumeBar = (c: Candle) => ({ time: seconds(c), value: Number(c.volume), c
 const fontSize = () => 0.75 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
 
 function chartOptions(interval: Interval) {
-  // Days and weeks begin at midnight UTC. Everything shorter is shown in local time.
-  const wholeDays = interval === '1d' || interval === '1w'
+  // Days, weeks, and months begin at midnight UTC. Everything shorter is shown in local time.
+  const wholeDays = /[dwM]$/.test(interval)
   const timeZone = wholeDays ? 'UTC' : undefined
   const show = (time: unknown, options: Intl.DateTimeFormatOptions) => new Date(Number(time) * 1000).toLocaleString(undefined, { ...options, timeZone })
   const day = { day: 'numeric', month: 'short' } as const

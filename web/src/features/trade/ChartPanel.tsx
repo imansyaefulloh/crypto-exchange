@@ -2,14 +2,14 @@ import { lazy, Suspense } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { useStored } from '../../lib/useStored'
 import type { Market } from './api'
-import { INTERVALS, type Interval } from './candles'
+import { isInterval, type Interval } from './intervals'
 import { Timeframes } from './Timeframes'
 
 // The chart library is large. Loading it later lets the rest appear sooner.
 const Chart = lazy(() => import('./Chart'))
 
 export function ChartPanel({ market }: { market: Market }) {
-  const [interval, setInterval] = useStored<Interval>('timeframe', (text) => INTERVALS.find((i) => i === text) ?? '1m', String)
+  const [interval, setInterval] = useStored<Interval>('timeframe', (text) => (text && isInterval(text) ? text : '1m'), String)
   return (
     <section aria-label="Chart" className="flex min-w-0 flex-col rounded bg-panel">
       <Timeframes value={interval} onChange={setInterval} />
