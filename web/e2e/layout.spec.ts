@@ -41,3 +41,30 @@ test('on a desktop, the trade page fills the screen, and the chart gets 65% of i
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBe(768)
   await expect(orderSide(page, 'Buy').getByText('Max', { exact: true })).toBeInViewport({ ratio: 1 })
 })
+
+test('hiding the account gives its room to the positions', async ({ browser }) => {
+  const page = await newTrader(browser, '1000')
+  await page.setViewportSize({ width: 1911, height: 960 })
+  await page.goto('/trade/BTCUSDT-PERP')
+  const account = page.getByRole('region', { name: 'Account', exact: true })
+  const lists = page.getByRole('tablist', { name: 'Your trading' })
+  const width = async (of: typeof account) => (await of.boundingBox())?.width ?? 0
+  await expect(account.getByText('Total value')).toBeVisible()
+  const before = await width(lists)
+
+  await page.getByRole('button', { name: 'Hide the account' }).click()
+  await expect(account.getByText('Total value')).toBeHidden()
+  expect(await width(account)).toBeLessThan(40)
+  expect(await width(lists)).toBeGreaterThan(before + 150)
+
+  // A phone shows the sections below each other, so nothing is hidden there.
+  await page.setViewportSize({ width: 375, height: 800 })
+  await expect(account.getByText('Total value')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show the account' })).toBeHidden()
+
+  await page.setViewportSize({ width: 1911, height: 960 })
+  await page.reload()
+  await page.getByRole('button', { name: 'Show the account' }).click()
+  await expect(account.getByText('Total value')).toBeVisible()
+  expect(await width(lists)).toBe(before)
+})

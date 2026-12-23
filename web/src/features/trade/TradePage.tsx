@@ -4,6 +4,7 @@ import { ErrorMessage, FormPage } from '../../components/form'
 import { PageTitle } from '../../components/PageTitle'
 import { Tabs } from '../../components/Tabs'
 import { formatDecimal } from '../../lib/format'
+import { useStoredFlag } from '../../lib/useStoredFlag'
 import { useSession } from '../auth/useSession'
 import { Fills, Funding, Orders } from '../history/HistoryPage'
 import { useBalance } from '../wallet/api'
@@ -58,6 +59,7 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
   const stale = useIsStale()
   const session = useSession()
   const day = useDay(market.symbol)
+  const [accountHidden, setAccountHidden] = useStoredFlag('account-hidden')
   const [prices, setPrices] = useState(() => {
     const now = market.last_price ?? market.mark_price
     return { buy: now, sell: now }
@@ -82,7 +84,7 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
           the height, unless the window is too low for the order form. The 8.3rem
           are everything above the grid, and the gaps. */}
       <div
-        className={`grid grow gap-1 md:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_17rem_18rem] ${session.data ? 'xl:grid-rows-[minmax(22rem,1fr)_max(17rem,calc((100dvh-8.3rem)*0.35))]' : 'xl:grid-rows-[minmax(22rem,1fr)_auto]'}`}
+        className={`grid grow gap-1 md:grid-cols-2 ${accountHidden ? 'xl:grid-cols-[1.75rem_minmax(0,1fr)_17rem_18rem]' : 'xl:grid-cols-[14rem_minmax(0,1fr)_17rem_18rem]'} ${session.data ? 'xl:grid-rows-[minmax(22rem,1fr)_max(17rem,calc((100dvh-8.3rem)*0.35))]' : 'xl:grid-rows-[minmax(22rem,1fr)_auto]'}`}
       >
         <div className="grid min-w-0 md:col-span-2">
           <ChartPanel market={market} />
@@ -99,7 +101,7 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
               <Lists market={market} pending={pending} onPlaced={setPlaced} />
             </div>
             <div className="grid md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
-              <AccountPanel />
+              <AccountPanel hidden={accountHidden} onToggle={() => { setAccountHidden(!accountHidden) }} />
             </div>
           </>
         ) : (

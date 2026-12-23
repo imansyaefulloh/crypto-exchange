@@ -91,6 +91,28 @@ test('the account adds up everything the user has', async () => {
   expect(panel.getByText('-20.50 USDT')).toBeInTheDocument()
 })
 
+test('the account stays hidden after a reload, until the user shows it again', async () => {
+  fakeApi(base)
+  const { unmount } = renderAt('/trade/BTCUSDT-PERP')
+  await userEvent.click(await screen.findByRole('button', { name: 'Hide the account' }))
+  // The same button brings it back, so a keyboard user stays where they are.
+  expect(screen.getByRole('button', { name: 'Show the account' })).toHaveFocus()
+  unmount()
+
+  renderAt('/trade/BTCUSDT-PERP')
+  await userEvent.click(await screen.findByRole('button', { name: 'Show the account' }))
+  expect(screen.getByRole('button', { name: 'Hide the account' })).toBeInTheDocument()
+})
+
+test('the account can be hidden when the browser stores nothing', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+  fakeApi(base)
+  renderAt('/trade/BTCUSDT-PERP')
+  await userEvent.click(await screen.findByRole('button', { name: 'Hide the account' }))
+  expect(screen.getByRole('button', { name: 'Show the account' })).toBeInTheDocument()
+})
+
 test('the slider chooses a quantity that the user can pay for', async () => {
   fakeApi(base)
   renderAt('/trade/BTCUSDT-PERP')
