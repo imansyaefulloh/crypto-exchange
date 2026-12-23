@@ -15,13 +15,17 @@ import (
 // quoteEvery is the shortest time between two sets of quotes.
 const quoteEvery = time.Second
 
-// levels are the orders on each side: the distance from the middle as a
-// fraction, and the value in USDT.
-var levels = []struct{ distance, usdt float64 }{
-	{0.0002, 10_000}, {0.0005, 25_000}, {0.0009, 50_000}, {0.0014, 100_000}, {0.0020, 200_000},
-}
-
 const (
+	// The orders on each side are this fraction of the price apart. The nearest
+	// one is nearestLevel of these steps away from the middle, and the last one
+	// farthestLevel, which is 0.2%.
+	levelStep     = 0.0001
+	nearestLevel  = 2
+	farthestLevel = 20
+	// An order that is n steps away has n times this value. Together, one side
+	// offers about 385,000 USDT.
+	usdtPerStep = 1_850
+
 	// With a position of this value, the quotes are moved by maxShift.
 	makerLimitUSDT = 500_000
 	maxShift       = 0.001
@@ -30,7 +34,7 @@ const (
 	minSize = 0.2
 )
 
-// makeQuotes returns five bids and five asks around the index price.
+// makeQuotes returns the bids and asks around the index price.
 //
 // A market maker earns from the distance between both, but doesn't want to bet
 // on the price. When it holds a long position, it lowers all its prices: that
@@ -38,18 +42,19 @@ const (
 func makeQuotes(m Market, index fixed.Price, position fixed.Qty) []*exchangev1.Quote {
 	used := share(position, index, makerLimitUSDT)
 	middle := float64(index) * (1 - used*maxShift)
-	quotes := make([]*exchangev1.Quote, 0, 2*len(levels))
-	for i, level := range levels {
+	quotes := make([]*exchangev1.Quote, 0, 2*(farthestLevel-nearestLevel+1))
+	for step := nearestLevel; step <= farthestLevel; step++ {
 		// Every level is at least one tick further away than the last one.
-		distance := max(middle*level.distance, float64(i+1))
+		distance := max(middle*levelStep*float64(step), float64(step-nearestLevel+1))
+		usdt := float64(usdtPerStep * step)
 		quotes = append(quotes,
 			&exchangev1.Quote{
 				Side: exchangev1.Side_SIDE_BUY, Price: max(1, int64(math.Round(middle-distance))),
-				Qty: lots(m, index, level.usdt*(1-(1-minSize)*max(used, 0))),
+				Qty: lots(m, index, usdt*(1-(1-minSize)*max(used, 0))),
 			},
 			&exchangev1.Quote{
 				Side: exchangev1.Side_SIDE_SELL, Price: int64(math.Round(middle + distance)),
-				Qty: lots(m, index, level.usdt*(1-(1-minSize)*max(-used, 0))),
+				Qty: lots(m, index, usdt*(1-(1-minSize)*max(-used, 0))),
 			})
 	}
 	return quotes

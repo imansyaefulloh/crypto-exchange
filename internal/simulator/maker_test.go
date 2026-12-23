@@ -40,8 +40,15 @@ func TestQuotes_BothSidesAroundTheIndex(t *testing.T) {
 			t.Errorf("bad quantity in %v", q)
 		}
 	}
-	if len(bids) != 5 || len(asks) != 5 {
-		t.Fatalf("%d bids and %d asks at different prices, want 5 and 5", len(bids), len(asks))
+	if len(bids) != 19 || len(asks) != 19 {
+		t.Fatalf("%d bids and %d asks at different prices, want 19 and 19", len(bids), len(asks))
+	}
+	var value int64 // In ticks times lots: a tenth of a USDT, and a thousandth of a coin.
+	for price, qty := range bids {
+		value += price * qty / 10_000
+	}
+	if value < 370_000 || value > 400_000 {
+		t.Errorf("offers to buy for %d USDT, want about 385,000", value)
 	}
 	for price, qty := range bids {
 		if price >= index || price < index*99/100 {

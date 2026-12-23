@@ -298,7 +298,7 @@ The worker checks these every minute and raises an alert on any mismatch.
 ## 6. Market simulation
 
 - **Index price:** a random walk with drift back toward the starting price and changing volatility. It publishes twice per second, uses a seeded generator, and continues from the last price after a restart.
-- **Market maker (the liquidity bot):** quotes 5 levels on each side of the index in both markets, refreshing at most once per second as one replace-quotes command. It shifts its prices to reduce its inventory, but always quotes both sides.
+- **Market maker (the liquidity bot):** quotes 19 levels on each side of the index in both markets, refreshing at most once per second as one replace-quotes command. It shifts its prices to reduce its inventory, but always quotes both sides.
 - **Noise trader:** a second bot that sends a small market order about every 5 seconds per market. Without it, the chart would barely move when no visitors are trading. It leans against its own position to keep it small.
 - **Fair play:** both bots are normal accounts with fake deposits and 1x leverage. They pay fees and follow the same margin and liquidation rules. They skip only the rate limiter, the 100-order limit, and the deposit limits.
 - **Scenarios:** `crash` moves the index down 15% over 60 seconds, `pump` moves it up 15%, and `calm` lowers volatility. Only one runs at a time, and each use is logged with the admin's id.
