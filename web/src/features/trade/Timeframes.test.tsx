@@ -1,0 +1,85 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { ChartPanel } from './ChartPanel'
+import type { Market } from './api'
+
+vi.mock('./Chart', () => ({ default: ({ interval }: { interval: string }) => <p>{`chart of ${interval}`}</p> }))
+
+const show = () => render(<ChartPanel market={{ symbol: 'BTC' } as Market} />)
+const bar = () => within(screen.getByRole('group', { name: 'Timeframe' })).getAllByRole('button').map((b) => b.textContent)
+const popup = () => within(screen.getByRole('dialog', { name: 'Timeframes' }))
+const names = (group: string) => within(popup().getByRole('group', { name: group })).queryAllByRole('button').map((b) => b.textContent)
+const open = () => userEvent.click(screen.getByRole('button', { name: /more timeframes/i }))
+
+test('the arrow opens a popup with the pinned and the other timeframes', async () => {
+  show()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await open()
+  expect(names('Pinned')).toEqual(['1m', '5m', '15m', '1H', '4H', '1D'])
+  expect(names('Available')).toEqual(['3m', '30m', '2H', '6H', '8H', '12H', '1W'])
+})
+
+test('a timeframe that is not pinned appears on the arrow button', async () => {
+  show()
+  await open()
+  await userEvent.click(popup().getByRole('button', { name: '2H' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(await screen.findByText('chart of 2h')).toBeInTheDocument()
+  const arrow = screen.getByRole('button', { name: '2H, more timeframes' })
+  expect(arrow).toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: '5m' }))
+  expect(screen.getByRole('button', { name: 'More timeframes' })).toBeInTheDocument()
+})
+
+test('editing pins and unpins, and only saving changes the bar', async () => {
+  const { unmount } = show()
+  await open()
+  await userEvent.click(popup().getByRole('button', { name: 'Edit' }))
+  await userEvent.click(popup().getByRole('button', { name: 'Unpin 5m' }))
+  // The same button moves to the other group, and a keyboard user moves with it.
+  expect(popup().getByRole('button', { name: 'Pin 5m' })).toHaveFocus()
+  await userEvent.click(popup().getByRole('button', { name: 'Pin 3m' }))
+  expect(names('Pinned')).toEqual(['1m', '3m', '15m', '1H', '4H', '1D'])
+  expect(bar()).toContain('5m')
+  await userEvent.click(popup().getByRole('button', { name: 'Save' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(bar().slice(0, 6)).toEqual(['1m', '3m', '15m', '1H', '4H', '1D'])
+
+  // The browser remembers the bar and the chosen timeframe.
+  await userEvent.click(screen.getByRole('button', { name: '3m' }))
+  unmount()
+  show()
+  expect(await screen.findByText('chart of 3m')).toBeInTheDocument()
+  expect(bar().slice(0, 6)).toEqual(['1m', '3m', '15m', '1H', '4H', '1D'])
+})
+
+test.each([
+  ['Escape', () => userEvent.keyboard('{Escape}')],
+  ['a click outside', () => userEvent.click(document.body)],
+  ['the arrow', open],
+])('%s closes the popup without saving', async (_, close) => {
+  show()
+  await open()
+  await userEvent.click(popup().getByRole('button', { name: 'Edit' }))
+  await userEvent.click(popup().getByRole('button', { name: 'Unpin 1m' }))
+  await close()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(bar()).toContain('1m')
+  await open()
+  expect(names('Pinned')).toContain('1m')
+  expect(popup().getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+})
+
+test('everything can be unpinned, and broken memories are ignored', async () => {
+  localStorage.setItem('timeframe', '7y')
+  localStorage.setItem('timeframes', '7y,1h,,1h')
+  show()
+  expect(await screen.findByText('chart of 1m')).toBeInTheDocument()
+  await open()
+  expect(names('Pinned')).toEqual(['1H'])
+  await userEvent.click(popup().getByRole('button', { name: 'Edit' }))
+  await userEvent.click(popup().getByRole('button', { name: 'Unpin 1H' }))
+  await userEvent.click(popup().getByRole('button', { name: 'Save' }))
+  expect(bar()).toEqual(['1m'])
+})

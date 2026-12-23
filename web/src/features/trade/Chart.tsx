@@ -105,8 +105,9 @@ const priceBar = (c: Candle) => ({ time: seconds(c), open: Number(c.open), high:
 const volumeBar = (c: Candle) => ({ time: seconds(c), value: Number(c.volume), color: Number(c.close) >= Number(c.open) ? `${BUY}66` : `${SELL}66` })
 
 function chartOptions(interval: Interval) {
-  // Days begin at midnight UTC. Everything shorter is shown in local time.
-  const timeZone = interval === '1d' ? 'UTC' : undefined
+  // Days and weeks begin at midnight UTC. Everything shorter is shown in local time.
+  const wholeDays = interval === '1d' || interval === '1w'
+  const timeZone = wholeDays ? 'UTC' : undefined
   const show = (time: unknown, options: Intl.DateTimeFormatOptions) => new Date(Number(time) * 1000).toLocaleString(undefined, { ...options, timeZone })
   const day = { day: 'numeric', month: 'short' } as const
   const clock = { hour: '2-digit', minute: '2-digit' } as const
@@ -119,9 +120,9 @@ function chartOptions(interval: Interval) {
     timeScale: {
       borderColor: LINE,
       rightOffset: 4,
-      timeVisible: interval !== '1d',
+      timeVisible: !wholeDays,
       tickMarkFormatter: (time: unknown, type: TickMarkType) => show(time, type >= TickMarkType.Time ? clock : day),
     },
-    localization: { timeFormatter: (time: unknown) => show(time, interval === '1d' ? day : { ...day, ...clock }) },
+    localization: { timeFormatter: (time: unknown) => show(time, wholeDays ? day : { ...day, ...clock }) },
   }
 }

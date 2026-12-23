@@ -55,7 +55,7 @@ const api = {
   'GET /api/v1/markets/ETH/trades': [200, []] as [number, unknown],
   [history('BTC', '1m')]: [200, [candle(0, '1', '1'), candle(1, '2', '1')]] as [number, unknown],
   [history('BTC', '5m')]: [200, [candle(5, '500', '1')]] as [number, unknown],
-  [history('ETH', '1m')]: [200, []] as [number, unknown],
+  [history('ETH', '5m')]: [200, []] as [number, unknown], // The timeframe stays the same in another market.
 }
 
 function receive(channel: string, data: unknown) {

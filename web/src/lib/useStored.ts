@@ -1,12 +1,12 @@
 import { useState } from 'react'
 
-/** A yes-or-no choice that this browser remembers. */
-export function useStoredFlag(name: string): [boolean, (value: boolean) => void] {
+/** A choice that this browser remembers. The text is null when there is none yet. */
+export function useStored<T>(name: string, parse: (text: string | null) => T, write: (value: T) => string): [T, (value: T) => void] {
   const [value, setValue] = useState(() => {
     try {
-      return localStorage.getItem(name) === 'yes'
+      return parse(localStorage.getItem(name))
     } catch {
-      return false
+      return parse(null)
     }
   })
   return [
@@ -14,10 +14,12 @@ export function useStoredFlag(name: string): [boolean, (value: boolean) => void]
     (next) => {
       setValue(next)
       try {
-        localStorage.setItem(name, next ? 'yes' : 'no')
+        localStorage.setItem(name, write(next))
       } catch {
         // Some browsers forbid it. Then the choice lasts until the page closes.
       }
     },
   ]
 }
+
+export const useStoredFlag = (name: string) => useStored(name, (text) => text === 'yes', (on) => (on ? 'yes' : 'no'))

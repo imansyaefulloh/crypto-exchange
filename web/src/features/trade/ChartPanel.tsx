@@ -1,30 +1,18 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
+import { useStored } from '../../lib/useStored'
 import type { Market } from './api'
 import { INTERVALS, type Interval } from './candles'
+import { Timeframes } from './Timeframes'
 
 // The chart library is large. Loading it later lets the rest appear sooner.
 const Chart = lazy(() => import('./Chart'))
 
 export function ChartPanel({ market }: { market: Market }) {
-  const [interval, setInterval] = useState<Interval>('1m')
+  const [interval, setInterval] = useStored<Interval>('timeframe', (text) => INTERVALS.find((i) => i === text) ?? '1m', String)
   return (
     <section aria-label="Chart" className="flex min-w-0 flex-col rounded bg-panel">
-      <div role="group" aria-label="Candle length" className="flex gap-1 border-b border-line px-3 py-1.5 text-xs">
-        {INTERVALS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={name === interval}
-            onClick={() => {
-              setInterval(name)
-            }}
-            className={`rounded px-2 py-1 ${name === interval ? 'font-semibold text-accent' : 'text-muted'}`}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
+      <Timeframes value={interval} onChange={setInterval} />
       <div className="relative flex-1">
       {/* On a wide screen, the chart is as tall as the book, whatever that needs. */}
       <div className="xl:absolute xl:inset-0">
