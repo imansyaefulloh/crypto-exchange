@@ -1295,7 +1295,7 @@ Put the exchange online. **Needs the owner's approval before each change on the 
 Compare the live system with the targets in spec section 16.
 
 - [ ] **T87 done**
-  - [ ] At 100 orders per second, 99% finish in under 150 ms
+  - [ ] At 100 orders per second, 99% finish in under 150 ms (missed: 1,546 ms, see `docs/results.md`)
   - [ ] Every container stays within its memory limit for 24 hours
   - [ ] Results are recorded, including any missed target
 - **Verify:** `make load` against the VPS with approval, then review 24 hours of dashboards

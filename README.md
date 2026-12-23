@@ -54,6 +54,7 @@ Measured on the development computer, which has 16 threads. A small server will 
 |---|---|
 | How fast is the engine alone? | About 380,000 orders per second on one CPU core |
 | How long does an order take? | At 100 orders per second for 5 minutes, 99% were finished in 5.2 ms, from the request to the live result |
+| And on the small live server? | 99% in 1.5 seconds, half of them in 92 ms. The goal was 150 ms, and [the results](docs/results.md) say why it was missed |
 | What if the engine and the worker are killed under load? | Killed twice each during 9,000 orders: none lost, none repeated |
 | Is the money always right? | Four checks hold after each of 1,000,000 random commands, with 13,423 liquidations |
 | How well is it tested? | 98% of the engine is covered, and CI fails below 90% |
