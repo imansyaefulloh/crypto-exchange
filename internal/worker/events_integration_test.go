@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -153,6 +154,65 @@ func TestSave_AFailureHalfwaySavesNothing(t *testing.T) {
 	}
 }
 
+// roundTrips counts how often a query waits for the database. A batch of
+// statements isn't counted, because pgx reports it separately.
+type roundTrips struct{ atomic.Int64 }
+
+func (r *roundTrips) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	r.Add(1)
+	return ctx
+}
+func (r *roundTrips) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestSave_ManyRecordsNeedNoMoreRoundTripsThanOne(t *testing.T) {
+	t.Parallel()
+	pool, waits := testkit.Postgres(t), &roundTrips{}
+	user, _ := depositRow(t, pool)
+	config := pool.Config()
+	config.ConnConfig.Tracer = waits
+	counted, err := pgxpool.NewWithConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer counted.Close()
+	s, e := newSaver(counted, "", platform.Topics{}), engine.New(markets.Default())
+	deposits := func(from, to int64) (records []*kgo.Record) {
+		for offset := from; offset < to; offset++ {
+			records = append(records, eventRecord(t, offset, e.Apply(depositCommand(user, uuid.New(), 500), offset, 1000)))
+		}
+		return records
+	}
+
+	if err := s.save(t.Context(), deposits(0, 1)); err != nil {
+		t.Fatal(err)
+	}
+	one := waits.Swap(0)
+	if err := s.save(t.Context(), deposits(1, 31)); err != nil {
+		t.Fatal(err)
+	}
+
+	if many := waits.Load(); many > one {
+		t.Errorf("30 records needed %d round trips, and one record %d", many, one)
+	}
+	if b, err := db.New(pool).LedgerBalance(t.Context(), "user:"+user.String()+":wallet"); err != nil || b != 31*500 {
+		t.Errorf("balance = %d, %v; want %d", b, err, 31*500)
+	}
+}
+
+func TestSave_SaysWhichCommandFailed(t *testing.T) {
+	t.Parallel()
+	pool := testkit.Postgres(t)
+	zero := &exchangev1.MoneyMoved{Reason: "bug", Entries: []*exchangev1.LedgerEntry{{Account: "a"}}}
+	err := newSaver(pool, "", platform.Topics{}).save(t.Context(), []*kgo.Record{
+		eventRecord(t, 0, &exchangev1.Events{CommandOffset: 0}),
+		eventRecord(t, 1, &exchangev1.Events{CommandOffset: 1, Events: []*exchangev1.Event{{Kind: &exchangev1.Event_MoneyMoved{MoneyMoved: zero}}}}),
+		eventRecord(t, 2, &exchangev1.Events{CommandOffset: 2}),
+	})
+	if err == nil || !strings.Contains(err.Error(), "command 1") {
+		t.Errorf("error = %v, want it to name command 1", err)
+	}
+}
+
 func TestSave_NoticesMissingRecords(t *testing.T) {
 	t.Parallel()
 	pool := testkit.Postgres(t)
@@ -243,6 +303,45 @@ func TestRun_ABadRecordStopsConsumptionUntilARestartCanContinue(t *testing.T) {
 	p, err := db.New(pool).GetEventProgress(t.Context(), consumerName)
 	if err != nil || p.RecordOffset != 0 {
 		t.Errorf("progress = %+v, %v; want it to stop before the bad record", p, err)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("Run() = %v after a normal stop", err)
+	}
+}
+
+func TestRun_SavesRecordsThatArriveCloseTogetherAtOnce(t *testing.T) {
+	t.Parallel()
+	pool := testkit.Postgres(t)
+	broker, topics := testkit.Kafka(t)
+	client, err := platform.NewKafka(broker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- newSaver(pool, broker, topics).Run(ctx) }()
+
+	const n = 60
+	user, _ := depositRow(t, pool)
+	e := engine.New(markets.Default())
+	for offset := range int64(n) {
+		if err := platform.Publish(t.Context(), client, topics.Events, e.Apply(depositCommand(user, uuid.New(), 500), offset, 1000)); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	// Rows from the same database transaction have the same xmin.
+	var rows, transactions int
+	eventually(t, func() bool {
+		if err := pool.QueryRow(t.Context(), "SELECT count(*), count(DISTINCT xmin::text) FROM ledger_transactions").Scan(&rows, &transactions); err != nil {
+			t.Fatal(err)
+		}
+		return rows >= n // The engine adds one of its own when it starts.
+	})
+	if transactions > n/3 {
+		t.Errorf("%d records were saved in %d transactions, want far fewer", n, transactions)
 	}
 	cancel()
 	if err := <-done; err != nil {

@@ -107,6 +107,7 @@ A `202` means "received", not "filled". The UI shows the order as pending until 
 - The engine saves a snapshot, including the last applied offset, to a Docker volume every 60 seconds and on graceful shutdown.
 - On startup it loads the snapshot and replays later commands. It reads the last events record and does not republish results at or below that offset.
 - The worker stores the last applied command offset in the same database transaction as its writes. A repeated record therefore changes nothing.
+- The worker collects records for up to 100 ms and saves them together. Live results don't wait for this, because the API reads them from Kafka.
 - The engine refuses to start, with a clear error, if Kafka no longer holds commands it needs to replay.
 - A release that changes engine logic starts from a graceful-shutdown snapshot, so old commands are never replayed with new rules.
 
