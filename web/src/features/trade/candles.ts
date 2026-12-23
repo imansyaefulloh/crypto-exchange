@@ -35,14 +35,20 @@ export function mergeCandles(history: Candle[], live: Candle[]): Candle[] {
 const DAY_MS = 24 * 3600_000
 
 /** The 24 hours until the newest candle. Before a full day, it's everything so far. */
-export function summarizeDay(candles: Candle[]) {
+export function lastDay(candles: Candle[]): Candle[] {
   const newest = candles.at(-1)
-  if (!newest) return null
-  const day = candles.filter((c) => Date.parse(c.time) > Date.parse(newest.time) - DAY_MS)
+  if (!newest) return []
+  return candles.filter((c) => Date.parse(c.time) > Date.parse(newest.time) - DAY_MS)
+}
+
+export function summarizeDay(candles: Candle[]) {
+  const day = lastDay(candles)
+  const [first] = day
+  if (!first) return null
   const extreme = (pick: (c: Candle) => string, better: (a: number, b: number) => boolean) =>
     day.map(pick).reduce((best, next) => (better(Number(next), Number(best)) ? next : best))
   return {
-    open: (day[0] ?? newest).open,
+    open: first.open,
     high: extreme((c) => c.high, (a, b) => a > b),
     low: extreme((c) => c.low, (a, b) => a < b),
     volume: sumDecimals(day.map((c) => c.volume)),
@@ -50,6 +56,20 @@ export function summarizeDay(candles: Candle[]) {
 }
 
 export type DaySummary = ReturnType<typeof summarizeDay>
+
+/** How far the price moved since the day began. Null when there is no price yet. */
+export function changeOfDay(last: string | null, day: DaySummary) {
+  if (!last || !day) return null
+  const amount = sumDecimals([last, `-${day.open}`])
+  const direction = Math.sign(Number(amount))
+  const plus = direction > 0 ? '+' : ''
+  return {
+    amount,
+    plus,
+    percent: `${plus}${((100 * Number(amount)) / Number(day.open)).toFixed(2)}%`,
+    color: direction > 0 ? 'text-buy' : direction < 0 ? 'text-sell' : '',
+  }
+}
 
 export function useDay(symbol: string): DaySummary {
   const { candles } = useCandles(symbol, '15m')

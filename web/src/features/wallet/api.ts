@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '../../lib/api'
+import { sumDecimals } from '../../lib/decimal'
 
 export type PositionSide = 'long' | 'short'
 
@@ -26,6 +27,12 @@ export interface Balance {
   positions: Position[]
   /** By market, only where the user has used it. */
   leverage: Record<string, number>
+}
+
+/** The profit of all open positions, and everything the user has together with it. */
+export function addUp(balance: Balance) {
+  const profit = sumDecimals(balance.positions.map((p) => p.unrealized_pnl))
+  return { profit, total: sumDecimals([balance.available, balance.in_orders, balance.in_positions, profit]) }
 }
 
 export interface LedgerEntry {

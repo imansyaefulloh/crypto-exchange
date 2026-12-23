@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Pnl } from '../../components/table'
-import { sumDecimals } from '../../lib/decimal'
 import { formatUsdt } from '../../lib/format'
-import { useBalance } from '../wallet/api'
+import { addUp, useBalance } from '../wallet/api'
 
 interface Props {
   /** On a wide screen, only a strip with a button is left. */
@@ -14,8 +13,7 @@ interface Props {
 /** What the user has. Every position has its own margin, so there is no common ratio. */
 export function AccountPanel({ hidden, onToggle }: Props) {
   const { data } = useBalance()
-  const profit = sumDecimals(data?.positions.map((p) => p.unrealized_pnl) ?? [])
-  const total = data && sumDecimals([data.available, data.in_orders, data.in_positions, profit])
+  const sums = data && addUp(data)
   const label = hidden ? 'Show the account' : 'Hide the account'
   return (
     <section aria-label="Account" className={`rounded bg-panel p-4 text-xs ${hidden ? 'xl:px-0.5' : ''}`}>
@@ -34,8 +32,8 @@ export function AccountPanel({ hidden, onToggle }: Props) {
         </button>
       </div>
       <dl className={`space-y-2 ${hidden ? 'xl:hidden' : ''}`}>
-        <Row label="Total value">{total && formatUsdt(total)}</Row>
-        <Row label="Unrealized PnL">{data && <Pnl value={profit}>{formatUsdt(profit)}</Pnl>}</Row>
+        <Row label="Total value">{sums && formatUsdt(sums.total)}</Row>
+        <Row label="Unrealized PnL">{sums && <Pnl value={sums.profit}>{formatUsdt(sums.profit)}</Pnl>}</Row>
         <Row label="Available">{data && formatUsdt(data.available)}</Row>
         <Row label="In orders">{data && formatUsdt(data.in_orders)}</Row>
         <Row label="In positions">{data && formatUsdt(data.in_positions)}</Row>

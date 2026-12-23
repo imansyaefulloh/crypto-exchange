@@ -1,16 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { sumDecimals } from '../../lib/decimal'
 import { formatDecimal } from '../../lib/format'
 import type { Market } from './api'
-import type { DaySummary } from './candles'
+import { changeOfDay, type DaySummary } from './candles'
 import { countdown, percent, whoPays } from './funding'
 import { FundingInfo } from './FundingInfo'
 
 export function MarketHeader({ market, day = null, children }: { market: Market; day?: DaySummary; children?: ReactNode }) {
   const price = (value: string | null | undefined) => (value ? formatDecimal(value, market.price_decimals) : '–')
-  const change = day && market.last_price ? sumDecimals([market.last_price, `-${day.open}`]) : null
-  const color = !change || Number(change) === 0 ? '' : change.startsWith('-') ? 'text-sell' : 'text-buy'
-  const plus = color === 'text-buy' ? '+' : ''
+  const change = changeOfDay(market.last_price, day)
+  const color = change?.color ?? ''
   return (
     <section aria-label="Market prices" className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded bg-panel px-4 py-2 text-xs">
       {children}
@@ -18,10 +16,10 @@ export function MarketHeader({ market, day = null, children }: { market: Market;
         <div>
           <dt className="sr-only">Last price</dt>
           <dd className={`text-xl leading-6 font-semibold tabular-nums ${color}`}>{price(market.last_price)}</dd>
-          {day && change && (
+          {change && (
             <dd className={`tabular-nums ${color}`}>
               <span className="sr-only">Change in 24 hours </span>
-              <span>{`${plus}${price(change)} (${plus}${((100 * Number(change)) / Number(day.open)).toFixed(2)}%)`}</span>
+              <span>{`${change.plus}${price(change.amount)} (${change.percent})`}</span>
             </dd>
           )}
         </div>
