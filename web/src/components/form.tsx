@@ -23,6 +23,21 @@ export function TextField({ label, hint, ...input }: { label: string; hint?: str
   )
 }
 
+/** A number field for narrow places, with its label inside the frame. */
+export function InlineField({ label, ...input }: { label: string } & ComponentProps<'input'>) {
+  return (
+    <label className="flex items-center rounded border border-transparent bg-line px-3 focus-within:border-accent">
+      <span className="shrink-0 text-muted">{label}</span>
+      <input
+        inputMode="decimal"
+        autoComplete="off"
+        {...input}
+        className="w-full min-w-0 bg-transparent py-2 pl-3 text-right font-medium tabular-nums"
+      />
+    </label>
+  )
+}
+
 export function Button({ busy = false, className = '', ...button }: { busy?: boolean } & ComponentProps<'button'>) {
   return (
     <button

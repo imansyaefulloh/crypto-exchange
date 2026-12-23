@@ -9,8 +9,8 @@ export function LeverageControl({ market, leverage }: { market: Market; leverage
   const valid = /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max
 
   return (
-    <details className="rounded-md border border-line px-3 py-2 text-sm">
-      <summary className="cursor-pointer">Leverage {leverage}x</summary>
+    <details className="rounded bg-line px-3 py-1 text-xs open:basis-full open:py-2">
+      <summary className="cursor-pointer leading-6 font-medium">Leverage {leverage}x</summary>
       <form
         noValidate
         className="mt-3 space-y-3"
