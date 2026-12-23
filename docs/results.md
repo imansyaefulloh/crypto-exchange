@@ -24,7 +24,23 @@ All 30,000 orders were accepted and saved. None was lost, repeated, or had wrong
 - **The delays came in bursts.** In a typical 20 seconds, the server answered half of the orders in about 8 ms. In the worst 20 seconds, 1% took more than 2.4 seconds.
 - **The engine isn't the reason.** It needed at most about 3 ms for 99% of its commands. The time is lost before a command reaches it.
 
-Which part causes the bursts isn't known yet. On the development computer with 16 threads, the same test finished 99% in 5.2 ms.
+So the server had no processor time to spare. One in ten orders is traced, and most of the slow ones fall into two bursts:
+
+- **At 03:49:50, for about 15 seconds.** The hosting provider gave up to 19% of the processor time to other customers. Requests queued up, and saving to the database fell 8 seconds behind.
+- **At 03:52:35, for about 5 seconds.** 29 programs were waiting for 2 processors.
+
+### What was improved
+
+The same system was then measured on a development computer, limited to one processor core with two threads. PostgreSQL needed the most time there. With the worker paused at 300 orders per second, a typical answer took 3 ms instead of 23 ms.
+
+The worker saved nearly every order in a transaction of its own, and waited for each of about ten statements. Now it collects records for up to 100 ms and sends their statements together. At 100 orders per second:
+
+| | Before | After |
+|---|---|---|
+| Processor time of all containers, in % of one thread | 109 to 114 | 87 to 97 |
+| Waits for the disk per order | 1.05 | 0.11 |
+
+At 300 orders per second, when the processor is full, this makes no clear difference. The live server doesn't have the change yet, so whether it now reaches the target isn't known.
 
 An admin started a pump during the test, and the price rose by 15%. The worst burst came before that, but the test should be repeated without one.
 
