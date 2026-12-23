@@ -22,3 +22,14 @@ export function affordable(money: bigint, price: bigint, leverage: number, feeRa
   const fee = parseUnits(feeRate, 6) ?? 0n
   return ((money - 2n) * million * times) / (price * 100n * (million + times * fee))
 }
+
+/** The value of the largest position that the money can open, with its fee. */
+export function largestValue(money: bigint, leverage: number, feeRate: string): bigint {
+  const [million, times] = [1_000_000n, BigInt(leverage)]
+  return (money * million * times) / (million + times * (parseUnits(feeRate, 6) ?? 0n))
+}
+
+/** Roughly how far the price can move against a position before it is liquidated, in percent. */
+export function liquidationDistance(leverage: number, maintenanceRate: string): string {
+  return String(Number((100 / leverage - 100 * Number(maintenanceRate)).toFixed(1)))
+}

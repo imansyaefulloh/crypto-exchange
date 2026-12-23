@@ -23,3 +23,17 @@ summary {
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-accent;
 }
+
+/* The line and the diamonds are drawn by Slider.tsx. Only the handle is real. */
+.slider {
+  @apply relative h-6 w-full cursor-pointer appearance-none bg-transparent disabled:cursor-not-allowed;
+}
+.slider::-webkit-slider-thumb {
+  @apply size-4 appearance-none border-2 border-slate-100 bg-panel;
+  transform: rotate(45deg) scale(0.8);
+}
+.slider::-moz-range-thumb {
+  @apply size-4 rounded-none border-2 border-slate-100 bg-panel;
+  box-sizing: border-box;
+  transform: rotate(45deg) scale(0.8);
+}

@@ -61,6 +61,16 @@ test('every page is accessible, on a desktop and on a phone', async ({ browser }
   const forTraders = ['/trade/ETHUSDT-PERP', '/wallet', '/account', ...lists]
   await check(trader, [...forTraders, '/trade/BTCUSDT-PERP'])
 
+  // Popups are checked too, and the keyboard can open, use, and leave them.
+  const leverage = trader.getByRole('button', { name: /^Leverage/ })
+  await tabTo(trader, leverage)
+  await trader.keyboard.press('Enter')
+  await expect(trader.getByRole('slider', { name: 'Leverage' })).toBeFocused()
+  problems.push(...(await findBarriers(trader)).map((p) => `leverage popup: ${p}`))
+  await trader.keyboard.press('Escape')
+  await expect(trader.getByRole('dialog')).toHaveCount(0)
+  await expect(leverage).toBeFocused()
+
   expect(problems).toEqual([])
   expect(titles.size, 'every page has its own title').toBe(forVisitors.length + forTraders.length)
 })

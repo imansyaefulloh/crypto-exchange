@@ -77,10 +77,11 @@ export async function newAdmin(browser: Browser): Promise<Page> {
 }
 
 export async function changeLeverage(page: Page, leverage: string) {
-  await page.getByText(/^Leverage \d+x$/).click()
-  await page.getByLabel('New leverage').fill(leverage)
-  await page.getByRole('button', { name: 'Change leverage' }).click()
-  await expect(page.getByText(`Leverage ${leverage}x`)).toBeVisible()
+  await page.getByRole('button', { name: /^Leverage \d+x$/ }).click()
+  await page.getByRole('slider', { name: 'Leverage' }).fill(leverage)
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: `Leverage ${leverage}x` })).toBeVisible()
 }
 
 /** Reads from the API with the login of the page. */

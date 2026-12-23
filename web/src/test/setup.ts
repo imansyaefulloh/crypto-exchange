@@ -9,3 +9,11 @@ beforeEach(() => {
 })
 
 afterEach(cleanup)
+
+// jsdom has no popups yet. This is enough to find out whether one is open.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+}

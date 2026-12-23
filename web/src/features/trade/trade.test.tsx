@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { fakeApi, renderAt } from '../../test/render'
@@ -131,7 +131,7 @@ test('a market order shows its worst cost and what happened', async () => {
   await userEvent.type(screen.getByLabelText('Quantity in BTC'), '0.1')
 
   // 0.1 BTC at 60,600 with 20x leverage.
-  expect(await screen.findByText('Leverage 20x')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Leverage 20x' })).toBeInTheDocument()
   expect(screen.getByLabelText('Cost of Buy / Long')).toHaveTextContent('Margin303.00 USDT')
   expect(screen.queryByLabelText('Price in USDT')).not.toBeInTheDocument()
 
@@ -157,19 +157,68 @@ test('close sends a reduce-only market order for the whole position', async () =
   expect(await screen.findByText('Your order was filled.')).toBeInTheDocument()
 })
 
-test('leverage can be changed, and a refusal says what to do', async () => {
+const LEVERAGE = 'PUT /api/v1/markets/BTCUSDT-PERP/leverage'
+
+test('leverage is chosen with a slider in a popup, and a refusal says what to do', async () => {
   const calls = fakeApi({
     ...base,
-    'PUT /api/v1/markets/BTCUSDT-PERP/leverage': [409, { error: { code: 'leverage_in_use', message: 'Close your position first.', trace_id: 'x' } }],
+    [LEVERAGE]: [[409, { error: { code: 'leverage_in_use', message: 'Close your position first.', trace_id: 'x' } }], [202, { status: 'pending' }]],
   })
   renderAt('/trade/BTCUSDT-PERP')
-  await userEvent.click(await screen.findByText('Leverage 10x'))
-  await userEvent.type(screen.getByLabelText('New leverage'), '51')
-  expect(screen.getByRole('button', { name: 'Change leverage' })).toBeDisabled()
-  await userEvent.type(screen.getByLabelText('New leverage'), '{Backspace}')
-  await userEvent.click(screen.getByRole('button', { name: 'Change leverage' }))
-  expect(calls[0]?.body).toEqual({ leverage: 5 })
-  expect(await screen.findByRole('alert')).toHaveTextContent('Close your position first.')
+  await userEvent.click(await screen.findByRole('button', { name: 'Leverage 10x' }))
+  const popup = within(screen.getByRole('dialog', { name: 'Adjust leverage' }))
+  const slider = popup.getByRole('slider', { name: 'Leverage' })
+  expect(slider).toHaveValue('10')
+  expect(slider).toHaveFocus() // The arrow keys work at once.
+  expect(popup.getByRole('button', { name: 'Confirm' })).toBeDisabled() // Nothing has changed yet.
+
+  fireEvent.change(slider, { target: { value: '25' } })
+  expect(popup.getByLabelText('Leverage in x')).toHaveValue('25')
+  // 1,000 USDT at 25x, minus the fee of 0.05% of the position.
+  expect(popup.getByText('24,691.35 USDT')).toBeInTheDocument()
+  // The margin is 4% of the position, and 0.5% must be left.
+  expect(popup.getByText('3.5%')).toBeInTheDocument()
+
+  await userEvent.click(popup.getByRole('button', { name: 'Confirm' }))
+  expect(calls[0]?.body).toEqual({ leverage: 25 })
+  expect(await popup.findByRole('alert')).toHaveTextContent('Close your position first.')
+
+  await userEvent.click(popup.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
+})
+
+test('leverage can also be typed or changed in steps, but never beyond the limits', async () => {
+  const calls = fakeApi(base)
+  renderAt('/trade/BTCUSDT-PERP')
+  await userEvent.click(await screen.findByRole('button', { name: 'Leverage 10x' }))
+  const field = screen.getByLabelText('Leverage in x')
+  const confirm = screen.getByRole('button', { name: 'Confirm' })
+  for (const [text, ok] of [['51', false], ['0', false], ['2.5', false], ['50', true]] as const) {
+    await userEvent.clear(field)
+    expect(confirm).toBeDisabled()
+    await userEvent.type(field, text)
+    expect(confirm.hasAttribute('disabled'), text).toBe(!ok)
+  }
+  expect(screen.getByRole('button', { name: 'More leverage' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Less leverage' }))
+  expect(field).toHaveValue('49')
+
+  // Leaving the popup changes nothing.
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(calls).toHaveLength(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Leverage 10x' }))
+  expect(screen.getByRole('slider', { name: 'Leverage' })).toHaveValue('10')
+})
+
+test('the popup says why leverage cannot change now', async () => {
+  fakeApi({ ...base, [OPEN]: [200, page(order)] })
+  renderAt('/trade/BTCUSDT-PERP')
+  await screen.findByRole('tab', { name: 'Open orders (1)' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Leverage 10x' }))
+  fireEvent.change(screen.getByRole('slider', { name: 'Leverage' }), { target: { value: '20' } })
+  expect(screen.getByText(/Close your position and cancel your orders in BTCUSDT-PERP first/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
 })
 
 async function connected() {
