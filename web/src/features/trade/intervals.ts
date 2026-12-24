@@ -83,5 +83,6 @@ export function joinCandles(shorter: Candle[], interval: Interval): Candle[] {
     low: all.reduce((best, c) => (Number(c.low) < Number(best) ? c.low : best), all[0]?.low ?? ''),
     close: all.at(-1)?.close ?? '',
     volume: sumDecimals(all.map((c) => c.volume)),
+    buy_volume: all.every((c) => c.buy_volume !== undefined) ? sumDecimals(all.map((c) => c.buy_volume ?? '0')) : undefined,
   }))
 }

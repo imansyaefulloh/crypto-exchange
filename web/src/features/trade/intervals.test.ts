@@ -29,3 +29,9 @@ test('joining keeps the first open, the extremes, the last close, and all volume
   ).toEqual([candle('00:00', '5', '10', '2', '3', '0.3'), candle('00:07', '3', '3', '3', '3', '1.0')])
   expect(joinCandles([], '7m')).toEqual([])
 })
+
+test('joining adds up what was bought, unless a part is unknown', () => {
+  const candle = (minute: number, buy_volume?: string): Candle => ({ time: `2026-01-02T12:0${String(minute)}:00Z`, open: '1', high: '1', low: '1', close: '1', volume: '1.000', buy_volume })
+  expect(joinCandles([candle(1, '0.300'), candle(2, '0.400')], '7m')[0]?.buy_volume).toBe('0.700')
+  expect(joinCandles([candle(1, '0.300'), candle(2)], '7m')[0]?.buy_volume).toBeUndefined()
+})

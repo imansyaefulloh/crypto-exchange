@@ -3,6 +3,8 @@ import type { Bar } from './drawings/types'
 
 /** What the chart draws at one place. Most types only need a bar. */
 export interface PriceBar extends Bar {
+  /** The part of the volume that takers bought, if we know it. */
+  bought?: number
   /** Kagi: whether the line begins thick, and the price where that changes. */
   thick?: boolean
   turn?: number
@@ -15,8 +17,8 @@ const MAX_BRICKS = 1000
 const REVERSAL = 3
 
 /** Averages every candle with the one before, so that trends are easier to see. */
-function heikinAshi(candles: Bar[]): Bar[] {
-  const result: Bar[] = []
+function heikinAshi(candles: PriceBar[]): PriceBar[] {
+  const result: PriceBar[] = []
   for (const c of candles) {
     const before = result.at(-1)
     const open = before ? (before.open + before.close) / 2 : (c.open + c.close) / 2
@@ -53,29 +55,33 @@ const between = (open: number, close: number): Prices => ({ open, close, high: M
  * For the types where only the price counts, and not the time. For every
  * closing price, "next" returns new bars, or changes the last one.
  */
-function byPrice(candles: Bar[], length: number, next: (price: number, last: PriceBar | undefined, bars: PriceBar[]) => Prices[]): PriceBar[] {
+function byPrice(candles: PriceBar[], length: number, next: (price: number, last: PriceBar | undefined, bars: PriceBar[]) => Prices[]): PriceBar[] {
   const bars: PriceBar[] = []
   let volume = 0
+  let bought = 0
   for (const c of candles) {
     const added = next(c.close, bars.at(-1), bars)
     // The chart needs a different time for each bar. They all stay within their
     // candle, and a month can be shorter than its usual length.
     const step = (0.9 * length) / Math.max(1, added.length)
-    added.forEach((b, i) => bars.push({ ...b, time: c.time + i * (Math.floor(step) || step), volume: 0 }))
+    added.forEach((b, i) => bars.push({ ...b, time: c.time + i * (Math.floor(step) || step), volume: 0, bought: 0 }))
     volume += c.volume
+    bought += c.bought ?? c.volume / 2
     const last = bars.at(-1)
     if (last) {
       last.volume += volume
+      last.bought = (last.bought ?? 0) + bought
       volume = 0
+      bought = 0
     }
   }
   const [first] = candles
   // The price hasn't moved enough yet. A dash is better than an empty chart.
-  return bars.length > 0 || !first ? bars : [{ ...between(first.close, first.close), time: first.time, volume }]
+  return bars.length > 0 || !first ? bars : [{ ...between(first.close, first.close), time: first.time, volume, bought }]
 }
 
 /** Bricks of the same height. Turning around takes two of them. */
-function renko(candles: Bar[], length: number, box: number) {
+function renko(candles: PriceBar[], length: number, box: number) {
   const start = Math.round((candles[0]?.close ?? 0) / box) * box
   return byPrice(candles, length, (price, last) => {
     const high = last?.high ?? start
@@ -88,7 +94,7 @@ function renko(candles: Bar[], length: number, box: number) {
 }
 
 /** A new line for every new high or low. Turning around must break the last three. */
-function lineBreak(candles: Bar[], length: number) {
+function lineBreak(candles: PriceBar[], length: number) {
   const start = candles[0]?.close ?? 0
   return byPrice(candles, length, (price, last, bars) => {
     if (!last) return price === start ? [] : [between(start, price)]
@@ -100,7 +106,7 @@ function lineBreak(candles: Bar[], length: number) {
 }
 
 /** One line that turns around when the price does. */
-function kagi(candles: Bar[], length: number, reversal: number) {
+function kagi(candles: PriceBar[], length: number, reversal: number) {
   const start = candles[0]?.close ?? 0
   const bars = byPrice(candles, length, (price, last) => {
     if (!last) return Math.abs(price - start) >= reversal ? [between(start, price)] : []
@@ -124,7 +130,7 @@ function kagi(candles: Bar[], length: number, reversal: number) {
 }
 
 /** Columns of X while the price rises, and of O while it falls. Turning around takes three boxes. */
-function pointFigure(candles: Bar[], length: number, box: number) {
+function pointFigure(candles: PriceBar[], length: number, box: number) {
   const start = Math.round((candles[0]?.close ?? 0) / box)
   // From here on, prices are whole numbers of boxes.
   const column = (from: number, to: number): Prices => ({ ...between(clean(from * box), clean(to * box)), box })
@@ -143,7 +149,7 @@ function pointFigure(candles: Bar[], length: number, box: number) {
 }
 
 /** The bars that a chart type draws. "length" is a candle's length in seconds. */
-export function priceBars(type: ChartType, candles: Bar[], length: number, tick: number): PriceBar[] {
+export function priceBars(type: ChartType, candles: PriceBar[], length: number, tick: number): PriceBar[] {
   switch (type) {
     case 'heikinAshi':
       return heikinAshi(candles)

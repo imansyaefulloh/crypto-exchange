@@ -13,6 +13,8 @@ export interface Candle {
   low: string
   close: string
   volume: string
+  /** The part of the volume where the taker was the buyer. */
+  buy_volume?: string
 }
 
 const MAX_LIVE = 1000

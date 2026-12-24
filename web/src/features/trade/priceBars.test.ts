@@ -84,3 +84,14 @@ test('no candles, and a price that never moves', () => {
     expect(priceBars(type, candles(100, 100), 60, 1).at(-1)?.close, type).toBe(100)
   }
 })
+
+test('every type keeps what was bought', () => {
+  const some = candles(100, 125, 135, 90, 95).map((c) => ({ ...c, volume: 4, bought: 3 }))
+  for (const type of Object.keys(CHART_TYPES) as ChartType[]) {
+    const bars = priceBars(type, some, 60, 1)
+    expect(bars.reduce((sum, b) => sum + (b.bought ?? 0), 0) / bars.reduce((sum, b) => sum + b.volume, 0), type).toBeCloseTo(0.75)
+  }
+  // One candle without a move has a bar too. If the buys are unknown, half of the volume is neutral.
+  expect(priceBars('renko', some.slice(0, 1), 60, 1)[0]?.bought).toBe(3)
+  expect(priceBars('renko', candles(100), 60, 1)[0]?.bought).toBe(0.5)
+})
