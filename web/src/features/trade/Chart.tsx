@@ -67,6 +67,7 @@ interface Props extends Pick<Listener, 'onDrawings' | 'onTool'> {
 export default function Chart({ market, interval, type, indicators, onIndicators, indicatorsHidden, trades, onPlaced, settings, onDrawings, onTool }: Props) {
   const { candles, isSuccess, error } = useCandles(market.symbol, interval)
   const box = useRef<HTMLDivElement>(null)
+  const corner = useRef<HTMLDivElement>(null)
   const parts = useRef<Parts | null>(null)
   const listener = useRef({ onDrawings, onTool })
   // The part in sight, for the next chart type.
@@ -191,7 +192,7 @@ export default function Chart({ market, interval, type, indicators, onIndicators
     <div className="relative xl:h-full">
       <div ref={box} role="img" aria-label={`Price chart of ${market.symbol}, ${interval} candles${type === 'candles' ? '' : ` as ${CHART_TYPES[type]}`}. ${summary}`} className="h-[calc(18rem+var(--panes)*5rem)] md:h-[calc(24rem+var(--panes)*6rem)] xl:h-full" style={{ '--panes': panes } as CSSProperties} />
       {shown && !error && (
-        <div className="pointer-events-none absolute top-0 left-0 z-10 pt-2 pl-3">
+        <div ref={corner} className="pointer-events-none absolute top-0 left-0 z-10 pt-2 pl-3">
           <p aria-hidden="true" className="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
             {(['open', 'high', 'low', 'close'] as const).map((name) => (
               <span key={name}>
@@ -211,7 +212,7 @@ export default function Chart({ market, interval, type, indicators, onIndicators
         </div>
       )}
       {trades && surface && last && !error && (
-        <TradesOnChart surface={surface} market={market} bars={bars} at={at} shown={trades} passive={settings.tool !== null} onPlaced={onPlaced} />
+        <TradesOnChart surface={surface} market={market} bars={bars} at={at} shown={trades} corner={corner} passive={settings.tool !== null} onPlaced={onPlaced} />
       )}
       {/* While everything is locked, only the toolbar can unlock it. */}
       {drawing && !settings.locked && (

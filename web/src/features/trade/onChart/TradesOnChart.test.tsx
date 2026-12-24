@@ -9,10 +9,10 @@ import type { PriceBar } from '../priceBars'
 import type { Shown } from './trades'
 import { TradesOnChart, type Surface } from './TradesOnChart'
 
-const drawn = vi.hoisted(() => ({ marks: [] as unknown[] }))
+const drawn = vi.hoisted(() => ({ marks: [] as unknown[], options: undefined as unknown }))
 vi.mock('lightweight-charts', () => ({
   LineStyle: { Solid: 0, Dashed: 2 },
-  createSeriesMarkers: () => ({ setMarkers: (marks: unknown[]) => { drawn.marks = marks }, detach: () => { drawn.marks = [] } }),
+  createSeriesMarkers: (_: unknown, __: unknown, options: unknown) => ((drawn.options = options), { setMarkers: (marks: unknown[]) => { drawn.marks = marks }, detach: () => { drawn.marks = [] } }),
 }))
 
 const market: Market = {
@@ -65,13 +65,20 @@ function show(shown: Partial<Shown> = {}, onPlaced = vi.fn(), at = 1) {
   const chart = surface()
   const ui = (now: Shown) => (
     <QueryClientProvider client={client}>
-      <TradesOnChart surface={chart} market={market} bars={bars} at={at} shown={now} passive={false} onPlaced={onPlaced} />
+      <TradesOnChart surface={chart} market={market} bars={bars} at={at} shown={now} corner={{ current: null }} passive={false} onPlaced={onPlaced} />
     </QueryClientProvider>
   )
   const { rerender } = render(ui({ ...all, ...shown }))
   return { client, onPlaced, change: (next: Partial<Shown>) => { rerender(ui({ ...all, ...next })) } }
 }
 const labels = async () => within(await screen.findByRole('list', { name: 'Your trades on the chart' }))
+
+test('the arrows never change the scale of the prices', async () => {
+  fakeApi(api)
+  show()
+  await waitFor(() => { expect(drawn.marks).toHaveLength(1) })
+  expect(drawn.options).toEqual({ autoScale: false })
+})
 const row = async (text: string | RegExp) => {
   const item = (await (await labels()).findByText(text)).closest('li')
   if (!item) throw new Error('not in a list')

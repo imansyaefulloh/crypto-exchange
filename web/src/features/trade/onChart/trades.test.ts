@@ -78,6 +78,13 @@ test('labels at almost the same price move apart, and stay in the chart', () => 
   expect(spread([10, 20, 30], 20, 40).every((y) => y >= 10 && y <= 30)).toBe(true)
 })
 
+test('labels stay below the names in the corner', () => {
+  expect(spread([5, 100], 20, 400, 50)).toEqual([60, 100])
+  expect(spread([395, 398], 20, 400, 50)).toEqual([370, 390])
+  // Even when there is no room for both.
+  expect(spread([5, 10], 20, 60, 50).every((y) => y >= 10 && y <= 50)).toBe(true)
+})
+
 test('a flip closes everything, and opens the same size on the other side', () => {
   expect(flipPlan(long, market, '1000.000000', '59990.0')).toEqual({
     close: { symbol: 'BTCUSDT-PERP', side: 'sell', type: 'market', quantity: '0.100', reduce_only: true },

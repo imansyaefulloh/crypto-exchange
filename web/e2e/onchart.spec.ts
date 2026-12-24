@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { newTrader, orderSide, read } from './helpers'
 
 interface Account {
@@ -17,6 +17,25 @@ test('a trade is on the chart, where it can be flipped and closed', async ({ bro
   const labels = page.getByRole('list', { name: 'Your trades on the chart' })
   const position = labels.getByRole('listitem').filter({ hasText: 'Long 0.21' })
   await expect(position).toContainText('USDT')
+
+  // It is at the left edge, below the prices of the candle.
+  const chart = page.getByRole('img', { name: /^Price chart/ })
+  const place = async (locator: Locator) => (await locator.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+  expect((await place(position)).x - (await place(chart)).x).toBeLessThan(20)
+
+  // The arrows of old trades come and go without moving anything.
+  await expect(page.getByText(/^Bought 0.21/)).toBeVisible()
+  const liquidation = labels.getByRole('listitem').filter({ hasText: 'Liquidation' })
+  await page.getByRole('button', { name: 'Trades on the chart' }).click()
+  const toggle = async () => {
+    const before = await place(liquidation)
+    await page.getByRole('checkbox', { name: 'Order history' }).click()
+    await page.waitForTimeout(200) // It would jump with the next paint.
+    expect(Math.abs((await place(liquidation)).y - before.y)).toBeLessThan(3) // The price itself moves a little.
+  }
+  await toggle()
+  await toggle()
+  await page.keyboard.press('Escape')
 
   // A limit order just below the price waits.
   await page.getByLabel('Limit', { exact: true }).check()

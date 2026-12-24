@@ -118,11 +118,14 @@ export function fillMarks(fills: Fill[], bars: { time: number }[], market: Pick<
     }))
 }
 
-/** Moves the middles of labels apart, so that nothing covers a button. The order stays the same. */
-export function spread(middles: number[], gap: number, height: number): number[] {
+/**
+ * Moves the middles of labels apart, so that nothing covers a button. The order
+ * stays the same. The top belongs to something else.
+ */
+export function spread(middles: number[], gap: number, height: number, top = 0): number[] {
   const order = middles.map((_, i) => i).sort((a, b) => (middles[a] ?? 0) - (middles[b] ?? 0))
   const result = [...middles]
-  let next = gap / 2
+  let next = top + gap / 2
   for (const i of order) {
     result[i] = Math.max(result[i] ?? 0, next)
     next = result[i] + gap

@@ -1,5 +1,5 @@
 import { createSeriesMarkers, LineStyle, type IChartApi, type ISeriesApi, type ISeriesMarkersPluginApi, type ISeriesPrimitive, type SeriesType, type Time, type UTCTimestamp } from 'lightweight-charts'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ErrorMessage } from '../../../components/form'
 import { Pnl } from '../../../components/table'
 import { formatDecimal, formatUsdt, toCents } from '../../../lib/format'
@@ -26,6 +26,8 @@ interface Props {
   /** The bar under the pointer, or the newest one. */
   at: number
   shown: Shown
+  /** The names and values in the top left corner. */
+  corner: RefObject<HTMLElement | null>
   /** Somebody is drawing, so the labels must not be in the way. */
   passive: boolean
   onPlaced: (order: PlacedOrder) => void
@@ -35,7 +37,7 @@ interface Props {
 const MAX_PAGES = 4
 
 /** The position, orders, and old trades of the user, with buttons to change them. */
-export function TradesOnChart({ surface, market, bars, at, shown, passive, onPlaced }: Props) {
+export function TradesOnChart({ surface, market, bars, at, shown, corner, passive, onPlaced }: Props) {
   const account = useBalance()
   const position = account.data?.positions.find((p) => p.symbol === market.symbol)
   const { orders } = useOpenOrders(market.symbol)
@@ -63,14 +65,14 @@ export function TradesOnChart({ surface, market, bars, at, shown, passive, onPla
 
   // The library doesn't tell when the prices move, but it paints then.
   useEffect(() => {
-    const primitive: ISeriesPrimitive = { paneViews: () => [{ renderer: () => ({ draw: () => { if (box.current) arrange(box.current, surface) } }) }] }
+    const primitive: ISeriesPrimitive = { paneViews: () => [{ renderer: () => ({ draw: () => { if (box.current) arrange(box.current, surface, corner.current) } }) }] }
     surface.series.attachPrimitive(primitive)
     return () => {
       if (!surface.removed) surface.series.detachPrimitive(primitive)
     }
-  }, [surface])
+  }, [surface, corner])
   useLayoutEffect(() => {
-    if (box.current && !surface.removed) arrange(box.current, surface)
+    if (box.current && !surface.removed) arrange(box.current, surface, corner.current)
   })
 
   const error = flip.error ?? closeError ?? cancel.error ?? triggers.error
@@ -149,8 +151,8 @@ export function TradesOnChart({ surface, market, bars, at, shown, passive, onPla
               key={line.id}
               data-price={line.price}
               data-pinned={line.kind === 'position' || line.kind === 'liquidation' ? '' : undefined}
-              // Not at the right, where it would cover the newest candles.
-              className={`group absolute top-0 left-1/3 -mt-3.25 flex h-6.5 items-stretch rounded-sm border bg-panel whitespace-nowrap ${passive ? 'opacity-50' : 'pointer-events-auto'}`}
+              // At the right, it would cover the newest candles.
+              className={`group absolute top-0 left-2 -mt-3.25 flex h-6.5 items-stretch rounded-sm border bg-panel whitespace-nowrap ${passive ? 'opacity-50' : 'pointer-events-auto'}`}
               style={{ borderColor: line.color }}
             >
               <span aria-hidden="true" className="hidden items-center pl-1.5 text-muted group-data-off:flex">
@@ -190,7 +192,7 @@ export function TradesOnChart({ surface, market, bars, at, shown, passive, onPla
  * around React. A position and its liquidation stay at the edge when their
  * price is out of sight, because they matter all the time.
  */
-function arrange(list: HTMLElement, { chart, series }: Surface) {
+function arrange(list: HTMLElement, { chart, series }: Surface, corner: HTMLElement | null) {
   const { width, height } = chart.paneSize()
   list.style.width = `${String(width)}px`
   list.style.height = `${String(height)}px`
@@ -206,7 +208,7 @@ function arrange(list: HTMLElement, { chart, series }: Surface) {
   }
   // On a very large screen, the labels are larger too.
   const gap = (labels[0]?.element.offsetHeight ?? 0) + 3
-  const places = spread(labels.map((l) => l.y), gap, height)
+  const places = spread(labels.map((l) => l.y), gap, height, corner?.offsetHeight)
   labels.forEach(({ element }, i) => { element.style.transform = `translateY(${String(Math.round(places[i] ?? 0))}px)` })
 }
 
@@ -248,7 +250,8 @@ function Fills({ surface, market, bars, at }: Pick<Props, 'surface' | 'market' |
 
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   useEffect(() => {
-    const added = createSeriesMarkers(surface.series, [])
+    // By default, the prices are scaled to make room for the arrows, so the chart would jump.
+    const added = createSeriesMarkers(surface.series, [], { autoScale: false })
     markers.current = added
     return () => {
       if (!surface.removed) added.detach()
@@ -268,7 +271,7 @@ function Fills({ surface, market, bars, at }: Pick<Props, 'surface' | 'market' |
   const here = marks.filter((m) => m.bar === at)
   if (here.length === 0) return null
   return (
-    <p className="pointer-events-none absolute bottom-8 left-3 z-10 flex gap-x-3 rounded bg-panel/80 px-1 text-xs tabular-nums">
+    <p className="pointer-events-none absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 whitespace-nowrap gap-x-3 rounded bg-panel/80 px-1 text-xs tabular-nums">
       {here.map(({ side, quantity, price }) => (
         <span key={side} className={side === 'buy' ? 'text-buy' : 'text-sell'}>
           {`${side === 'buy' ? 'Bought' : 'Sold'} ${formatDecimal(quantity, market.quantity_decimals)} at ${formatDecimal(price, market.price_decimals)}`}
