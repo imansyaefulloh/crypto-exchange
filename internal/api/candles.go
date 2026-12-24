@@ -18,7 +18,7 @@ const defaultCandles = 500
 
 type candleService interface {
 	Start(ctx context.Context, symbols []string) (candles.Position, error)
-	Add(symbol string, price, qty int64, at time.Time) []candles.Candle
+	Add(symbol string, price, qty int64, bought bool, at time.Time) []candles.Candle
 	Changed() []candles.Candle
 	History(ctx context.Context, symbol string, interval candles.Interval, before time.Time, n int) ([]candles.Candle, error)
 	CustomHistory(ctx context.Context, symbol string, custom candles.Custom, before time.Time, n int) ([]candles.Candle, error)
@@ -37,12 +37,13 @@ type candleBody struct {
 	Low    string    `json:"low"`
 	Close  string    `json:"close"`
 	Volume string    `json:"volume"`
+	Bought string    `json:"buy_volume"` // The taker was the buyer.
 }
 
 func newCandleBody(m *exchangev1.Market, c candles.Candle) candleBody {
 	return candleBody{
 		Time: c.Start, Open: priceText(m, c.Open), High: priceText(m, c.High), Low: priceText(m, c.Low), Close: priceText(m, c.Close),
-		Volume: qtyText(m, c.Volume),
+		Volume: qtyText(m, c.Volume), Bought: qtyText(m, c.Bought),
 	}
 }
 

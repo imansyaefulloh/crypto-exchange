@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"crypto-exchange/gen/db"
@@ -73,9 +74,10 @@ func (s *Service) Start(ctx context.Context, symbols []string) (Position, error)
 	return position, nil
 }
 
-// Add adds a trade to the live candles. It returns candles that have ended.
-func (s *Service) Add(symbol string, price, qty int64, at time.Time) []Candle {
-	return s.live.add(symbol, price, qty, at)
+// Add adds a trade to the live candles. Bought says whether the taker was the
+// buyer. It returns candles that have ended.
+func (s *Service) Add(symbol string, price, qty int64, bought bool, at time.Time) []Candle {
+	return s.live.add(symbol, price, qty, bought, at)
 }
 
 // Changed returns the current candles that changed since the last call.
@@ -104,6 +106,8 @@ func (s *Service) History(ctx context.Context, symbol string, interval Interval,
 func load(ctx context.Context, q *db.Queries, symbol string, interval Interval, before time.Time, n int) ([]Candle, error) {
 	rows, err := q.ListCandles(ctx, db.ListCandlesParams{
 		Symbol: symbol, Interval: interval.Name, FromTime: before.Add(-time.Duration(n) * interval.Length), BeforeTime: before,
+		// The time can be in the middle of a candle, which needs all of its parts.
+		Part: interval.part(), Length: pgtype.Interval{Microseconds: interval.Length.Microseconds(), Valid: true}, PartsBefore: before.Add(interval.Length),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read candles: %w", err)
@@ -111,7 +115,7 @@ func load(ctx context.Context, q *db.Queries, symbol string, interval Interval, 
 	candles := make([]Candle, 0, len(rows))
 	for _, r := range rows {
 		candles = append(candles, Candle{
-			Symbol: symbol, Interval: interval.Name, Start: r.Start.UTC(), Open: r.Open, High: r.High, Low: r.Low, Close: r.Close, Volume: r.Volume,
+			Symbol: symbol, Interval: interval.Name, Start: r.Start.UTC(), Open: r.Open, High: r.High, Low: r.Low, Close: r.Close, Volume: r.Volume, Bought: r.Bought,
 		})
 	}
 	return candles, nil

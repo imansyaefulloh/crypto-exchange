@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -239,7 +240,7 @@ func TestFeed_RepeatedEventsCountOnce(t *testing.T) {
 	t.Parallel()
 	f, r, _ := newTestFeed(t)
 	var added []int64
-	f.candles = fakeCandles{added: &added, moved: []candles.Candle{{Symbol: "BTC", Interval: "1m", Start: noon, Open: 1, High: 1, Low: 1, Close: 1, Volume: 1}}}
+	f.candles = fakeCandles{added: &added, moved: []candles.Candle{{Symbol: "BTC", Interval: "1m", Start: noon, Open: 1, High: 1, Low: 1, Close: 1, Volume: 1, Bought: 1}}}
 	next, err := f.start(t.Context())
 	if err != nil || next != 5 {
 		t.Fatalf("start = %d, %v; want record 5", next, err)
@@ -250,12 +251,20 @@ func TestFeed_RepeatedEventsCountOnce(t *testing.T) {
 		events.CommandOffset = command
 		f.handle(t.Context(), events)
 	}
-	if len(added) != 2 {
-		t.Errorf("%d trades were counted, want 2", len(added))
+	bought := tradeEvents()
+	bought.CommandOffset = 7
+	for _, e := range bought.GetEvents() {
+		if trade := e.GetTrade(); trade != nil {
+			trade.TakerSide = exchangev1.Side_SIDE_BUY
+		}
+	}
+	f.handle(t.Context(), bought)
+	if want := []int64{600_005, 600_005, -600_005}; !slices.Equal(added, want) {
+		t.Errorf("counted %v, want %v: two sales and one purchase", added, want)
 	}
 	r.take()
 	f.flush(t.Context())
-	want := `candles:BTC:1m {"time":"2026-01-02T12:00:00Z","open":"0.1","high":"0.1","low":"0.1","close":"0.1","volume":"0.001"}`
+	want := `candles:BTC:1m {"time":"2026-01-02T12:00:00Z","open":"0.1","high":"0.1","low":"0.1","close":"0.1","volume":"0.001","buy_volume":"0.001"}`
 	if sent := strings.Join(r.take(), "\n"); !strings.Contains(sent, want) {
 		t.Errorf("sent %s\nwant %s", sent, want)
 	}

@@ -204,7 +204,7 @@ func (f *Feed) handle(ctx context.Context, events *exchangev1.Events) {
 			f.hub.Publish("trades:"+t.GetSymbol(), newTradeBody(m, db.Trade{
 				TradeID: t.GetTradeId(), Price: t.GetPrice(), Qty: t.GetQty(), TakerSide: trading.SideWord(t.GetTakerSide()), CreatedAt: at,
 			}))
-			for _, c := range f.candles.Add(t.GetSymbol(), t.GetPrice(), t.GetQty(), at) {
+			for _, c := range f.candles.Add(t.GetSymbol(), t.GetPrice(), t.GetQty(), t.GetTakerSide() == exchangev1.Side_SIDE_BUY, at) {
 				f.sendCandle(m, c)
 			}
 			f.sendFill(m, t, t.GetMaker(), "maker", trading.OtherSideWord(t.GetTakerSide()))

@@ -25,11 +25,11 @@ func TestLive_BuildsACandleFromTrades(t *testing.T) {
 	t.Parallel()
 	l := newLive()
 	for i, price := range []int64{100, 130, 90, 110} {
-		if closed := l.add(btc, price, 5, noon.Add(time.Duration(i)*10*time.Second)); len(closed) != 0 {
+		if closed := l.add(btc, price, 5, price < 100, noon.Add(time.Duration(i)*10*time.Second)); len(closed) != 0 {
 			t.Errorf("trade %d closed %v", i, closed)
 		}
 	}
-	want := []Candle{{Symbol: btc, Interval: "1m", Start: noon, Open: 100, High: 130, Low: 90, Close: 110, Volume: 20}}
+	want := []Candle{{Symbol: btc, Interval: "1m", Start: noon, Open: 100, High: 130, Low: 90, Close: 110, Volume: 20, Bought: 5}}
 	if got := l.recent(btc, "1m"); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -38,7 +38,7 @@ func TestLive_BuildsACandleFromTrades(t *testing.T) {
 func TestLive_StartsEveryIntervalAtTheRightTime(t *testing.T) {
 	t.Parallel()
 	l := newLive()
-	l.add(btc, 1, 1, time.Date(2026, 1, 2, 15, 59, 59, 999e6, time.UTC))
+	l.add(btc, 1, 1, true, time.Date(2026, 1, 2, 15, 59, 59, 999e6, time.UTC))
 	starts := map[string]string{
 		"1m": "2026-01-02T15:59:00Z", "3m": "2026-01-02T15:57:00Z", "5m": "2026-01-02T15:55:00Z", "15m": "2026-01-02T15:45:00Z", "30m": "2026-01-02T15:30:00Z",
 		"1h": "2026-01-02T15:00:00Z", "2h": "2026-01-02T14:00:00Z", "4h": "2026-01-02T12:00:00Z", "6h": "2026-01-02T12:00:00Z", "8h": "2026-01-02T08:00:00Z", "12h": "2026-01-02T12:00:00Z",
@@ -58,11 +58,11 @@ func TestLive_StartsEveryIntervalAtTheRightTime(t *testing.T) {
 func TestLive_ReportsTheLastStateOfAClosedCandle(t *testing.T) {
 	t.Parallel()
 	l := newLive()
-	l.add(btc, 100, 1, noon)
+	l.add(btc, 100, 1, true, noon)
 	l.changed()
-	l.add(btc, 105, 1, noon.Add(59*time.Second)) // Nobody has asked for this change yet.
-	closed := l.add(btc, 200, 1, noon.Add(time.Minute))
-	want := []Candle{{Symbol: btc, Interval: "1m", Start: noon, Open: 100, High: 105, Low: 100, Close: 105, Volume: 2}}
+	l.add(btc, 105, 1, false, noon.Add(59*time.Second)) // Nobody has asked for this change yet.
+	closed := l.add(btc, 200, 1, true, noon.Add(time.Minute))
+	want := []Candle{{Symbol: btc, Interval: "1m", Start: noon, Open: 100, High: 105, Low: 100, Close: 105, Volume: 2, Bought: 1}}
 	if !reflect.DeepEqual(closed, want) {
 		t.Errorf("closed %+v, want %+v", closed, want)
 	}
@@ -74,7 +74,7 @@ func TestLive_ReportsTheLastStateOfAClosedCandle(t *testing.T) {
 func TestLive_ChangedReportsEveryChangeOnce(t *testing.T) {
 	t.Parallel()
 	l := newLive()
-	l.add(btc, 100, 1, noon)
+	l.add(btc, 100, 1, true, noon)
 	if got := l.changed(); len(got) != len(Intervals) {
 		t.Errorf("%d candles changed, want %d", len(got), len(Intervals))
 	}
@@ -86,12 +86,12 @@ func TestLive_ChangedReportsEveryChangeOnce(t *testing.T) {
 func TestLive_ContinuesFromSavedCandles(t *testing.T) {
 	t.Parallel()
 	l := newLive()
-	l.seed([]Candle{{Symbol: btc, Interval: "1m", Start: noon, Open: 100, High: 130, Low: 90, Close: 110, Volume: 20}})
+	l.seed([]Candle{{Symbol: btc, Interval: "1m", Start: noon, Open: 100, High: 130, Low: 90, Close: 110, Volume: 20, Bought: 8}})
 	if got := only(l.changed(), "1m"); len(got) != 1 {
 		t.Errorf("clients weren't told about the saved candle: %v", got)
 	}
-	l.add(btc, 140, 1, noon.Add(30*time.Second))
-	want := Candle{Symbol: btc, Interval: "1m", Start: noon, Open: 100, High: 140, Low: 90, Close: 140, Volume: 21}
+	l.add(btc, 140, 1, true, noon.Add(30*time.Second))
+	want := Candle{Symbol: btc, Interval: "1m", Start: noon, Open: 100, High: 140, Low: 90, Close: 140, Volume: 21, Bought: 9}
 	if got := l.recent(btc, "1m"); len(got) != 1 || got[0] != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}

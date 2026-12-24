@@ -19,11 +19,11 @@ import (
 const btc = "BTCUSDT-PERP"
 
 // tradeAt saves the events of one trade between two users.
-func (x *exchange) tradeAt(maker, taker string, tradeID, price, qty int64, at time.Time) {
+func (x *exchange) tradeAt(maker, taker string, tradeID, price, qty int64, side exchangev1.Side, at time.Time) {
 	x.t.Helper()
 	const order = "00000000-0000-4000-8000-000000000001"
 	events := &exchangev1.Events{CommandOffset: x.offset, TimeMs: at.UnixMilli(), Events: []*exchangev1.Event{{Kind: &exchangev1.Event_Trade{Trade: &exchangev1.Trade{
-		Symbol: btc, TradeId: tradeID, Price: price, Qty: qty, TakerSide: exchangev1.Side_SIDE_BUY,
+		Symbol: btc, TradeId: tradeID, Price: price, Qty: qty, TakerSide: side,
 		Maker: &exchangev1.Fill{OrderId: order, UserId: maker}, Taker: &exchangev1.Fill{OrderId: order, UserId: taker},
 	}}}}}
 	if err := x.saver.save(x.t.Context(), []*kgo.Record{eventRecord(x.t, x.offset, events)}); err != nil {
@@ -70,8 +70,9 @@ func TestCandles_DatabaseAndLiveAgree(t *testing.T) {
 	closed := map[string][]candles.Candle{}
 	add := func(s *candles.Service, id int64) {
 		price, qty := 600_000+random.Int64N(1000), 1+random.Int64N(9)
-		x.tradeAt(ana, ben, id, price, qty, at)
-		for _, c := range s.Add(btc, price, qty, at) {
+		side := []exchangev1.Side{exchangev1.Side_SIDE_BUY, exchangev1.Side_SIDE_SELL}[random.IntN(2)]
+		x.tradeAt(ana, ben, id, price, qty, side, at)
+		for _, c := range s.Add(btc, price, qty, side == exchangev1.Side_SIDE_BUY, at) {
 			closed[c.Interval] = append(closed[c.Interval], c)
 		}
 		// Often several trades in one minute, sometimes none for half an hour.
@@ -135,6 +136,11 @@ func TestCandles_DatabaseAndLiveAgree(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for _, part := range []string{"1m", "15m", "1h", "1d"} {
+		if _, err := owner.Exec(t.Context(), "CALL refresh_continuous_aggregate('buys_"+part+"', NULL, now() - INTERVAL '1 day')"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	compare("after a refresh")
 }
 
@@ -144,16 +150,45 @@ func TestCandles_OpenAndCloseFollowTheTradeOrder(t *testing.T) {
 	ana, ben := x.trader(1).String(), x.trader(1).String()
 	at := time.Now().UTC().Add(-time.Hour).Truncate(time.Minute)
 	for i, price := range []int64{500, 900, 100, 700} { // All in the same millisecond.
-		x.tradeAt(ana, ben, int64(i+1), price, 2, at)
+		side := exchangev1.Side_SIDE_SELL
+		if price == 900 {
+			side = exchangev1.Side_SIDE_BUY
+		}
+		x.tradeAt(ana, ben, int64(i+1), price, 2, side, at)
 	}
 	got, err := candles.New(x.pool).History(t.Context(), btc, candles.Intervals[0], at.Add(time.Minute), 10)
-	want := candles.Candle{Symbol: btc, Interval: "1m", Start: at, Open: 500, High: 900, Low: 100, Close: 700, Volume: 8}
+	want := candles.Candle{Symbol: btc, Interval: "1m", Start: at, Open: 500, High: 900, Low: 100, Close: 700, Volume: 8, Bought: 2}
 	if err != nil || len(got) != 1 || got[0] != want {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
 	}
 	trades, err := candles.New(x.pool).Trades(t.Context(), btc)
 	if err != nil || len(trades) != 4 || trades[0].Price != 700 || trades[3].Price != 500 {
 		t.Errorf("trades = %+v, %v; want the newest first", trades, err)
+	}
+}
+
+// Candles live longer than trades. If the buys were first counted after the
+// trades were gone, we don't know them. Half of the volume is neutral.
+func TestCandles_UnknownBuysAreNeutral(t *testing.T) {
+	t.Parallel()
+	x := newExchange(t)
+	owner := testkit.Owner(t, x.pool)
+	pauseJobs(t, owner)
+	at := time.Now().UTC().Add(-48 * time.Hour).Truncate(24 * time.Hour)
+	x.tradeAt(x.trader(1).String(), x.trader(1).String(), 1, 500, 9, exchangev1.Side_SIDE_SELL, at)
+	for _, sql := range []string{
+		"CALL refresh_continuous_aggregate('candles_1h', NULL, now() - INTERVAL '1 day')",
+		"DELETE FROM trades",
+		"CALL refresh_continuous_aggregate('buys_1h', NULL, now() - INTERVAL '1 day')",
+	} {
+		if _, err := owner.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hour, _ := candles.ParseInterval("1h")
+	got, err := candles.New(x.pool).History(t.Context(), btc, hour, at.Add(time.Hour), 1)
+	if err != nil || len(got) != 1 || got[0].Volume != 9 || got[0].Bought != 4 {
+		t.Errorf("got %+v, %v; want 4 of 9 bought", got, err)
 	}
 }
 
@@ -180,6 +215,9 @@ func TestCandles_OldDataIsDeleted(t *testing.T) {
 	want := []string{"trades 30 days"}
 	for _, interval := range candles.Intervals {
 		want = append(want, "candles_"+interval.Name+" 1 year")
+	}
+	for _, part := range []string{"1m", "15m", "1h", "1d"} {
+		want = append(want, "buys_"+part+" 1 year")
 	}
 	slices.Sort(want)
 	slices.Sort(got)

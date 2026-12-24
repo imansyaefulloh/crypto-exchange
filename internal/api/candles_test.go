@@ -26,7 +26,7 @@ func (f fakeCandles) History(_ context.Context, symbol string, i candles.Interva
 	if f.asked != nil {
 		*f.asked = strings.Join([]string{symbol, i.Name, before.Format(time.RFC3339), string(rune('0' + n%10))}, " ")
 	}
-	return []candles.Candle{{Symbol: symbol, Interval: i.Name, Start: noon, Open: 600_000, High: 600_005, Low: 599_990, Close: 600_001, Volume: 1500}}, f.err
+	return []candles.Candle{{Symbol: symbol, Interval: i.Name, Start: noon, Open: 600_000, High: 600_005, Low: 599_990, Close: 600_001, Volume: 1500, Bought: 900}}, f.err
 }
 
 func (f fakeCandles) CustomHistory(ctx context.Context, symbol string, c candles.Custom, before time.Time, n int) ([]candles.Candle, error) {
@@ -41,7 +41,10 @@ func (f fakeCandles) Start(context.Context, []string) (candles.Position, error) 
 	return candles.Position{Record: 4, Command: 4}, f.err
 }
 
-func (f fakeCandles) Add(_ string, price, _ int64, _ time.Time) []candles.Candle {
+func (f fakeCandles) Add(_ string, price, _ int64, bought bool, _ time.Time) []candles.Candle {
+	if bought {
+		price = -price // So that a test can tell the sides apart.
+	}
 	if f.added != nil {
 		*f.added = append(*f.added, price)
 	}
@@ -56,7 +59,7 @@ func TestCandles_Answer(t *testing.T) {
 	asked := ""
 	d.Candles = fakeCandles{asked: &asked}
 	resp := sendTo(d, "GET", "/api/v1/markets/BTC/candles?interval=4h&before=2026-01-02T12:00:00Z&limit=7", "", func(*http.Request) {})
-	want := `[{"time":"2026-01-02T12:00:00Z","open":"60000.0","high":"60000.5","low":"59999.0","close":"60000.1","volume":"1.500"}]`
+	want := `[{"time":"2026-01-02T12:00:00Z","open":"60000.0","high":"60000.5","low":"59999.0","close":"60000.1","volume":"1.500","buy_volume":"0.900"}]`
 	if got := strings.TrimSpace(resp.Body.String()); resp.Code != 200 || got != want {
 		t.Errorf("got %d %s\nwant %s", resp.Code, got, want)
 	}

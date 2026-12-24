@@ -90,6 +90,7 @@ func (c Custom) join(shorter []Candle) []Candle {
 		if n := len(joined); n > 0 && joined[n-1].Start.Equal(start) {
 			last := &joined[n-1]
 			last.High, last.Low, last.Close, last.Volume = max(last.High, s.High), min(last.Low, s.Low), s.Close, last.Volume+s.Volume
+			last.Bought += s.Bought
 			continue
 		}
 		s.Interval, s.Start = c.Name, start

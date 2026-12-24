@@ -31,12 +31,25 @@ func ParseInterval(name string) (Interval, bool) {
 	return Intervals[i], true
 }
 
+// part is the length of the counted buys that make up this interval. The
+// migration that creates them has the same ones.
+func (i Interval) part() string {
+	part := "1m"
+	for _, name := range []string{"15m", "1h", "1d"} {
+		if longer, _ := ParseInterval(name); i.Length%longer.Length == 0 {
+			part = name // The longest one needs the fewest rows.
+		}
+	}
+	return part
+}
+
 // Candle sums up the trades of one interval. Prices are in ticks and the volume
-// is in lots.
+// is in lots. Bought is the part of the volume where the taker was the buyer.
 type Candle struct {
 	Symbol, Interval               string
 	Start                          time.Time
 	Open, High, Low, Close, Volume int64
+	Bought                         int64
 }
 
 type series struct{ symbol, interval string }
@@ -69,9 +82,13 @@ func (l *live) seed(saved []Candle) {
 // add adds a trade to its candle in every interval. It returns candles that
 // ended with a change that nobody has heard about. Without them, a client would
 // never see the end of these candles.
-func (l *live) add(symbol string, price, qty int64, at time.Time) (closed []Candle) {
+func (l *live) add(symbol string, price, qty int64, bought bool, at time.Time) (closed []Candle) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	var buys int64
+	if bought {
+		buys = qty
+	}
 	for _, interval := range Intervals {
 		key := series{symbol, interval.Name}
 		start := at.UTC().Truncate(interval.Length)
@@ -80,12 +97,13 @@ func (l *live) add(symbol string, price, qty int64, at time.Time) (closed []Cand
 		if n := len(all); n > 0 && all[n-1].Start.Equal(start) {
 			c := &all[n-1]
 			c.High, c.Low, c.Close, c.Volume = max(c.High, price), min(c.Low, price), price, c.Volume+qty
+			c.Bought += buys
 		} else {
 			if n > 0 && l.dirty[key] {
 				closed = append(closed, all[n-1])
 			}
 			l.candles[key] = append(all[max(0, n-1):n:n], Candle{
-				Symbol: symbol, Interval: interval.Name, Start: start, Open: price, High: price, Low: price, Close: price, Volume: qty,
+				Symbol: symbol, Interval: interval.Name, Start: start, Open: price, High: price, Low: price, Close: price, Volume: qty, Bought: buys,
 			})
 		}
 		l.dirty[key] = true

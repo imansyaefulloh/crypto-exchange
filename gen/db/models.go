@@ -17,6 +17,37 @@ type AdminAction struct {
 	CreatedAt time.Time
 }
 
+type Buy struct {
+	Part   string
+	Symbol string
+	Start  interface{}
+	Bought int64
+}
+
+type Buys15m struct {
+	Symbol string
+	Start  interface{}
+	Bought int64
+}
+
+type Buys1d struct {
+	Symbol string
+	Start  interface{}
+	Bought int64
+}
+
+type Buys1h struct {
+	Symbol string
+	Start  interface{}
+	Bought int64
+}
+
+type Buys1m struct {
+	Symbol string
+	Start  interface{}
+	Bought int64
+}
+
 type Candle struct {
 	Interval string
 	Symbol   string

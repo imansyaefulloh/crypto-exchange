@@ -54,7 +54,7 @@ func TestCustom_Join(t *testing.T) {
 	c, _ := ParseCustom("7m")
 	midnight := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
 	at := func(minute int, open, high, low, last, volume int64) Candle {
-		return Candle{Symbol: btc, Interval: "1m", Start: midnight.Add(time.Duration(minute) * time.Minute), Open: open, High: high, Low: low, Close: last, Volume: volume}
+		return Candle{Symbol: btc, Interval: "1m", Start: midnight.Add(time.Duration(minute) * time.Minute), Open: open, High: high, Low: low, Close: last, Volume: volume, Bought: volume / 10}
 	}
 	want := func(minute int, open, high, low, last, volume int64) Candle {
 		joined := at(minute, open, high, low, last, volume)

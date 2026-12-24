@@ -8,6 +8,8 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const lastTradeTime = `-- name: LastTradeTime :one
@@ -22,16 +24,26 @@ func (q *Queries) LastTradeTime(ctx context.Context, symbol string) (time.Time, 
 }
 
 const listCandles = `-- name: ListCandles :many
-SELECT start::timestamptz AS start, open::bigint AS open, high::bigint AS high, low::bigint AS low, close::bigint AS close, volume FROM candles
-WHERE symbol = $1 AND interval = $2 AND start >= $3 AND start < $4
-ORDER BY candles.start
+WITH bought AS (
+    SELECT time_bucket($5::interval, p.start) AS bucket, sum(p.bought) AS qty FROM buys p
+    WHERE p.symbol = $1 AND p.part = $6 AND p.start >= $3::timestamptz AND p.start < $7::timestamptz
+    GROUP BY 1
+)
+SELECT c.start::timestamptz AS start, open::bigint AS open, high::bigint AS high, low::bigint AS low, close::bigint AS close, volume,
+    coalesce(qty, volume / 2)::bigint AS bought
+FROM candles c LEFT JOIN bought b ON b.bucket = c.start
+WHERE c.symbol = $1 AND interval = $2 AND c.start >= $3::timestamptz AND c.start < $4::timestamptz
+ORDER BY c.start
 `
 
 type ListCandlesParams struct {
-	Symbol     string
-	Interval   string
-	FromTime   interface{}
-	BeforeTime interface{}
+	Symbol      string
+	Interval    string
+	FromTime    time.Time
+	BeforeTime  time.Time
+	Length      pgtype.Interval
+	Part        string
+	PartsBefore time.Time
 }
 
 type ListCandlesRow struct {
@@ -41,15 +53,21 @@ type ListCandlesRow struct {
 	Low    int64
 	Close  int64
 	Volume int64
+	Bought int64
 }
 
-// The casts are for sqlc, which doesn't know TimescaleDB's functions.
+// The casts are for sqlc, which doesn't know TimescaleDB's functions. The buys
+// of a candle are the sum of its parts. If they are unknown, half of the volume
+// is neutral.
 func (q *Queries) ListCandles(ctx context.Context, arg ListCandlesParams) ([]ListCandlesRow, error) {
 	rows, err := q.db.Query(ctx, listCandles,
 		arg.Symbol,
 		arg.Interval,
 		arg.FromTime,
 		arg.BeforeTime,
+		arg.Length,
+		arg.Part,
+		arg.PartsBefore,
 	)
 	if err != nil {
 		return nil, err
@@ -65,6 +83,7 @@ func (q *Queries) ListCandles(ctx context.Context, arg ListCandlesParams) ([]Lis
 			&i.Low,
 			&i.Close,
 			&i.Volume,
+			&i.Bought,
 		); err != nil {
 			return nil, err
 		}

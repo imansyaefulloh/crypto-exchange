@@ -368,7 +368,7 @@ All errors have the same shape:
 | `book:{symbol}` | Public | Top 20 levels per side, at most every 100 ms |
 | `trades:{symbol}` | Public | New trades |
 | `ticker:{symbol}` | Public | Index, mark, last price, and funding estimate |
-| `candles:{symbol}:{interval}` | Public | Updates to the current candle |
+| `candles:{symbol}:{interval}` | Public | Updates to the current candle, with its volume and how much of it takers bought |
 | `account` | Logged-in user | Orders, fills, balances, positions, liquidations, funding |
 
 Book messages contain full snapshots of those levels, so clients never have to rebuild missed changes. After reconnecting, the client reloads its state over REST. A client that reads too slowly is disconnected.
