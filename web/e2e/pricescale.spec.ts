@@ -38,16 +38,17 @@ test('the menu of the price scale changes how the chart is drawn', async ({ brow
   await choose(page, 'Lock price to bar ratio')
   expect(Math.abs((await distance()) - normal)).toBeLessThan(6)
   await chart(page).hover()
-  const zoomOut = async () => {
-    for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 100) // Each shows 10% more candles.
-    await page.waitForTimeout(300)
-    return distance()
+  // Each step shows 10% more candles, so the distance must shrink to 1/1.1. That
+  // can't be seen while a line is outside the chart and its label waits at the edge.
+  let [last, inStep] = [await distance(), 0]
+  for (let step = 0; step < 35 && inStep < 3; step++) {
+    await page.mouse.wheel(0, 100)
+    await page.waitForTimeout(100)
+    const now = await distance()
+    inStep = now / last > 0.87 && now / last < 0.95 ? inStep + 1 : 0
+    last = now
   }
-  // At first, the names in the corner may hold a label away from its price.
-  const before = await zoomOut()
-  const after = await zoomOut()
-  expect(after / before).toBeGreaterThan(0.72)
-  expect(after / before).toBeLessThan(0.9)
+  expect(inStep).toBe(3)
   await choose(page, 'Auto (fits data to screen)')
 
   for (const name of ['Countdown to bar close', 'Scale price chart only']) await choose(page, name)
