@@ -7,7 +7,7 @@ import { LoginPage } from './features/auth/LoginPage'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { RequireLogin } from './features/auth/RequireLogin'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
-import { useLogout, useSession } from './features/auth/useSession'
+import { useSession } from './features/auth/useSession'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { HistoryPage } from './features/history/HistoryPage'
 import { LiquidationNotice } from './features/trade/LiquidationNotice'
@@ -15,6 +15,7 @@ import { TradePage } from './features/trade/TradePage'
 import { WalletPage } from './features/wallet/WalletPage'
 import { LiveProvider } from './lib/LiveProvider'
 import { HomePage } from './HomePage'
+import { Navbar } from './Navbar'
 
 export function AppRoutes() {
   return (
@@ -53,19 +54,11 @@ function AdminOnly() {
 function Layout() {
   return (
     <>
-      <p role="note" className="bg-accent px-4 py-0.5 text-center text-xs font-medium text-black">
-        Prices and money here are simulated. Nothing on this site is real.
+      <p role="note" className="border-b border-accent/20 bg-accent/10 px-4 py-1 text-center text-xs text-balance text-slate-300">
+        <InfoIcon />
+        <strong className="font-semibold text-accent">Simulation only.</strong> Prices and balances are made up, and no real money is involved.
       </p>
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2 text-sm">
-        <div className="flex items-center gap-6">
-          <Link to="/" className="flex items-center gap-2 text-base font-semibold">
-            <Logo />
-            Crypto Exchange Simulation
-          </Link>
-          <Link to="/trade">Trade</Link>
-        </div>
-        <Navigation />
-      </header>
+      <Navbar />
       {/* A page with data-fill uses all the height that is left. */}
       <main className="grow px-4 pb-10 has-data-fill:flex has-data-fill:flex-col has-data-fill:pb-1">
         <LiquidationNotice />
@@ -75,47 +68,12 @@ function Layout() {
   )
 }
 
-/** Two candles, as in a price chart. */
-function Logo() {
+function InfoIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 shrink-0 fill-accent">
-      <path d="M5 4h2v3h2v8H7v3H5v-3H3V7h2zM13 1h2v3h2v8h-2v3h-2v-3h-2V4h2z" />
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="mr-1.5 inline size-3.5 fill-none stroke-accent align-[-0.2em]" strokeWidth="1.5" strokeLinecap="round">
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M8 7.5v3.5M8 5v.01" />
     </svg>
-  )
-}
-
-function Navigation() {
-  const { data: user, isPending } = useSession()
-  const logout = useLogout()
-  if (isPending) return null
-  if (!user) {
-    return (
-      <nav aria-label="Your account" className="flex items-center gap-4">
-        <Link to="/login">Log in</Link>
-        <Link to="/register" className="rounded bg-accent px-3 py-1 font-medium text-black">
-          Create account
-        </Link>
-      </nav>
-    )
-  }
-  return (
-    <nav aria-label="Your account" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {user.admin && <Link to="/admin">Admin</Link>}
-      <Link to="/wallet">Wallet</Link>
-      <Link to="/history">History</Link>
-      <Link to="/account" className="max-w-40 truncate text-muted">
-        {user.email}
-      </Link>
-      <button
-        type="button"
-        disabled={logout.isPending}
-        onClick={() => {
-          logout.mutate()
-        }}
-      >
-        Log out
-      </button>
-    </nav>
   )
 }
 

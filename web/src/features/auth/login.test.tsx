@@ -21,6 +21,7 @@ test('a private page asks for login, then opens', async () => {
   await logIn()
 
   expect(await screen.findByRole('heading', { name: 'Your account' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Your account' }))
   expect(screen.getByRole('navigation')).toHaveTextContent('ana@example.com')
 })
 
@@ -37,7 +38,8 @@ test('logging out returns to a public page', async () => {
   fakeApi({ [ME]: [[200, ana], loggedOut], [LOGOUT]: [204, null] })
   renderAt('/account')
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Your account' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
 
   expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
   expect(screen.queryByText('ana@example.com')).not.toBeInTheDocument()

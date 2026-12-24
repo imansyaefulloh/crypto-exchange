@@ -58,18 +58,23 @@ export interface FundingPayment {
   created_at: string
 }
 
-function usePages<T>(name: string) {
+/** An empty symbol means every market. */
+function usePages<T>(name: string, symbol: string) {
   return useInfiniteQuery({
-    queryKey: ['history', name],
-    queryFn: ({ pageParam, signal }) =>
-      request<Page<T>>(pageParam ? `/${name}?before=${pageParam}` : `/${name}`, { signal }),
+    queryKey: ['history', name, symbol],
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams()
+      if (symbol) query.set('symbol', symbol)
+      if (pageParam) query.set('before', pageParam)
+      return request<Page<T>>(query.size > 0 ? `/${name}?${query.toString()}` : `/${name}`, { signal })
+    },
     initialPageParam: '',
     getNextPageParam: (page) => page.next,
   })
 }
 
-export const useOrderHistory = () => usePages<Order>('orders')
-export const useLiquidationHistory = () => usePages<Liquidation>('liquidations')
-export const useTriggerHistory = () => usePages<Trigger>('triggers')
-export const useFundingHistory = () => usePages<FundingPayment>('funding')
-export const useFillHistory = () => usePages<Fill>('fills')
+export const useOrderHistory = (symbol = '') => usePages<Order>('orders', symbol)
+export const useLiquidationHistory = (symbol = '') => usePages<Liquidation>('liquidations', symbol)
+export const useTriggerHistory = (symbol = '') => usePages<Trigger>('triggers', symbol)
+export const useFundingHistory = (symbol = '') => usePages<FundingPayment>('funding', symbol)
+export const useFillHistory = (symbol = '') => usePages<Fill>('fills', symbol)

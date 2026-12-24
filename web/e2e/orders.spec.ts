@@ -23,5 +23,5 @@ test('place and cancel a limit order in each market', async ({ page }) => {
   }
 
   await page.goto('/wallet')
-  await expect(page.getByLabel('Balance').getByText('1,000.00 USDT')).toBeVisible()
+  await expect(page.getByLabel('Balance').getByText('1,000.00 USDT').first()).toBeVisible()
 })

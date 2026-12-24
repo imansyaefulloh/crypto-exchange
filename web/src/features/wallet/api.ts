@@ -42,6 +42,13 @@ export interface LedgerEntry {
   created_at: string
 }
 
+export interface Deposit {
+  id: string
+  amount: string
+  status: 'pending' | 'completed' | 'rejected'
+  created_at: string
+}
+
 export interface Page<T> {
   items: T[]
   next: string | null
@@ -68,6 +75,24 @@ export function useLedger() {
   })
 }
 
+/**
+ * How much the user has deposited today, which starts at midnight UTC. It is
+ * null when one page doesn't reach back that far, because a sum that is too
+ * small would promise too much.
+ */
+export function useDepositedToday() {
+  return useQuery({
+    queryKey: ['deposits'],
+    queryFn: ({ signal }) => request<Page<Deposit>>('/deposits', { signal }),
+    select: ({ items, next }) => {
+      const day = new Date().toISOString().slice(0, 10)
+      const today = items.filter((d) => new Date(d.created_at).toISOString().startsWith(day))
+      if (next && today.length === items.length) return null
+      return sumDecimals(today.filter((d) => d.status !== 'rejected').map((d) => d.amount))
+    },
+  })
+}
+
 export function useDeposit() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -81,6 +106,7 @@ export function useDeposit() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['account'] }),
         queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+        queryClient.invalidateQueries({ queryKey: ['deposits'] }),
       ]),
   })
 }

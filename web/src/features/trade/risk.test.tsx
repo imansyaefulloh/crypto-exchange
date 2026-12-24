@@ -89,8 +89,8 @@ test('history lists liquidations, also those that the insurance fund paid for', 
   fakeApi({ ...base, 'GET /api/v1/liquidations': [200, { items: [large, liquidation], next: null }] })
   renderAt('/history/liquidations')
   expect(await screen.findByText('-610.00 USDT')).toBeInTheDocument()
-  expect(screen.getByText('10.00 USDT')).toBeInTheDocument()
-  expect(screen.getByText('27.25 USDT')).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: '10.00 USDT' })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: '27.25 USDT' })).toBeInTheDocument()
 })
 
 test('the closing order cannot be cancelled', async () => {

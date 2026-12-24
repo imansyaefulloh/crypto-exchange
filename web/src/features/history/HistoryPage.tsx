@@ -1,207 +1,195 @@
-import { NavLink, Navigate, useParams } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { NavLink, Navigate, useParams, useSearchParams } from 'react-router'
 import { PageTitle } from '../../components/PageTitle'
-import { PagedTable, Pnl, SideLabel } from '../../components/table'
-import { formatDecimal, formatTime, formatUsdt } from '../../lib/format'
-import { percent } from '../trade/funding'
-import { explainReason } from '../trade/reasons'
-import { useFillHistory, useLiquidationHistory, useFundingHistory, useOrderHistory, useTriggerHistory } from './api'
+import { PagedTable } from '../../components/table'
+import { sumDecimals } from '../../lib/decimal'
+import { formatTime } from '../../lib/format'
+import { useMarkets } from '../trade/api'
+import { useFillHistory, useFundingHistory, useLiquidationHistory, useOrderHistory, useTriggerHistory } from './api'
+import type { Fill, FundingPayment, Liquidation } from './api'
+import { fillColumns, fundingColumns, liquidationColumns, orderColumns, triggerColumns, type Column } from './columns'
+import { HistoryList, type Total } from './HistoryList'
+
+const NO_ORDERS = "You haven't placed any orders yet."
+const NO_FILLS = 'None of your orders has been filled yet.'
+const NO_FUNDING = 'You have no funding payments yet. They happen every 8 hours while you have a position.'
+
+interface ListProps {
+  symbol: string
+  onShowAll: () => void
+}
 
 const LISTS = {
-  orders: { title: 'Orders', List: Orders },
-  triggers: { title: 'Take-profit and stop-loss', List: Triggers },
-  fills: { title: 'Fills', List: Fills },
-  funding: { title: 'Funding', List: Funding },
-  liquidations: { title: 'Liquidations', List: Liquidations },
+  orders: {
+    title: 'Orders',
+    about: 'Every order you placed, and what became of it.',
+    List: (props: ListProps) => (
+      <HistoryList {...props} query={useOrderHistory(props.symbol)} columns={orderColumns} empty={NO_ORDERS} />
+    ),
+  },
+  triggers: {
+    title: 'Take-profit and stop-loss',
+    about: 'The prices at which a position should close by itself, and whether they did it.',
+    List: (props: ListProps) => (
+      <HistoryList
+        {...props}
+        query={useTriggerHistory(props.symbol)}
+        columns={[...triggerColumns, { title: 'Last change', cell: (t) => formatTime(t.updated_at) }]}
+        timeTitle="Set at"
+        empty="You haven't set a take-profit or stop-loss yet."
+      />
+    ),
+  },
+  fills: {
+    title: 'Fills',
+    about: 'Every trade that filled an order of yours. One order can have several.',
+    List: (props: ListProps) => (
+      <HistoryList {...props} query={useFillHistory(props.symbol)} columns={fillColumns} empty={NO_FILLS} totals={fillTotals} />
+    ),
+  },
+  funding: {
+    title: 'Funding',
+    about: 'What you paid to the other side of the market, or received from it, while you had a position.',
+    List: (props: ListProps) => (
+      <HistoryList {...props} query={useFundingHistory(props.symbol)} columns={fundingColumns} empty={NO_FUNDING} totals={fundingTotals} />
+    ),
+  },
+  liquidations: {
+    title: 'Liquidations',
+    about: 'Positions that the exchange closed because their margin was nearly used up, and where that margin went.',
+    List: (props: ListProps) => (
+      <HistoryList
+        {...props}
+        query={useLiquidationHistory(props.symbol)}
+        columns={liquidationColumns}
+        empty="None of your positions has been liquidated."
+        goodWhenEmpty
+        totals={liquidationTotals}
+      />
+    ),
+  },
+}
+
+const minus = (value: string) => (value.startsWith('-') ? value.slice(1) : `-${value}`)
+
+function fillTotals(fills: Fill[]): Total[] {
+  const profit = sumDecimals(fills.map((f) => f.realized_pnl))
+  const fees = sumDecimals(fills.map((f) => f.fee))
+  return [
+    { title: 'Realized PnL', value: profit, signed: true },
+    { title: 'Fees', value: fees },
+    { title: 'After fees', value: sumDecimals([profit, minus(fees)]), signed: true },
+  ]
+}
+
+function fundingTotals(payments: FundingPayment[]): Total[] {
+  const amounts = payments.map((p) => p.amount)
+  return [
+    { title: 'Received', value: sumDecimals(amounts.filter((a) => !a.startsWith('-'))) },
+    { title: 'Paid', value: sumDecimals(amounts.filter((a) => a.startsWith('-')).map(minus)) },
+    { title: 'Together', value: sumDecimals(amounts), signed: true },
+  ]
+}
+
+function liquidationTotals(liquidations: Liquidation[]): Total[] {
+  return [
+    { title: 'Loss', value: sumDecimals(liquidations.map((l) => l.realized_pnl)), signed: true },
+    { title: 'Fees', value: sumDecimals(liquidations.map((l) => l.fee)) },
+    { title: 'Returned', value: sumDecimals(liquidations.map((l) => l.returned)) },
+  ]
 }
 
 export function HistoryPage() {
   const { list = '' } = useParams()
+  const [search, setSearch] = useSearchParams()
+  const markets = useMarkets().data
+  const nav = useRef<HTMLElement>(null)
+  // On a phone, not every title fits. The chosen one has to be visible.
+  useEffect(() => {
+    const chosen = nav.current?.querySelector<HTMLElement>('[aria-current]')
+    if (nav.current && chosen) nav.current.scrollLeft = chosen.offsetLeft - (nav.current.clientWidth - chosen.offsetWidth) / 2
+  }, [list])
   if (!Object.hasOwn(LISTS, list)) return <Navigate to="/history/orders" replace />
-  const { title, List } = LISTS[list as keyof typeof LISTS]
+  const { title, about, List } = LISTS[list as keyof typeof LISTS]
+
+  const wanted = search.get('market') ?? ''
+  const symbol = !markets || markets.some((m) => m.symbol === wanted) ? wanted : ''
+  const choose = (market: string) => {
+    setSearch(market ? { market } : {}, { replace: true })
+  }
   return (
-    <div className="mx-auto mt-6 max-w-5xl space-y-4">
+    <div className="mx-auto mt-6 max-w-6xl space-y-4">
       <PageTitle tab={title}>History</PageTitle>
-      <nav aria-label="History" className="flex gap-4">
+      <nav ref={nav} aria-label="History" className="relative flex gap-x-6 overflow-x-auto border-b border-line text-sm [scrollbar-width:none]">
         {Object.entries(LISTS).map(([name, { title }]) => (
           <NavLink
             key={name}
-            to={`/history/${name}`}
-            className={({ isActive }) => (isActive ? 'font-semibold text-accent' : 'text-muted')}
+            to={{ pathname: `/history/${name}`, search: symbol && `?market=${symbol}` }}
+            className={({ isActive }) =>
+              `shrink-0 border-b-2 py-2.5 -outline-offset-2 ${isActive ? 'border-accent font-semibold' : 'border-transparent text-muted hover:text-slate-100'}`
+            }
           >
             {title}
           </NavLink>
         ))}
       </nav>
-      <section className="rounded-lg border border-line bg-panel p-4">
-        <List />
-      </section>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <p className="text-sm text-muted">{about}</p>
+        {markets && (
+          <div role="group" aria-label="Market" className="flex flex-wrap gap-1 rounded-md bg-panel p-1 text-xs font-medium">
+            {['', ...markets.map((m) => m.symbol)].map((market) => (
+              <button
+                key={market}
+                type="button"
+                aria-pressed={market === symbol}
+                className={`rounded px-1.5 py-1 whitespace-nowrap sm:px-3 ${market === symbol ? 'bg-line' : 'text-muted hover:text-slate-100'}`}
+                onClick={() => {
+                  choose(market)
+                }}
+              >
+                {market || 'All markets'}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {/* The key starts every list from its own beginning. */}
+      <List
+        key={list}
+        symbol={symbol}
+        onShowAll={() => {
+          choose('')
+        }}
+      />
     </div>
   )
 }
 
-const STATUS = {
-  pending: 'Pending',
-  open: 'Open',
-  partially_filled: 'Partly filled',
-  filled: 'Filled',
-  cancelled: 'Cancelled',
-  rejected: 'Rejected',
-}
+type PagedQuery<T> = Parameters<typeof PagedTable>[0]['query'] & { data?: { pages: { items: T[] }[] } }
 
-export function Orders() {
-  const query = useOrderHistory()
-  const orders = query.data?.pages.flatMap((page) => page.items) ?? []
+/** The same lists in the small panel below the chart, where every row has to be short. */
+function Compact<T extends { id: string; symbol: string; created_at: string }>(props: { query: PagedQuery<T>; columns: Column<T>[]; empty: string }) {
+  const { query, columns, empty } = props
   return (
     <PagedTable
       query={query}
-      empty="You haven't placed any orders yet."
-      columns={['Time', 'Market', 'Side', 'Type', 'Price', 'Quantity', 'Filled', 'Status']}
-      rows={orders.map((o) => (
-        <tr key={o.id}>
-          <td>{formatTime(o.created_at)}</td>
-          <td>{o.symbol}</td>
-          <td>
-            <SideLabel side={o.side} />
-          </td>
-          <td>{o.type === 'limit' ? 'Limit' : 'Market'}</td>
-          <td>{o.type === 'market' ? '–' : formatDecimal(o.price, 1)}</td>
-          <td>{formatDecimal(o.quantity, 0)}</td>
-          <td>{formatDecimal(o.filled, 0)}</td>
-          <td className="whitespace-normal">
-            {STATUS[o.status]}
-            {(o.take_profit || o.stop_loss) && (
-              <span className="text-muted">
-                {' '}
-                · Take-profit {o.take_profit ? formatDecimal(o.take_profit, 1) : 'none'}, stop-loss{' '}
-                {o.stop_loss ? formatDecimal(o.stop_loss, 1) : 'none'}
-              </span>
-            )}
-            {o.reduce_only && <span className="text-muted"> · Reduce only</span>}
-            {o.reason && <p className="text-xs text-muted">{explainReason(o.reason)}</p>}
-          </td>
+      empty={empty}
+      columns={['Time', 'Market', ...columns.map((c) => c.title)]}
+      rows={(query.data?.pages.flatMap((page) => page.items) ?? []).map((row) => (
+        <tr key={row.id}>
+          <td>{formatTime(row.created_at)}</td>
+          <td>{row.symbol}</td>
+          {columns.map((c) => (
+            <td key={c.title} className={c.text ? 'whitespace-normal' : ''}>
+              {c.cell(row)}
+            </td>
+          ))}
         </tr>
       ))}
     />
   )
 }
 
-export function Fills() {
-  const query = useFillHistory()
-  const fills = query.data?.pages.flatMap((page) => page.items) ?? []
-  return (
-    <PagedTable
-      query={query}
-      empty="None of your orders has been filled yet."
-      columns={['Time', 'Market', 'Side', 'Role', 'Price', 'Quantity', 'Fee', 'Realized PnL']}
-      rows={fills.map((f) => (
-        <tr key={f.id}>
-          <td>{formatTime(f.created_at)}</td>
-          <td>{f.symbol}</td>
-          <td>
-            <SideLabel side={f.side} />
-          </td>
-          <td>{f.role === 'maker' ? 'Maker' : 'Taker'}</td>
-          <td>{formatDecimal(f.price, 1)}</td>
-          <td>{formatDecimal(f.quantity, 0)}</td>
-          <td>{formatUsdt(f.fee)}</td>
-          <td>
-            <Pnl value={f.realized_pnl}>{formatUsdt(f.realized_pnl)}</Pnl>
-          </td>
-        </tr>
-      ))}
-    />
-  )
-}
-
-function Liquidations() {
-  const query = useLiquidationHistory()
-  const liquidations = query.data?.pages.flatMap((page) => page.items) ?? []
-  return (
-    <PagedTable
-      query={query}
-      empty="None of your positions has been liquidated."
-      columns={['Time', 'Market', 'Position', 'Entry price', 'Mark price', 'Closed at', 'Margin', 'Loss', 'Paid by the fund', 'Fee', 'Returned']}
-      rows={liquidations.map((l) => (
-        <tr key={l.id}>
-          <td>{formatTime(l.created_at)}</td>
-          <td>{l.symbol}</td>
-          <td className={l.side === 'long' ? 'text-buy' : 'text-sell'}>
-            {l.side === 'long' ? 'Long' : 'Short'} {formatDecimal(l.quantity, 0)}
-          </td>
-          <td>{formatDecimal(l.entry_price, 1)}</td>
-          <td>{formatDecimal(l.mark_price, 1)}</td>
-          <td>{l.finished && l.close_price ? formatDecimal(l.close_price, 1) : 'In progress'}</td>
-          <td>{formatUsdt(l.margin)}</td>
-          <td>
-            <Pnl value={l.realized_pnl}>{formatUsdt(l.realized_pnl)}</Pnl>
-          </td>
-          <td>{formatUsdt(l.insured)}</td>
-          <td>{formatUsdt(l.fee)}</td>
-          <td>{formatUsdt(l.returned)}</td>
-        </tr>
-      ))}
-    />
-  )
-}
-
-const TRIGGER_STATUS = { active: 'Active', triggered: 'Triggered', cancelled: 'Cancelled' }
-
-// Why a trigger ended without closing the position.
-const TRIGGER_REASONS: Record<string, string> = {
-  cancelled_by_user: 'You removed it.',
-  replaced: 'You replaced it with another price.',
-  other_triggered: 'The other trigger closed the position.',
-  position_closed: 'The position was closed before.',
-  liquidation: 'The position was liquidated before.',
-}
-
-function Triggers() {
-  const query = useTriggerHistory()
-  const triggers = query.data?.pages.flatMap((page) => page.items) ?? []
-  return (
-    <PagedTable
-      query={query}
-      empty="You haven't set a take-profit or stop-loss yet."
-      columns={['Set at', 'Market', 'Type', 'Price', 'Status', 'Last change']}
-      rows={triggers.map((t) => (
-        <tr key={t.id}>
-          <td>{formatTime(t.created_at)}</td>
-          <td>{t.symbol}</td>
-          <td>{t.kind === 'take_profit' ? 'Take-profit' : 'Stop-loss'}</td>
-          <td>{formatDecimal(t.price, 1)}</td>
-          <td className="whitespace-normal">
-            {TRIGGER_STATUS[t.status]}
-            {t.reason && <p className="text-xs text-muted">{TRIGGER_REASONS[t.reason] ?? t.reason}</p>}
-          </td>
-          <td>{formatTime(t.updated_at)}</td>
-        </tr>
-      ))}
-    />
-  )
-}
-
-export function Funding() {
-  const query = useFundingHistory()
-  const payments = query.data?.pages.flatMap((page) => page.items) ?? []
-  return (
-    <PagedTable
-      query={query}
-      empty="You have no funding payments yet. They happen every 8 hours while you have a position."
-      columns={['Time', 'Market', 'Position', 'Mark price', 'Rate', 'You received or paid']}
-      rows={payments.map((p) => (
-        <tr key={p.id}>
-          <td>{formatTime(p.created_at)}</td>
-          <td>{p.symbol}</td>
-          <td className={p.side === 'long' ? 'text-buy' : 'text-sell'}>
-            {p.side === 'long' ? 'Long' : 'Short'} {formatDecimal(p.quantity, 0)}
-          </td>
-          <td>{formatDecimal(p.mark_price, 1)}</td>
-          <td>{percent(p.rate)}</td>
-          <td>
-            <Pnl value={p.amount}>{formatUsdt(p.amount)}</Pnl>
-          </td>
-        </tr>
-      ))}
-    />
-  )
-}
+export const Orders = () => <Compact query={useOrderHistory()} columns={orderColumns} empty={NO_ORDERS} />
+export const Fills = () => <Compact query={useFillHistory()} columns={fillColumns} empty={NO_FILLS} />
+export const Funding = () => <Compact query={useFundingHistory()} columns={fundingColumns} empty={NO_FUNDING} />

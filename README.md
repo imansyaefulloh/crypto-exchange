@@ -125,6 +125,8 @@ git switch --detach slice-07-limit-orders                    # see the code at t
 
 ## Find your way
 
+New here? [The developer guide](docs/guide/README.md) shows how to operate, debug, and extend the exchange.
+
 | Folder | Content |
 |---|---|
 | `cmd/` | One small `main.go` per program |

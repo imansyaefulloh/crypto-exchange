@@ -6,35 +6,43 @@ import { Pnl } from './components/table'
 import { useSession } from './features/auth/useSession'
 import { LivePanel } from './features/home/LivePanel'
 import { MarketTable } from './features/home/MarketTable'
+import { Survival } from './features/home/Survival'
 import { useMarkets } from './features/trade/api'
 import { addUp, useBalance } from './features/wallet/api'
 import { fetchReadiness } from './lib/api'
-import { formatUsdt } from './lib/format'
+import { formatUsdt, toCents } from './lib/format'
 
-const MAIN_BUTTON = 'rounded-md bg-accent px-6 py-3 font-semibold text-black hover:brightness-110'
-const SECOND_BUTTON = 'rounded-md bg-line px-6 py-3 font-semibold hover:bg-slate-600'
+const MAIN_BUTTON = 'rounded-md bg-accent px-6 py-3 text-center font-semibold text-black hover:brightness-110'
+const SECOND_BUTTON = 'rounded-md bg-line px-6 py-3 text-center font-semibold hover:bg-slate-600'
+const HEADING = 'text-3xl font-semibold tracking-tight text-balance sm:text-4xl'
 const SOURCE = 'https://github.com/imansyaefulloh/crypto-exchange'
 
 export function HomePage() {
   const session = useSession()
   return (
-    <div className="mx-auto max-w-6xl space-y-16 pt-8 lg:space-y-24 lg:pt-16">
-      <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-        <div>
-          <PageTitle className="text-4xl leading-tight font-semibold text-balance sm:text-5xl sm:leading-tight">
-            Practice futures trading without risk
+    <div className="mx-auto max-w-7xl space-y-24 pt-10 lg:space-y-32 lg:pt-16">
+      <div className="space-y-10 lg:space-y-14">
+        <div className="grid items-end gap-x-16 gap-y-6 lg:grid-cols-[1fr_26rem]">
+          <PageTitle
+            tab="Practice futures trading without risk"
+            className="text-5xl leading-none font-semibold tracking-tighter sm:text-7xl sm:leading-none lg:text-6xl lg:leading-none xl:text-8xl xl:leading-none"
+          >
+            Make your worst trades here
           </PageTitle>
-          <p className="mt-5 max-w-lg text-lg text-muted">
-            Trade Bitcoin and Ether futures with fake money. The order book, the leverage, and the liquidations work like on
-            a real exchange.
-          </p>
-          <div className="mt-8 min-h-28">{!session.isPending && (session.data ? <Money /> : <Invitation />)}</div>
+          <div>
+            <p className="text-lg text-pretty text-slate-300">
+              A futures exchange with real rules and fake money. Trade Bitcoin and Ether, get liquidated, and try again. It
+              costs you nothing.
+            </p>
+            <div className="mt-6 min-h-12">{!session.isPending && (session.data ? <Money /> : <Invitation />)}</div>
+          </div>
         </div>
         <LivePanel />
       </div>
       <MarketTable />
-      {!session.isPending && !session.data && <Steps />}
+      <Survival />
       <Rules />
+      {!session.isPending && !session.data && <Steps />}
       <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-line pt-6 text-sm text-muted">
         <ApiStatus />
         <a href={SOURCE} className="hover:text-slate-100 hover:underline">
@@ -47,7 +55,7 @@ export function HomePage() {
 
 function Invitation() {
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex flex-wrap gap-3 *:grow sm:*:grow-0">
       <Link to="/register" className={MAIN_BUTTON}>
         Create account
       </Link>
@@ -62,19 +70,20 @@ function Invitation() {
 function Money() {
   const { data } = useBalance()
   const sums = data && addUp(data)
+  const profit = toCents(sums?.profit ?? '0')
   return (
     <>
       <dl className="flex flex-wrap gap-x-10 gap-y-3 tabular-nums">
         <div>
           <dt className="text-sm text-muted">Total value</dt>
-          <dd className="text-2xl font-semibold">{sums ? formatUsdt(sums.total) : '–'}</dd>
+          <dd className="text-2xl font-semibold">{sums ? formatUsdt(toCents(sums.total)) : '–'}</dd>
         </div>
         <div>
           <dt className="text-sm text-muted">Unrealized PnL</dt>
-          <dd className="text-2xl font-semibold">{sums ? <Pnl value={sums.profit}>{formatUsdt(sums.profit)}</Pnl> : '–'}</dd>
+          <dd className="text-2xl font-semibold">{sums ? <Pnl value={profit}>{formatUsdt(profit)}</Pnl> : '–'}</dd>
         </div>
       </dl>
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-wrap gap-3 *:grow sm:*:grow-0">
         <Link to="/trade" className={MAIN_BUTTON}>
           Trade now
         </Link>
@@ -86,6 +95,7 @@ function Money() {
   )
 }
 
+/** The last thing on the page, for a visitor who has read all of it. */
 function Steps() {
   const steps = [
     ['Create an account', 'An email address and a password are enough. We send you a link to confirm the address.'],
@@ -93,18 +103,23 @@ function Steps() {
     ['Open a position', 'Go long if you expect a higher price, or short if you expect a lower one.'],
   ]
   return (
-    <section aria-label="How to start">
-      <h2 className="mb-6 text-2xl font-semibold">Start in three steps</h2>
-      <ol className="grid gap-8 md:grid-cols-3">
+    <section aria-label="How to start" className="rounded-lg border border-line bg-panel p-6 sm:p-10">
+      <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-6">
+        <h2 className={HEADING}>Your first trade is three steps away</h2>
+        <Link to="/register" className={`${MAIN_BUTTON} max-sm:w-full`}>
+          Create account
+        </Link>
+      </div>
+      <ol className="mt-10 grid gap-8 md:grid-cols-3">
         {steps.map(([title, text], i) => (
-          <li key={title} className="flex gap-4">
-            <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-line font-semibold text-accent">
-              {i + 1}
-            </span>
-            <div>
-              <h3 className="mt-1 font-semibold">{title}</h3>
-              <p className="mt-1 text-muted">{text}</p>
-            </div>
+          <li key={title} className="border-t border-slate-600 pt-4">
+            <h3 className="text-lg font-semibold">
+              <span aria-hidden="true" className="mr-3 text-accent tabular-nums">
+                {i + 1}
+              </span>
+              {title}
+            </h3>
+            <p className="mt-2 text-pretty text-muted">{text}</p>
           </li>
         ))}
       </ol>
@@ -118,9 +133,12 @@ function Rules() {
   if (!market) return null
   const percent = (fraction: string) => `${String(Number((100 * Number(fraction)).toFixed(4)))}%`
   return (
-    <section aria-label="Rules">
-      <h2 className="mb-2 text-2xl font-semibold">The rules of a real futures exchange</h2>
-      <dl className="grid gap-x-12 md:grid-cols-2">
+    <section aria-label="Rules" className="grid gap-x-16 gap-y-8 lg:grid-cols-[1fr_2fr]">
+      <div className="self-start lg:sticky lg:top-10">
+        <h2 className={HEADING}>Only the money is fake</h2>
+        <p className="mt-3 text-lg text-pretty text-muted">The rest follows the rules of a real futures exchange.</p>
+      </div>
+      <dl className="border-t border-line">
         <Rule title={`Up to ${String(market.max_leverage)}x leverage`}>
           Every position has its own margin, so one bad trade can&apos;t take the rest of your money.
         </Rule>
@@ -142,9 +160,9 @@ function Rules() {
 
 function Rule({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="border-b border-line py-5">
+    <div className="grid gap-x-8 gap-y-1 border-b border-line py-6 sm:grid-cols-2">
       <dt className="text-lg font-semibold">{title}</dt>
-      <dd className="mt-1 text-muted">{children}</dd>
+      <dd className="text-pretty text-muted">{children}</dd>
     </div>
   )
 }

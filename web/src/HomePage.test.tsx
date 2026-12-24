@@ -1,4 +1,5 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { apiError, fakeApi, renderAt } from './test/render'
 import { FakeSocket } from './test/socket'
@@ -35,7 +36,7 @@ test.each([
 test('always says that prices and money are simulated', () => {
   readiness(respondWith(200, '{"status":"ok"}'))
   renderAt('/')
-  expect(screen.getByRole('note')).toHaveTextContent('Prices and money here are simulated')
+  expect(screen.getByRole('note')).toHaveTextContent('Simulation only. Prices and balances are made up, and no real money is involved.')
 })
 
 type Reply = [number, unknown]
@@ -94,12 +95,13 @@ test('a trader sees their money instead of the invitation', async () => {
   fakeApi({
     ...base,
     'GET /api/v1/me': [200, { id: '1', email: 'ana@example.com', verified: true }],
-    'GET /api/v1/account': [200, { available: '1000.000000', in_orders: '50.000000', in_positions: '600.000000', positions: [position], leverage: {} }],
+    'GET /api/v1/account': [200, { available: '1000.004321', in_orders: '50.000000', in_positions: '600.000000', positions: [position], leverage: {} }],
   })
   renderAt('/')
   const main = within(screen.getByRole('main'))
   expect(await main.findByText('1,629.50 USDT')).toBeInTheDocument()
   expect(main.getByRole('link', { name: 'Deposit' })).toHaveAttribute('href', '/wallet')
+  expect(main.queryByRole('region', { name: 'How to start' })).not.toBeInTheDocument()
   expect(main.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
 })
 
@@ -107,4 +109,30 @@ test('the page explains when the markets cannot be loaded', async () => {
   fakeApi({ 'GET /api/v1/markets': [500, apiError('internal', 'Something went wrong on our side.')] })
   renderAt('/')
   expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong on our side.')
+})
+
+test('a visitor can replay the day with their own leverage', async () => {
+  fakeApi(base)
+  renderAt('/')
+  const lab = within(await screen.findByRole('region', { name: 'Would you have survived today?' }))
+  // The price rose by 2%, from 60,000 to 61,200.
+  expect(lab.getByRole('radio', { name: 'Long' })).toBeChecked()
+  expect(lab.getByText('120.00 USDT')).toBeInTheDocument()
+  expect(lab.getByRole('status')).toHaveTextContent('Still open')
+
+  await userEvent.click(lab.getByRole('radio', { name: 'Short' }))
+  expect(lab.getByText('80.00 USDT')).toBeInTheDocument()
+
+  // At 50x, a long position ends at 59,095.5, and the price went down to 59,000.
+  await userEvent.click(lab.getByRole('radio', { name: 'Long' }))
+  fireEvent.change(lab.getByRole('slider', { name: 'Leverage' }), { target: { value: '50' } })
+  expect(lab.getByRole('status')).toHaveTextContent('Liquidated within 15 minutes')
+  expect(lab.queryByText(/^[1-9][\d.,]* USDT$/)).not.toBeInTheDocument()
+})
+
+test('without trades, there is no day to replay', async () => {
+  fakeApi({ ...base, 'GET /api/v1/markets/BTCUSDT-PERP/candles?interval=15m': [200, []] })
+  renderAt('/')
+  expect(await screen.findByText('Up to 50x leverage')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Would you have survived today?' })).not.toBeInTheDocument()
 })

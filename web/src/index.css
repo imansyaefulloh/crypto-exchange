@@ -20,6 +20,8 @@ html {
   font-size: max(100%, min(10px + 0.3125vw, 10.24px + 0.6vh));
   /* The columns next to the chart get some of the additional width too. */
   --extra: max(0px, (100vw - 1920px) * 0.06);
+  /* The navbar stays at the top, and must not cover what the Tab key or a link scrolls to. */
+  scroll-padding-top: 4rem;
 }
 
 body {

@@ -401,7 +401,7 @@ Bot orders are saved only if they fill. Otherwise, constant requoting would fill
 | Register, verify email, log in, forgot password, reset password | Account forms |
 | Trade | Chart, book, trades, order form, positions with take-profit and stop-loss, open orders |
 | Wallet | Balances, fake deposit, ledger history |
-| History | Orders, take-profit and stop-loss, fills, funding, liquidations |
+| History | Orders, take-profit and stop-loss, fills, funding, liquidations. Grouped by day, filtered by market, with totals of the rows shown |
 | Admin | Scenario buttons and simulator status |
 
 The trading screen is designed for desktop first and stays usable at 375 px wide. Forms and orders work by keyboard, and color is never the only sign of buy or sell.
