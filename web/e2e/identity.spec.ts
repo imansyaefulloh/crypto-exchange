@@ -17,7 +17,8 @@ test('register, verify, log in, and reset the password', async ({ page, browser 
   await phone.getByRole('button', { name: 'Send a reset link' }).click()
   await phone.goto(await linkFromEmail(phone.request, email, 'Reset your password'))
   await expect(phone).toHaveURL(/reset-password$/)
-  await phone.getByLabel('New password').fill('the second password')
+  await phone.getByLabel('New password', { exact: true }).fill('the second password')
+  await phone.getByLabel('Confirm new password').fill('the second password')
   await phone.getByRole('button', { name: 'Change password' }).click()
   await expect(phone.getByRole('heading', { name: 'Password changed' })).toBeVisible()
 

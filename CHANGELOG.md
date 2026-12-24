@@ -10,6 +10,7 @@ On the `development` branch, not on the live site yet.
 
 - **Emails:** designed, with a button, instead of plain text. They contain no pictures that a mail program could block.
 - **Email verification and password reset:** every page says what happens next, how long a link works, and what to do when no email arrives.
+- **New password:** you type it twice when you reset it, so a typing mistake can't lock you out.
 
 ## 2026-12-24
 

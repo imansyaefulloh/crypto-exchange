@@ -9,6 +9,7 @@ import { useLinkToken } from './useLinkToken'
 export function ResetPasswordPage() {
   const token = useLinkToken()
   const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const queryClient = useQueryClient()
   const submit = useMutation({
@@ -42,7 +43,8 @@ export function ResetPasswordPage() {
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault()
-          const found = checkPassword(password)
+          // Nobody can see what they type here, so a mistake would lock them out.
+          const found = checkPassword(password) ?? (password === again ? null : 'The two passwords are not the same.')
           setProblem(found)
           if (!found) submit.mutate({ token, password })
         }}
@@ -56,6 +58,15 @@ export function ResetPasswordPage() {
           value={password}
           onChange={(e) => {
             setPassword(e.target.value)
+          }}
+        />
+        <TextField
+          label="Confirm new password"
+          type="password"
+          autoComplete="new-password"
+          value={again}
+          onChange={(e) => {
+            setAgain(e.target.value)
           }}
         />
         <Button busy={submit.isPending} className="h-11 w-full">
