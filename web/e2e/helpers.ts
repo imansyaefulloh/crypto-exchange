@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 
 const MAILPIT = 'http://localhost:8025/api/v1'
@@ -71,7 +71,13 @@ export async function newTrader(browser: Browser, amount: string): Promise<Page>
 export async function newAdmin(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext()).newPage()
   const email = await signUp(page)
-  execFileSync('make', ['admin', `EMAIL=${email}`], { cwd: '..' })
+  // Waiting without blocking, because another user may be busy in the same test.
+  await new Promise<void>((resolve, reject) => {
+    execFile('make', ['admin', `EMAIL=${email}`], { cwd: '..' }, (error) => {
+      if (error) reject(error)
+      else resolve()
+    })
+  })
   await page.goto('/admin')
   return page
 }
