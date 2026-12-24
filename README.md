@@ -125,7 +125,7 @@ git switch --detach slice-07-limit-orders                    # see the code at t
 
 ## Find your way
 
-New here? [The developer guide](docs/guide/README.md) shows how to operate, debug, and extend the exchange.
+New here? [The developer guide](docs/guide/README.md) shows how to operate, debug, and extend the exchange. [The changelog](CHANGELOG.md) lists every feature.
 
 | Folder | Content |
 |---|---|

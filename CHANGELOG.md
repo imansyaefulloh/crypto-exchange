@@ -1,0 +1,44 @@
+# Changelog
+
+What changed for people who use or run the exchange, newest first. One line per feature. The commits explain why and how, and [the specification](docs/SPEC.md) has the exact rules.
+
+## Unreleased
+
+On the `development` branch, not on the live site yet.
+
+### Added
+
+- **Drawing tools:** lines, channels, Fibonacci levels, long and short forecasts, measuring tools, brushes, and shapes. A magnet snaps them to the candles.
+- **Chart types:** eleven of them, such as Heikin Ashi, Renko, and Point & Figure.
+- **Timeframes:** seven more, custom ones such as 7 minutes, and a popup to pin your favorites.
+- **"Would you have survived today?":** replays the last 24 hours on the homepage with any leverage.
+- **Account menu:** in a navigation bar that stays at the top.
+- **Developer guide:** how to [operate, debug, and extend](docs/guide/README.md) the exchange, with [diagrams](docs/diagrams/README.md) of every process.
+
+### Changed
+
+- **Homepage:** shows the live market with candles and the order book.
+- **Trade page:** fills the screen up to 4K, gives the chart more room, and can hide the account panel.
+- **Order form:** buying and selling are side by side, each with its own size and triggers.
+- **Leverage:** a slider in a popup shows the largest position and the price move that would liquidate it.
+- **Funding:** explained in a popup.
+- **Order book:** the market maker offers 19 prices on each side instead of 5.
+- **Wallet:** shows where your money is, your open positions, and what is left of the daily deposit limit.
+- **History:** grouped by day, filtered by market, with totals.
+- **Speed:** the worker saves records in groups, which leaves more processor time for orders.
+
+### Fixed
+
+- The crosshair follows the pointer instead of jumping to closing prices.
+- The focus outline no longer covers the labels of take-profit and stop-loss.
+
+## 1.0.0 – 2026-12-23
+
+The first version on [exchange.imans.dev](https://exchange.imans.dev). It was built in 19 steps, and [each has a tag](README.md#learn-from-the-history).
+
+- **Accounts:** registration with email verification, password reset, and fake deposits.
+- **Trading:** BTC and ETH futures with limit, market, and reduce-only orders, take-profit and stop-loss, and up to 50x leverage.
+- **Risk:** isolated margin, liquidation with an insurance fund, and funding every 8 hours.
+- **Live market:** order book, trades, and candles, with prices and bots that never sleep.
+- **Admin page:** can crash the market.
+- **Operations:** metrics, logs, traces, dashboards, and alerts.

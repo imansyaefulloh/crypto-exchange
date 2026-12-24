@@ -16,7 +16,8 @@
 3. Write the failing test, then the code. Keep each commit small and working.
 4. Run `make lint` and the tests for your change.
 5. Change the [diagrams](../diagrams/README.md) and this guide in the same commit when they are no longer true.
-6. Merge into `development`. The owner reviews it there and merges into `main`.
+6. Add one line per feature to "Unreleased" in the [changelog](../../CHANGELOG.md), in the same branch. Write what a user notices. Leave out tests, refactorings, and fixes of something that is still unreleased.
+7. Merge into `development`. The owner reviews it there and merges into `main`. "Unreleased" then gets a version and a date.
 
 GitHub runs all checks for every pushed branch. A push to `main` also publishes new images, but doesn't change the server. Collect commits before you push, to save GitHub Actions minutes.
 
