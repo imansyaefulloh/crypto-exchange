@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { PriceBar } from '../priceBars'
-import { calculate, create, INDICATORS, MAX_INDICATORS, parseIndicators, problemOf, titleOf, writeIndicators, type Indicator, type IndicatorKind } from './catalog'
+import { calculate, create, INDICATORS, MAX_INDICATORS, parseIndicators, problemOf, textOf, titleOf, writeIndicators, type Indicator, type IndicatorKind } from './catalog'
 
 const HOUR = 3600
 const bar = (i: number, high: number, low: number, close: number, more: Partial<PriceBar> = {}): PriceBar => ({ time: i * HOUR, open: close, high, low, close, volume: 1, ...more })
@@ -94,6 +94,11 @@ test('several averages get different lengths and colors', () => {
   expect(new Set(three.map((i) => i.colors[0])).size).toBe(3)
   expect(new Set(three.map((i) => i.id)).size).toBe(3)
   expect(titleOf(create('macd', []))).toBe('MACD 12 26 9 close')
+  // Some choices are only worth a word when they are unusual.
+  const [atr, cvd] = [create('atr', []), create('cvd', [])]
+  expect([atr, cvd].map(titleOf)).toEqual(['ATR 14', 'CVD'])
+  expect(titleOf({ ...atr, inputs: { length: 9, smoothing: 'ema' } })).toBe('ATR 9 ema')
+  expect(titleOf({ ...cvd, inputs: { reset: 'day' } })).toBe('CVD day')
 })
 
 test('impossible values are explained', () => {
@@ -119,4 +124,11 @@ test('saved indicators come back, and broken ones are ignored', () => {
   expect(fixed).toEqual({ ...ma, inputs: { length: 7, source: 'close' }, colors: [INDICATORS.ma.lines[0]?.color] })
   expect(parseIndicators(JSON.stringify([ma, ma]))).toHaveLength(1)
   expect(parseIndicators(JSON.stringify(Array.from({ length: 50 }, (_, i) => ({ ...ma, id: String(i) }))))).toHaveLength(MAX_INDICATORS)
+})
+
+test('a value has the digits of its scale, and there is no minus before zero', () => {
+  const decimals = { price: 1, quantity: 3 }
+  expect(textOf(create('ma', []), 46123.456, decimals)).toBe('46,123.5')
+  expect(textOf(create('macd', []), -1234.5, decimals)).toBe('-1,234.50')
+  expect(textOf(create('cvd', []), 0.3 - 0.2 - 0.1 - 1e-16, decimals)).toBe('0.000')
 })

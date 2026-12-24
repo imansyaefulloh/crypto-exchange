@@ -5,19 +5,31 @@ import { fakeApi, renderAt } from '../../test/render'
 import { FakeSocket } from '../../test/socket'
 
 // jsdom has no canvas, so we only look at what the chart is told to draw.
-const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false, volume: true, crosshair: undefined as unknown, series: [] as string[], range: null as unknown, options: null as unknown, base: [] as unknown[], visible: { from: 3, to: 9 }, fontSizes: [] as unknown[], move: (): void => undefined }))
+const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false, volume: true, crosshair: undefined as unknown, series: [] as string[], range: null as unknown, options: null as unknown, base: [] as unknown[], visible: { from: 3, to: 9 }, fontSizes: [] as unknown[], move: (): void => undefined, hover: ((): void => undefined) as (at: { logical?: number }) => void, lines: [] as { type: string; pane: number; data: { time: number; value?: number }[] }[] }))
 vi.mock('lightweight-charts', () => ({
   CandlestickSeries: 'candles',
   HistogramSeries: 'volume',
   BarSeries: 'bars',
   LineSeries: 'line',
+  LineStyle: { Dashed: 2 },
   AreaSeries: 'area',
   BaselineSeries: 'baseline',
   customSeriesDefaultOptions: {},
   TickMarkType: { Time: 3 },
   CrosshairMode: { Normal: 0, Magnet: 1 },
   createChart: (_: unknown, options: { crosshair?: { mode?: number } }) => {
-    const addSeries = (type: string) => {
+    // Only indicators say where they want to be.
+    const addSeries = (type: string, _?: unknown, pane?: number) => {
+      if (pane !== undefined) {
+        const line = { type, pane, data: [] as { time: number; value?: number }[] }
+        drawn.lines.push(line)
+        return {
+          line,
+          setData: (data: typeof line.data) => { line.data = [...data] },
+          update: (row: { time: number }) => { line.data = [...line.data.filter((d) => d.time !== row.time), row] },
+          createPriceLine: () => undefined,
+        }
+      }
       if (type !== 'volume') drawn.series.push(type)
       let last = -Infinity
       return {
@@ -46,6 +58,9 @@ vi.mock('lightweight-charts', () => ({
     return {
       addSeries,
       addCustomSeries: () => addSeries('custom'),
+      removeSeries: ({ line }: { line: unknown }) => { drawn.lines = drawn.lines.filter((l) => l !== line) },
+      panes: () => [],
+      subscribeCrosshairMove: (f: typeof drawn.hover) => { drawn.hover = f },
       applyOptions: (o: { layout?: { fontSize: number } }) => { if (o.layout) drawn.fontSizes.push(o.layout.fontSize) },
       timeScale: () => ({
         logicalToCoordinate: (i: number) => i * 10, width: () => 500, applyOptions: () => undefined, subscribeVisibleLogicalRangeChange: (f: () => void) => { drawn.move = f },
@@ -66,6 +81,7 @@ beforeEach(() => {
   drawn.series = []
   drawn.range = null
   drawn.base = []
+  drawn.lines = []
   drawn.visible = { from: 3, to: 9 }
 })
 
@@ -247,7 +263,7 @@ test('the baseline stays in the middle of what is in sight', async () => {
 test('the time axis shows a clock, but only dates when a candle is a day or longer', async () => {
   localStorage.setItem('timeframe', '1d')
   fakeApi({ ...api, [history('BTC', '1d')]: [200, [candle(0, '1', '1')]] })
-  type Options = { timeScale: { timeVisible: boolean; tickMarkFormatter: (time: number, type: number) => string }; localization: { timeFormatter: (time: number) => string } }
+  type Options = { layout: { panes: { separatorColor: string } }; timeScale: { timeVisible: boolean; tickMarkFormatter: (time: number, type: number) => string }; localization: { timeFormatter: (time: number) => string } }
   const format = () => {
     const { timeScale, localization } = drawn.options as Options
     const midnight = Date.UTC(2026, 0, 2) / 1000
@@ -258,6 +274,7 @@ test('the time axis shows a clock, but only dates when a candle is a day or long
   const clock = { hour: '2-digit', minute: '2-digit' } as const
   renderAt('/trade/BTC')
   await waitFor(() => { expect(drawn.calls.at(-1)?.[1]).toHaveLength(1) })
+  expect((drawn.options as Options).layout.panes.separatorColor).toBe('#2b3139') // By default, it's white.
   // A day begins at midnight in UTC, whatever the time is here.
   const utc = at({ ...day, timeZone: 'UTC' })
   const [visible, date, , pointer] = format()
@@ -310,4 +327,74 @@ test('a broken chart does not take the rest of the page with it', async () => {
   renderAt('/trade/BTC')
   expect(await screen.findByText("The chart can't be shown.")).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Order book' })).toBeInTheDocument()
+})
+
+const ma = { id: 'a', kind: 'ma', inputs: { length: 2, source: 'close' }, colors: ['#f0b90b'] }
+const cvd = { id: 'b', kind: 'cvd', inputs: { reset: 'never' }, colors: ['#5ac8fa'] }
+const legend = async () => within(await screen.findByRole('list', { name: 'Indicators on the chart' }))
+
+test('indicators follow the candles, and their values are on the chart', async () => {
+  localStorage.setItem('indicators', JSON.stringify([ma, cvd]))
+  fakeApi({ ...api, [history('BTC', '1m')]: [200, [{ ...candle(0, '1', '2'), buy_volume: '2' }, { ...candle(1, '2', '1'), buy_volume: '0.25' }]] })
+  renderAt('/trade/BTC')
+  const list = await legend()
+  await waitFor(() => { expect(drawn.lines.map((l) => [l.pane, ...l.data.map((d) => d.value)])).toEqual([[0, undefined, 1.5], [1, 2, 1.5]]) })
+  expect(list.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['MA 2 close 1.5', 'CVD 1.500'])
+
+  receive('candles:BTC:1m', { ...candle(1, '4', '2'), buy_volume: '0.25' })
+  await waitFor(() => { expect(drawn.lines.map((l) => l.data.at(-1)?.value)).toEqual([2.5, 0.5]) })
+  expect(list.getByText('2.5')).toBeInTheDocument()
+})
+
+test('the values are those of the candle under the pointer', async () => {
+  localStorage.setItem('indicators', JSON.stringify([{ ...ma, inputs: { length: 1, source: 'close' } }]))
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  const list = await legend()
+  await waitFor(() => { expect(list.getByRole('listitem')).toHaveTextContent('MA 1 close 2.0') })
+  act(() => { drawn.hover({ logical: 0 }) })
+  expect(list.getByRole('listitem')).toHaveTextContent('MA 1 close 1.0')
+  expect(screen.getByText('C', { exact: false, selector: 'p > span' })).toHaveTextContent('C 1.0')
+  act(() => { drawn.hover({ logical: 7 }) }) // To the right of the newest candle.
+  expect(list.getByRole('listitem')).toHaveTextContent('MA 1 close 2.0')
+  act(() => { drawn.hover({ logical: 0 }) })
+  act(() => { drawn.hover({}) })
+  expect(list.getByRole('listitem')).toHaveTextContent('MA 1 close 2.0')
+})
+
+test('an indicator says when it needs more candles', async () => {
+  localStorage.setItem('indicators', JSON.stringify([{ ...ma, inputs: { length: 99, source: 'close' } }]))
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await waitFor(async () => { expect((await legend()).getByRole('listitem')).toHaveTextContent('MA 99 close needs more candles') })
+})
+
+test('indicators can be added, changed, hidden, and removed on the chart', async () => {
+  localStorage.setItem('indicatorsHidden', 'yes')
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await screen.findByRole('img', { name: /The last price is 2.0/ })
+  await userEvent.click(screen.getByRole('button', { name: 'Indicators' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add MACD' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Indicators' })).getByRole('button', { name: 'Close' }))
+  // Nobody wants to add something and not see it.
+  expect(localStorage.getItem('indicatorsHidden')).toBe('no')
+  await waitFor(() => { expect(drawn.lines.map((l) => [l.type, l.pane])).toEqual([['volume', 1], ['line', 1], ['line', 1]]) })
+  const list = await legend()
+
+  await userEvent.click(list.getByRole('button', { name: /^Settings of MACD/ }))
+  const fast = screen.getByLabelText('Fast length')
+  await userEvent.clear(fast)
+  await userEvent.type(fast, '3')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(list.getByText('MACD 3 26 9 close')).toBeInTheDocument()
+
+  // A hidden one keeps its row, so that it can come back.
+  await userEvent.click(list.getByRole('button', { name: /^Hide MACD/ }))
+  expect(drawn.lines).toEqual([])
+  await userEvent.click(list.getByRole('button', { name: /^Show MACD/ }))
+  expect(drawn.lines).toHaveLength(3)
+  await userEvent.click(list.getByRole('button', { name: /^Remove MACD/ }))
+  expect(drawn.lines).toEqual([])
+  expect(localStorage.getItem('indicators')).toBe('[]')
 })

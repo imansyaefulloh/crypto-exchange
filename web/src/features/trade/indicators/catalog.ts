@@ -1,3 +1,4 @@
+import { formatDecimal } from '../../../lib/format'
 import type { PriceBar } from '../priceBars'
 import { combine, deviation, ema, pricesOf, rma, rsi, sma, SOURCES, superTrend, trueRanges, volumeDelta, type Values } from './math'
 
@@ -5,7 +6,7 @@ export type IndicatorKind = 'ma' | 'ema' | 'bollinger' | 'supertrend' | 'rsi' | 
 
 type Input = { key: string; label: string } & (
   | { type: 'number'; initial: number; min: number; max: number; whole: boolean }
-  | { type: 'choice'; initial: string; options: Record<string, string> }
+  | { type: 'choice'; initial: string; options: Record<string, string>; /** Whether the title leaves out the usual choice. */ quiet?: boolean }
 )
 type Inputs = Record<string, number | string>
 
@@ -37,6 +38,8 @@ export interface Definition {
   lines: Line[]
   /** The names of inputs that are drawn as dashed lines. */
   levels?: string[]
+  /** Whether a line can end and begin again. */
+  gaps?: boolean
   check?: (get: (key: string) => number) => string
   /** The values of every line. */
   calculate: (bars: PriceBar[], number: (key: string) => number, text: (key: string) => string) => Values[]
@@ -82,6 +85,7 @@ export const INDICATORS: Record<IndicatorKind, Definition> = {
     name: 'SuperTrend', short: 'SuperTrend', about: 'Whether the price rises or falls, and where that ends', scale: 'price',
     inputs: [length(10, 'length', 'ATR length'), factor(3, 'Factor')],
     lines: [{ name: 'Rising', color: GREEN }, { name: 'Falling', color: RED }],
+    gaps: true,
     calculate: (bars, number) => {
       const { up, down } = superTrend(bars, number('length'), number('factor'))
       return [up, down]
@@ -109,7 +113,7 @@ export const INDICATORS: Record<IndicatorKind, Definition> = {
   },
   atr: {
     name: 'Average True Range', short: 'ATR', about: 'How much the price moves within a candle', scale: 'price of its own',
-    inputs: [length(14), { key: 'smoothing', label: 'Smoothing', type: 'choice', initial: 'rma', options: { rma: "Wilder's (RMA)", sma: 'Simple (SMA)', ema: 'Exponential (EMA)' } }],
+    inputs: [length(14), { key: 'smoothing', label: 'Smoothing', type: 'choice', initial: 'rma', quiet: true, options: { rma: "Wilder's (RMA)", sma: 'Simple (SMA)', ema: 'Exponential (EMA)' } }],
     lines: [{ name: 'ATR', color: COLORS[3] }],
     calculate: (bars, number, text) => {
       const average = { sma, ema }[text('smoothing')] ?? rma
@@ -118,7 +122,7 @@ export const INDICATORS: Record<IndicatorKind, Definition> = {
   },
   cvd: {
     name: 'Cumulative Volume Delta', short: 'CVD', about: 'What was bought minus what was sold, added up', scale: 'quantity',
-    inputs: [{ key: 'reset', label: 'Start again at zero', type: 'choice', initial: 'never', options: { never: 'Never', day: 'Every day (UTC)', week: 'Every week (UTC)' } }],
+    inputs: [{ key: 'reset', label: 'Start again at zero', type: 'choice', initial: 'never', quiet: true, options: { never: 'Never', day: 'Every day (UTC)', week: 'Every week (UTC)' } }],
     lines: [{ name: 'CVD', color: COLORS[2] }],
     calculate: (bars, _, text) => [volumeDelta(bars, text('reset'))],
   },
@@ -127,6 +131,33 @@ export const INDICATORS: Record<IndicatorKind, Definition> = {
 export function calculate({ kind, inputs }: Indicator, bars: PriceBar[]): Values[] {
   return INDICATORS[kind].calculate(bars, (key) => Number(inputs[key]), (key) => String(inputs[key]))
 }
+
+/** How many digits after the point a market has. */
+export interface Decimals {
+  price: number
+  quantity: number
+}
+
+export function decimalsOf({ kind }: Indicator, { price, quantity }: Decimals): number {
+  switch (INDICATORS[kind].scale) {
+    case 'price':
+      return price
+    case 'price of its own':
+      return price + 1
+    case 'percent':
+      return 2
+    case 'quantity':
+      return quantity
+  }
+}
+
+/** Rounded, because a sum of fractions can miss zero by a tiny bit. */
+export function textOf(indicator: Indicator, value: number, decimals: Decimals) {
+  const precision = decimalsOf(indicator, decimals)
+  return formatDecimal((Number(value.toFixed(precision)) || 0).toFixed(precision), precision)
+}
+
+export const isOwnChart = ({ kind }: Indicator) => INDICATORS[kind].scale !== 'price'
 
 export const initialInputs = ({ inputs }: Definition): Inputs => Object.fromEntries(inputs.map((i) => [i.key, i.initial]))
 
@@ -143,7 +174,10 @@ export function create(kind: IndicatorKind, existing: Indicator[]): Indicator {
 }
 
 /** Such as "MA 7 close". */
-export const titleOf = ({ kind, inputs }: Indicator) => [INDICATORS[kind].short, ...INDICATORS[kind].inputs.map((i) => inputs[i.key])].join(' ')
+export const titleOf = ({ kind, inputs }: Indicator) => {
+  const { short, inputs: all } = INDICATORS[kind]
+  return [short, ...all.filter((i) => !(i.type === 'choice' && i.quiet && inputs[i.key] === i.initial)).map((i) => inputs[i.key])].join(' ')
+}
 
 function problemOfInput(input: Input, value: unknown): string {
   if (input.type === 'choice') return typeof value === 'string' && Object.hasOwn(input.options, value) ? '' : `${input.label} is unknown.`

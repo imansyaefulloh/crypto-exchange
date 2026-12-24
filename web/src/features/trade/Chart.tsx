@@ -14,7 +14,7 @@ import {
   type SeriesType,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ErrorMessage } from '../../components/form'
 import { formatDecimal } from '../../lib/format'
 import type { Market } from './api'
@@ -25,6 +25,9 @@ import { DrawingEngine, type Listener, type Settings } from './drawings/engine'
 import { SelectionBar } from './drawings/SelectionBar'
 import { TOOLS } from './drawings/tools'
 import type { Bar } from './drawings/types'
+import { isOwnChart, type Indicator } from './indicators/catalog'
+import { IndicatorLayer } from './indicators/layer'
+import { Legend } from './indicators/Legend'
 import { minutesOf, type Interval } from './intervals'
 import { priceBars, type PriceBar } from './priceBars'
 
@@ -41,19 +44,22 @@ interface Parts {
   volumes: ISeriesApi<'Histogram'>
   drawn: PriceBar[]
   engine: DrawingEngine
+  layer: IndicatorLayer | null
 }
 
 interface Props extends Pick<Listener, 'onDrawings' | 'onTool'> {
   market: Market
   interval: Interval
   type: ChartType
-  /** The volume is the only indicator so far. */
+  indicators: Indicator[]
+  onIndicators: (indicators: Indicator[]) => void
+  /** The volume counts as one too. */
   indicatorsHidden: boolean
   settings: Settings
 }
 
 /** Draws one market and interval. Use a key to start again for another one. */
-export default function Chart({ market, interval, type, indicatorsHidden, settings, onDrawings, onTool }: Props) {
+export default function Chart({ market, interval, type, indicators, onIndicators, indicatorsHidden, settings, onDrawings, onTool }: Props) {
   const { candles, isSuccess, error } = useCandles(market.symbol, interval)
   const box = useRef<HTMLDivElement>(null)
   const parts = useRef<Parts | null>(null)
@@ -61,6 +67,13 @@ export default function Chart({ market, interval, type, indicatorsHidden, settin
   // The part in sight, for the next chart type.
   const place = useRef<LogicalRange | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  // The bar under the pointer.
+  const [hovered, setHovered] = useState<number | null>(null)
+  const [tops, setTops] = useState<number[]>([])
+  const bars = useMemo(
+    () => priceBars(type, candles.map(chartBar), minutesOf(interval) * 60, 10 ** -market.price_decimals),
+    [type, candles, interval, market.price_decimals],
+  )
 
   useEffect(() => {
     listener.current = { onDrawings, onTool }
@@ -86,7 +99,8 @@ export default function Chart({ market, interval, type, indicatorsHidden, settin
       },
     )
     prices.attachPrimitive(engine)
-    parts.current = { chart, prices, volumes, drawn: [], engine }
+    parts.current = { chart, prices, volumes, drawn: [], engine, layer: null }
+    chart.subscribeCrosshairMove(({ logical }) => { setHovered(logical ?? null) })
     const resize = () => {
       chart.applyOptions({ layout: { fontSize: fontSize() } })
     }
@@ -98,18 +112,18 @@ export default function Chart({ market, interval, type, indicatorsHidden, settin
       parts.current = null
       engine.destroy()
       setSelected(null)
+      setHovered(null)
       chart.remove()
     }
   }, [market.price_decimals, interval, type])
 
   useEffect(() => {
     if (!parts.current) return
-    const bars = candles.map(chartBar)
-    draw(parts.current, type, priceBars(type, bars, minutesOf(interval) * 60, 10 ** -market.price_decimals))
+    draw(parts.current, type, bars)
     if (type === 'baseline') centerBaseline(parts.current)
     if (place.current && !hasOwnPlaces(type)) parts.current.chart.timeScale().setVisibleLogicalRange(place.current)
     place.current = null
-  }, [candles, market.price_decimals, interval, type])
+  }, [bars, market.price_decimals, interval, type])
 
   useEffect(() => {
     parts.current?.engine.update(settings)
@@ -121,24 +135,71 @@ export default function Chart({ market, interval, type, indicatorsHidden, settin
     parts.current?.prices.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: indicatorsHidden ? 0.05 : 0.25 } })
   }, [indicatorsHidden, market.price_decimals, interval, type])
 
+  useEffect(() => {
+    const now = parts.current
+    if (!now || indicatorsHidden) return
+    const layer = new IndicatorLayer(now.chart, indicators.filter((i) => !i.hidden), { price: market.price_decimals, quantity: market.quantity_decimals })
+    layer.draw(now.drawn, 0)
+    now.layer = layer
+    // The names must follow when somebody drags the line between two panes.
+    let observer: ResizeObserver | null = null
+    let frame = 0
+    const follow = () => {
+      const elements = now.chart.panes().map((pane) => pane.getHTMLElement())
+      if (elements.length < 2) return
+      // The library adds a pane to the page only when it paints the next time.
+      if (elements.includes(null)) {
+        frame = requestAnimationFrame(follow)
+        return
+      }
+      observer = new ResizeObserver(() => {
+        const top = box.current?.getBoundingClientRect().top ?? 0
+        setTops(elements.map((e) => (e?.getBoundingClientRect().top ?? 0) - top))
+      })
+      for (const e of elements) if (e) observer.observe(e)
+    }
+    follow()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+      // If the whole chart is gone, so are its lines.
+      if (parts.current !== now) return
+      layer.destroy()
+      now.layer = null
+    }
+  }, [indicators, indicatorsHidden, market.price_decimals, market.quantity_decimals, interval, type])
+
   const drawing = settings.drawings.find((d) => d.id === selected)
 
+  const at = hovered !== null && hovered >= 0 && hovered < bars.length ? hovered : bars.length - 1
+  // Renko and the like can have several bars for one candle, or none.
+  const hoveredCandle = at < bars.length - 1 ? candles.findLast((c) => Date.parse(c.time) / 1000 <= (bars[at]?.time ?? 0)) : undefined
   const last = candles.at(-1)
+  const shown = hoveredCandle ?? last
+  const panes = indicatorsHidden ? 0 : indicators.filter((i) => isOwnChart(i) && !i.hidden).length
   const summary = last ? `The last price is ${formatDecimal(last.close, market.price_decimals)}.` : 'No trades yet.'
   return (
     <div className="relative xl:h-full">
-      <div ref={box} role="img" aria-label={`Price chart of ${market.symbol}, ${interval} candles${type === 'candles' ? '' : ` as ${CHART_TYPES[type]}`}. ${summary}`} className="h-72 md:h-96 xl:h-full" />
-      {last && !error && (
-        <p aria-hidden="true" className="pointer-events-none absolute top-2 left-3 z-10 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
-          {(['open', 'high', 'low', 'close'] as const).map((name) => (
-            <span key={name}>
-              {name.charAt(0).toUpperCase()}{' '}
-              <span className={Number(last.close) >= Number(last.open) ? 'text-buy' : 'text-sell'}>
-                {formatDecimal(last[name], market.price_decimals)}
+      <div ref={box} role="img" aria-label={`Price chart of ${market.symbol}, ${interval} candles${type === 'candles' ? '' : ` as ${CHART_TYPES[type]}`}. ${summary}`} className="h-[calc(18rem+var(--panes)*5rem)] md:h-[calc(24rem+var(--panes)*6rem)] xl:h-full" style={{ '--panes': panes } as CSSProperties} />
+      {shown && !error && (
+        <div className="pointer-events-none absolute top-0 left-0 z-10 pt-2 pl-3">
+          <p aria-hidden="true" className="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
+            {(['open', 'high', 'low', 'close'] as const).map((name) => (
+              <span key={name}>
+                {name.charAt(0).toUpperCase()}{' '}
+                <span className={Number(shown.close) >= Number(shown.open) ? 'text-buy' : 'text-sell'}>
+                  {formatDecimal(shown[name], market.price_decimals)}
+                </span>
               </span>
-            </span>
-          ))}
-        </p>
+            ))}
+          </p>
+          {!indicatorsHidden && (
+            <Legend
+              indicators={indicators} onChange={onIndicators} bars={bars} at={at} tops={tops}
+              decimals={{ price: market.price_decimals, quantity: market.quantity_decimals }}
+            />
+          )}
+        </div>
       )}
       {/* While everything is locked, only the toolbar can unlock it. */}
       {drawing && !settings.locked && (
@@ -202,7 +263,7 @@ function pointOf(type: ChartType, bars: PriceBar[], i: number) {
 }
 
 const isSame = (a?: PriceBar, b?: PriceBar) =>
-  a === b || (a !== undefined && b !== undefined && (['time', 'open', 'high', 'low', 'close', 'volume', 'thick', 'turn', 'box'] as const).every((key) => a[key] === b[key]))
+  a === b || (a !== undefined && b !== undefined && (['time', 'open', 'high', 'low', 'close', 'volume', 'bought', 'thick', 'turn', 'box'] as const).every((key) => a[key] === b[key]))
 
 /** Usually only the last bar has changed, and drawing just that is cheap. */
 function draw(parts: Parts, type: ChartType, bars: PriceBar[]) {
@@ -211,7 +272,8 @@ function draw(parts: Parts, type: ChartType, bars: PriceBar[]) {
   while (same < drawn.length && isSame(drawn[same], bars[same])) same++
   const last = drawn.length - 1
   // Older candles can still arrive. Then the last one has moved.
-  if (last >= 0 && same >= last && bars[last]?.time === drawn[last]?.time) {
+  const onlyEnd = last >= 0 && same >= last && bars[last]?.time === drawn[last]?.time
+  if (onlyEnd) {
     bars.slice(same).forEach((bar, i) => {
       prices.update(pointOf(type, bars, same + i))
       volumes.update(volumeBar(bar))
@@ -222,6 +284,7 @@ function draw(parts: Parts, type: ChartType, bars: PriceBar[]) {
   }
   parts.drawn = bars
   engine.setBars(bars)
+  parts.layer?.draw(bars, onlyEnd ? same : 0)
 }
 
 /** The baseline is in the middle of what is in sight, as on Binance. */
@@ -232,8 +295,9 @@ function centerBaseline({ chart, prices, drawn }: Parts) {
 }
 
 // The chart needs numbers. That is fine for drawing, but never for money.
-const chartBar = (c: Candle): Bar => ({
+const chartBar = (c: Candle): PriceBar => ({
   time: Date.parse(c.time) / 1000, open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close), volume: Number(c.volume),
+  ...(c.buy_volume !== undefined && { bought: Number(c.buy_volume) }),
 })
 const volumeBar = (b: Bar) => ({ time: b.time as UTCTimestamp, value: b.volume, color: b.close >= b.open ? `${BUY}66` : `${SELL}66` })
 
@@ -250,7 +314,7 @@ function chartOptions(interval: Interval) {
   return {
     autoSize: true,
     // ChartPanel names TradingView below the chart, where everyone can read it.
-    layout: { background: { color: 'transparent' }, textColor: MUTED, attributionLogo: false, fontSize: fontSize() },
+    layout: { background: { color: 'transparent' }, textColor: MUTED, attributionLogo: false, fontSize: fontSize(), panes: { separatorColor: LINE } },
     grid: { vertLines: { color: LINE }, horzLines: { color: LINE } },
     // By default, it jumps to the closing price of a candle.
     crosshair: { mode: CrosshairMode.Normal },

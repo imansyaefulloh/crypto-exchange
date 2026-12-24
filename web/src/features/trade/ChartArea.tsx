@@ -7,18 +7,28 @@ import { DrawingToolbar } from './drawings/DrawingToolbar'
 import { parseDrawings, writeDrawings } from './drawings/saved'
 import type { Magnet, ToolKind } from './drawings/types'
 import type { ChartType } from './chartTypes'
+import type { Indicator } from './indicators/catalog'
 import type { Interval } from './intervals'
+
+interface Props {
+  market: Market
+  interval: Interval
+  type: ChartType
+  indicators: Indicator[]
+  onIndicators: (indicators: Indicator[]) => void
+  indicatorsHidden: boolean
+  onIndicatorsHidden: (hidden: boolean) => void
+}
 
 const parseMagnet = (text: string | null): Magnet => (text === 'weak' || text === 'strong' ? text : 'off')
 
 /** The chart with its drawing tools. The drawings belong to a market, and stay when the interval changes. */
-export default function ChartArea({ market, interval, type }: { market: Market; interval: Interval; type: ChartType }) {
+export default function ChartArea({ market, interval, type, indicators, onIndicators, indicatorsHidden, onIndicatorsHidden }: Props) {
   const [drawings, setDrawings] = useStored(`drawings:${market.symbol}`, parseDrawings, writeDrawings)
   const [tool, setTool] = useState<ToolKind | null>(null)
   const [magnet, setMagnet] = useStored('magnet', parseMagnet, String)
   const [locked, setLocked] = useStoredFlag('drawingsLocked')
   const [hidden, setHidden] = useStoredFlag('drawingsHidden')
-  const [indicatorsHidden, setIndicatorsHidden] = useStoredFlag('indicatorsHidden')
 
   const chooseTool = (next: ToolKind | null) => {
     setTool(next)
@@ -32,13 +42,14 @@ export default function ChartArea({ market, interval, type }: { market: Market; 
         magnet={magnet} onMagnet={setMagnet}
         locked={locked} onLocked={setLocked}
         drawingsHidden={hidden} onDrawingsHidden={setHidden}
-        indicatorsHidden={indicatorsHidden} onIndicatorsHidden={setIndicatorsHidden}
+        indicatorsHidden={indicatorsHidden} onIndicatorsHidden={onIndicatorsHidden}
         count={drawings.length} onDeleteAll={() => { setDrawings([]) }}
       />
       <div className="min-w-0 flex-1">
         <ErrorBoundary key={interval} fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96 xl:h-full">The chart can't be shown.</p>}>
           <Chart
-            market={market} interval={interval} type={type} indicatorsHidden={indicatorsHidden}
+            market={market} interval={interval} type={type}
+            indicators={indicators} onIndicators={onIndicators} indicatorsHidden={indicatorsHidden}
             settings={{ drawings, tool, magnet, locked, hidden }} onDrawings={setDrawings} onTool={chooseTool}
           />
         </ErrorBoundary>

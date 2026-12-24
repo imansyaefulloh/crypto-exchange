@@ -154,3 +154,29 @@ test('the outline of a focused field never covers its label', async ({ browser }
   const outline = await buy.getByLabel('Stop-loss price').evaluate((e) => [getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineOffset])
   expect(outline).toEqual(['solid', '-2px'])
 })
+
+test('every indicator has its name on its own part of the chart', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await page.goto('/trade/BTCUSDT-PERP')
+  await page.getByRole('button', { name: 'Indicators', exact: true }).click()
+  const popup = page.getByRole('dialog', { name: 'Indicators' })
+  for (const name of ['Moving Average', 'Relative Strength Index', 'MACD', 'Cumulative Volume Delta', 'Average True Range']) await popup.getByRole('button', { name: `Add ${name}`, exact: true }).click()
+  await popup.getByRole('button', { name: 'Close', exact: true }).click()
+  const rows = page.getByRole('list', { name: 'Indicators on the chart' }).getByRole('listitem')
+  const tops = async () => Promise.all((await rows.all()).map(async (row) => (await row.boundingBox())?.y ?? 0))
+  const gaps = async () => { const all = await tops(); return all.slice(1).map((y, i) => y - (all[i] ?? 0)) }
+  await expect.poll(async () => Math.min(...(await gaps()))).toBeGreaterThan(60)
+
+  // They follow when the line between two charts is dragged.
+  const before = await tops()
+  await page.mouse.move(500, (before[1] ?? 0) - 4)
+  await page.mouse.down()
+  await page.mouse.move(500, (before[1] ?? 0) - 64, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await tops())[1]).toBeLessThan((before[1] ?? 0) - 40)
+
+  // The last candles have a value in each of them, and everything is still there after a reload.
+  await page.reload()
+  await expect(rows).toHaveCount(5)
+  for (const row of await rows.all()) await expect(row).toHaveText(/\d+\.\d+/)
+})
