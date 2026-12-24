@@ -1,0 +1,74 @@
+import { expect, test, type Page } from '@playwright/test'
+import { newTrader, orderSide } from './helpers'
+
+const chart = (page: Page) => page.getByRole('img', { name: /^Price chart/ })
+
+/** Opens the menu with a right click on the prices, and chooses something. */
+async function choose(page: Page, name: string) {
+  const box = (await chart(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+  await page.mouse.click(box.x + box.width - 20, box.y + 100, { button: 'right' })
+  await page.getByRole('menuitemcheckbox', { name }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await page.waitForTimeout(200) // The chart paints a moment later.
+}
+
+test('the menu of the price scale changes how the chart is drawn', async ({ browser }) => {
+  const page = await newTrader(browser, '1000')
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/trade/ETHUSDT-PERP')
+  await page.getByLabel('Market', { exact: true }).check()
+  await orderSide(page, 'Buy').getByLabel(/^Size in/).fill('0.21')
+  await orderSide(page, 'Buy').getByRole('button', { name: /^Buy \// }).click()
+
+  // The two lines of a position show where the prices are.
+  const labels = page.getByRole('list', { name: 'Your trades on the chart' }).getByRole('listitem')
+  const y = async (text: string) => (await labels.filter({ hasText: text }).boundingBox())?.y ?? 0
+  const distance = async () => (await y('Liquidation')) - (await y('Long 0.21'))
+  await expect(labels).toHaveCount(2)
+  await page.waitForTimeout(300)
+  const normal = await distance()
+  expect(normal).toBeGreaterThan(40)
+
+  await choose(page, 'Invert scale')
+  expect(await distance()).toBeLessThan(-40)
+  await choose(page, 'Invert scale')
+  expect(Math.abs((await distance()) - normal)).toBeLessThan(6)
+
+  await choose(page, 'Lock price to bar ratio')
+  expect(Math.abs((await distance()) - normal)).toBeLessThan(6)
+  await chart(page).hover()
+  const zoomOut = async () => {
+    for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 100) // Each shows 10% more candles.
+    await page.waitForTimeout(300)
+    return distance()
+  }
+  // At first, the names in the corner may hold a label away from its price.
+  const before = await zoomOut()
+  const after = await zoomOut()
+  expect(after / before).toBeGreaterThan(0.72)
+  expect(after / before).toBeLessThan(0.9)
+  await choose(page, 'Auto (fits data to screen)')
+
+  for (const name of ['Countdown to bar close', 'Scale price chart only']) await choose(page, name)
+  await page.reload()
+  await page.getByRole('button', { name: 'Price scale' }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Countdown to bar close' })).toBeChecked()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Scale price chart only' })).toBeChecked()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Auto (fits data to screen)' })).toBeChecked()
+  expect(errors).toEqual([])
+})
+
+test('the menu of the price scale stays on the screen', async ({ page }) => {
+  await page.goto('/trade/BTCUSDT-PERP')
+  for (const [width, height] of [[1280, 720], [390, 844]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.getByRole('button', { name: 'Price scale' }).click()
+    const box = (await page.getByRole('menu').boundingBox()) ?? { x: -1, y: -1, width: 0, height: 0 }
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
+    await page.keyboard.press('Escape')
+  }
+})

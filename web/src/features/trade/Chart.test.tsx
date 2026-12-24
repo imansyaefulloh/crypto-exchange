@@ -54,7 +54,7 @@ vi.mock('lightweight-charts', () => ({
         removePriceLine: ({ price }: { price: number }) => { drawn.prices.splice(drawn.prices.indexOf(price), 1) },
         priceToCoordinate: (price: number) => 500 - price,
         coordinateToPrice: (y: number) => 500 - y,
-        priceScale: () => ({ applyOptions: () => undefined }),
+        priceScale: () => ({ applyOptions: () => undefined, options: () => ({ autoScale: true }) }),
       }
     }
     drawn.crosshair = options.crosshair?.mode
@@ -447,4 +447,16 @@ test('a visitor has no trades to choose', async () => {
   renderAt('/trade/BTC')
   await waitFor(() => { expect(drawn.calls).not.toEqual([]) })
   expect(screen.queryByRole('button', { name: 'Trades on the chart' })).not.toBeInTheDocument()
+})
+
+test('the browser remembers the choices of the price scale', async () => {
+  fakeApi(api)
+  const { unmount } = renderAt('/trade/BTC')
+  const open = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Price scale' })) }
+  await open()
+  await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Invert scale' }))
+  unmount()
+  renderAt('/trade/BTC')
+  await open()
+  expect(screen.getByRole('menuitemcheckbox', { name: 'Invert scale' })).toBeChecked()
 })

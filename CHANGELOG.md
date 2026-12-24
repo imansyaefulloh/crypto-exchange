@@ -12,6 +12,7 @@ On the `development` branch, not on the live site yet.
 - **Chart types:** eleven of them, such as Heikin Ashi, Renko, and Point & Figure.
 - **Indicators:** MA, EMA, Bollinger Bands, SuperTrend, RSI, MACD, ATR, and Cumulative Volume Delta, with your own values and colors.
 - **Trades on the chart:** your position with its profit, open orders, old trades, and the liquidation price. Close, flip, or cancel right there, and choose with checkboxes what is shown.
+- **Price scale menu:** a right click on the prices of the chart can lock their ratio to the time, ignore indicators, turn them upside down, or count down to the next candle.
 - **Timeframes:** seven more, custom ones such as 7 minutes, and a popup to pin your favorites.
 - **"Would you have survived today?":** replays the last 24 hours on the homepage with any leverage.
 - **Account menu:** in a navigation bar that stays at the top.

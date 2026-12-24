@@ -112,3 +112,14 @@ test('nothing stays behind', () => {
   layer.destroy()
   expect(series).toEqual([])
 })
+
+test('indicators on the prices can stay out of the scale, but not those with their own chart', () => {
+  new IndicatorLayer(chart, [create('ma', []), create('rsi', [])], decimals, true)
+  const scaling = (kind: number) => series[kind]?.options.autoscaleInfoProvider as ((original: () => unknown) => unknown) | undefined
+  const info = () => ({ priceRange: { minValue: 40, maxValue: 60 } })
+  expect(scaling(0)?.(info)).toBeNull()
+  expect(scaling(1)?.(info)).not.toBeNull()
+  series = []
+  new IndicatorLayer(chart, [create('ma', [])], decimals)
+  expect(scaling(0)).toBeUndefined()
+})

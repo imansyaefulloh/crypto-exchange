@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Candle } from './candles'
-import { baseOf, isInterval, joinCandles, startOf } from './intervals'
+import { baseOf, endOf, isInterval, joinCandles, startOf } from './intervals'
 
 test('only sensible lengths are intervals', () => {
   for (const good of ['1m', '7m', '59m', '23h', '365d', '52w', '1M', '12M']) expect(isInterval(good), good).toBe(true)
@@ -34,4 +34,15 @@ test('joining adds up what was bought, unless a part is unknown', () => {
   const candle = (minute: number, buy_volume?: string): Candle => ({ time: `2026-01-02T12:0${String(minute)}:00Z`, open: '1', high: '1', low: '1', close: '1', volume: '1.000', buy_volume })
   expect(joinCandles([candle(1, '0.300'), candle(2, '0.400')], '7m')[0]?.buy_volume).toBe('0.700')
   expect(joinCandles([candle(1, '0.300'), candle(2)], '7m')[0]?.buy_volume).toBeUndefined()
+})
+
+test('a candle ends when the next one starts', () => {
+  const end = (interval: string, time: string) => new Date(endOf(interval, Date.parse(time))).toISOString()
+  expect(end('1m', '2026-01-02T12:00:48Z')).toBe('2026-01-02T12:01:00.000Z')
+  expect(end('1m', '2026-01-02T12:01:00Z')).toBe('2026-01-02T12:02:00.000Z')
+  expect(end('1w', '2026-01-02T12:00:00Z')).toBe('2026-01-05T00:00:00.000Z')
+  // The last one of a day can be shorter.
+  expect(end('7h', '2026-01-02T22:00:00Z')).toBe('2026-01-03T00:00:00.000Z')
+  expect(end('1M', '2026-02-10T00:00:00Z')).toBe('2026-03-01T00:00:00.000Z')
+  expect(end('3M', '2026-11-10T00:00:00Z')).toBe('2027-01-01T00:00:00.000Z')
 })

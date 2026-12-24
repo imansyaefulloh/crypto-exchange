@@ -67,6 +67,16 @@ export function startOf(interval: Interval, time: string): string {
   return new Date(start).toISOString().replace('.000', '')
 }
 
+/** When the candle with this moment ends, in milliseconds. */
+export function endOf(interval: Interval, now: number): number {
+  const start = new Date(startOf(interval, new Date(now).toISOString()))
+  const [count, unit] = split(interval)
+  if (unit === 'M') return Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + count)
+  const end = start.getTime() + minutesOf(interval) * MINUTE
+  // Below a day, the last candle before midnight can be shorter.
+  return unit === 'm' || unit === 'h' ? Math.min(end, (Math.floor(now / DAY) + 1) * DAY) : end
+}
+
 /** Joins shorter candles, oldest first, to those of a longer interval. */
 export function joinCandles(shorter: Candle[], interval: Interval): Candle[] {
   const groups = new Map<string, Candle[]>()

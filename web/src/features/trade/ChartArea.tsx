@@ -9,6 +9,7 @@ import type { Magnet, ToolKind } from './drawings/types'
 import type { ChartType } from './chartTypes'
 import type { Indicator } from './indicators/catalog'
 import type { Interval } from './intervals'
+import { parseScale } from './priceScale/scale'
 import type { Shown } from './onChart/trades'
 
 interface Props {
@@ -33,6 +34,7 @@ export default function ChartArea({ market, interval, type, indicators, onIndica
   const [magnet, setMagnet] = useStored('magnet', parseMagnet, String)
   const [locked, setLocked] = useStoredFlag('drawingsLocked')
   const [hidden, setHidden] = useStoredFlag('drawingsHidden')
+  const [scale, setScale] = useStored('priceScale', parseScale, JSON.stringify)
 
   const chooseTool = (next: ToolKind | null) => {
     setTool(next)
@@ -53,7 +55,7 @@ export default function ChartArea({ market, interval, type, indicators, onIndica
         <ErrorBoundary key={interval} fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96 xl:h-full">The chart can't be shown.</p>}>
           <Chart
             market={market} interval={interval} type={type}
-            indicators={indicators} onIndicators={onIndicators} indicatorsHidden={indicatorsHidden} trades={trades} onPlaced={onPlaced}
+            indicators={indicators} onIndicators={onIndicators} indicatorsHidden={indicatorsHidden} trades={trades} onPlaced={onPlaced} scale={scale} onScale={setScale}
             settings={{ drawings, tool, magnet, locked, hidden }} onDrawings={setDrawings} onTool={chooseTool}
           />
         </ErrorBoundary>

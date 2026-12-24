@@ -31,6 +31,8 @@ import { Legend } from './indicators/Legend'
 import { minutesOf, type Interval } from './intervals'
 import type { Shown } from './onChart/trades'
 import { TradesOnChart, type Surface } from './onChart/TradesOnChart'
+import { PriceScale } from './priceScale/PriceScale'
+import type { ScaleSettings } from './priceScale/scale'
 import { priceBars, type PriceBar } from './priceBars'
 
 // The same colors as in index.css. A canvas can't read them from there.
@@ -60,11 +62,13 @@ interface Props extends Pick<Listener, 'onDrawings' | 'onTool'> {
   /** Null for visitors. */
   trades: Shown | null
   onPlaced: (order: PlacedOrder) => void
+  scale: ScaleSettings
+  onScale: (scale: ScaleSettings) => void
   settings: Settings
 }
 
 /** Draws one market and interval. Use a key to start again for another one. */
-export default function Chart({ market, interval, type, indicators, onIndicators, indicatorsHidden, trades, onPlaced, settings, onDrawings, onTool }: Props) {
+export default function Chart({ market, interval, type, indicators, onIndicators, indicatorsHidden, trades, onPlaced, scale, onScale, settings, onDrawings, onTool }: Props) {
   const { candles, isSuccess, error } = useCandles(market.symbol, interval)
   const box = useRef<HTMLDivElement>(null)
   const corner = useRef<HTMLDivElement>(null)
@@ -148,7 +152,7 @@ export default function Chart({ market, interval, type, indicators, onIndicators
   useEffect(() => {
     const now = parts.current
     if (!now || indicatorsHidden) return
-    const layer = new IndicatorLayer(now.chart, indicators.filter((i) => !i.hidden), { price: market.price_decimals, quantity: market.quantity_decimals })
+    const layer = new IndicatorLayer(now.chart, indicators.filter((i) => !i.hidden), { price: market.price_decimals, quantity: market.quantity_decimals }, scale.priceOnly)
     layer.draw(now.drawn, 0)
     now.layer = layer
     // The names must follow when somebody drags the line between two panes.
@@ -177,7 +181,7 @@ export default function Chart({ market, interval, type, indicators, onIndicators
       layer.destroy()
       now.layer = null
     }
-  }, [indicators, indicatorsHidden, market.price_decimals, market.quantity_decimals, interval, type])
+  }, [indicators, indicatorsHidden, scale.priceOnly, market.price_decimals, market.quantity_decimals, interval, type])
 
   const drawing = settings.drawings.find((d) => d.id === selected)
 
@@ -210,6 +214,9 @@ export default function Chart({ market, interval, type, indicators, onIndicators
             />
           )}
         </div>
+      )}
+      {surface && last && !error && (
+        <PriceScale surface={surface} box={box} interval={interval} lastPrice={bars.at(-1)?.close ?? 0} settings={scale} onChange={onScale} />
       )}
       {trades && surface && last && !error && (
         <TradesOnChart surface={surface} market={market} bars={bars} at={at} shown={trades} corner={corner} passive={settings.tool !== null} onPlaced={onPlaced} />

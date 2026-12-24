@@ -20,6 +20,8 @@ export class IndicatorLayer {
     private readonly chart: IChartApi,
     indicators: Indicator[],
     decimals: Decimals,
+    /** The prices alone decide what fits on the screen. */
+    priceOnly = false,
   ) {
     let panes = 0
     this.drawn = indicators.map((indicator) => {
@@ -38,6 +40,7 @@ export class IndicatorLayer {
             priceLineVisible: false,
             // On the prices, more labels would only cover each other.
             lastValueVisible: own && !line.columns,
+            ...(priceOnly && !own && { autoscaleInfoProvider: () => null }),
             ...(levels.length > 0 && { autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => include(levels, original()) }),
           },
           own ? panes : 0,
