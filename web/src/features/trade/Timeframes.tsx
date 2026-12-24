@@ -61,7 +61,7 @@ export function Timeframes({ value, onChange }: Props) {
   return (
     <div
       ref={bar}
-      className="relative border-b border-line px-3 py-1.5 text-xs"
+      className="relative py-1.5 pl-3 text-xs"
       onKeyDown={(event) => {
         if (open && event.key === 'Escape') close()
       }}

@@ -1,4 +1,4 @@
-import type { IChartApi, ISeriesApi, Logical } from 'lightweight-charts'
+import type { IChartApi, ISeriesApi, Logical, SeriesType } from 'lightweight-charts'
 import type { Bar, View } from './types'
 
 // The chart counts bars from 0, and a time without trades has no bar. So a time
@@ -38,7 +38,7 @@ export function timeOfIndex(bars: Bar[], index: number, length: number): number 
 
 export interface ChartParts {
   chart: IChartApi
-  series: ISeriesApi<'Candlestick'>
+  series: ISeriesApi<SeriesType>
   /** How long a bar is, in seconds. */
   length: number
   tick: number

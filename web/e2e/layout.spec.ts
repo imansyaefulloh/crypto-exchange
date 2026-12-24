@@ -123,3 +123,23 @@ test('the timeframe popup opens at its arrow and stays on the screen', async ({ 
     await page.evaluate(() => { localStorage.clear() })
   }
 })
+
+test('every chart type draws, and its menu stays on the screen', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  for (const [width, types] of [[1911, ['Bars', 'Hollow candles', 'Heikin Ashi', 'Line', 'Area', 'Baseline', 'Renko', 'Line break', 'Kagi', 'Point & figure']], [375, ['Bars']]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/trade/BTCUSDT-PERP')
+    await expect(page.getByRole('img', { name: /1m candles. The last price/ })).toBeVisible()
+    for (const type of types) {
+      await page.getByRole('button', { name: /^Chart type/ }).click()
+      const menu = page.getByRole('dialog', { name: 'Chart type' })
+      await expect(menu).toBeInViewport({ ratio: 1 })
+      if (type === 'Bars') expect(await findBarriers(page)).toEqual([])
+      await menu.getByRole('button', { name: type, exact: true }).click()
+      await expect(page.getByRole('img', { name: new RegExp(`1m candles as ${type}. The last price`) })).toBeVisible()
+    }
+    await page.evaluate(() => { localStorage.clear() })
+  }
+  expect(errors).toEqual([])
+})

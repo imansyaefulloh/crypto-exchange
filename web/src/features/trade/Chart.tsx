@@ -1,11 +1,17 @@
 import {
+  AreaSeries,
+  BarSeries,
+  BaselineSeries,
   CandlestickSeries,
   createChart,
   CrosshairMode,
   HistogramSeries,
+  LineSeries,
   TickMarkType,
   type IChartApi,
   type ISeriesApi,
+  type LogicalRange,
+  type SeriesType,
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
@@ -13,39 +19,47 @@ import { ErrorMessage } from '../../components/form'
 import { formatDecimal } from '../../lib/format'
 import type { Market } from './api'
 import { useCandles, type Candle } from './candles'
+import { CHART_TYPES, type ChartType } from './chartTypes'
+import { ColumnView } from './columns'
 import { DrawingEngine, type Listener, type Settings } from './drawings/engine'
 import { SelectionBar } from './drawings/SelectionBar'
 import { TOOLS } from './drawings/tools'
+import type { Bar } from './drawings/types'
 import { minutesOf, type Interval } from './intervals'
+import { priceBars, type PriceBar } from './priceBars'
 
 // The same colors as in index.css. A canvas can't read them from there.
 const BUY = '#2ebd85'
 const SELL = '#f6637a'
 const LINE = '#2b3139'
 const MUTED = '#929aa5'
+const BLUE = '#2962ff'
 
 interface Parts {
   chart: IChartApi
-  prices: ISeriesApi<'Candlestick'>
+  prices: ISeriesApi<SeriesType>
   volumes: ISeriesApi<'Histogram'>
-  drawn: Candle[]
+  drawn: PriceBar[]
   engine: DrawingEngine
 }
 
 interface Props extends Pick<Listener, 'onDrawings' | 'onTool'> {
   market: Market
   interval: Interval
+  type: ChartType
   /** The volume is the only indicator so far. */
   indicatorsHidden: boolean
   settings: Settings
 }
 
 /** Draws one market and interval. Use a key to start again for another one. */
-export default function Chart({ market, interval, indicatorsHidden, settings, onDrawings, onTool }: Props) {
+export default function Chart({ market, interval, type, indicatorsHidden, settings, onDrawings, onTool }: Props) {
   const { candles, isSuccess, error } = useCandles(market.symbol, interval)
   const box = useRef<HTMLDivElement>(null)
   const parts = useRef<Parts | null>(null)
   const listener = useRef({ onDrawings, onTool })
+  // The part in sight, for the next chart type.
+  const place = useRef<LogicalRange | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
 
   useEffect(() => {
@@ -55,10 +69,8 @@ export default function Chart({ market, interval, indicatorsHidden, settings, on
   useEffect(() => {
     if (!box.current) return
     const chart = createChart(box.current, chartOptions(interval))
-    const prices = chart.addSeries(CandlestickSeries, {
-      upColor: BUY, downColor: SELL, wickUpColor: BUY, wickDownColor: SELL, borderVisible: false,
-      priceFormat: { type: 'price', precision: market.price_decimals, minMove: 10 ** -market.price_decimals },
-    })
+    const prices = addPrices(chart, type)
+    prices.applyOptions({ priceFormat: { type: 'price', precision: market.price_decimals, minMove: 10 ** -market.price_decimals } })
     const volumes = chart.addSeries(HistogramSeries, { priceScaleId: '', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false })
     volumes.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } })
     const engine = new DrawingEngine(
@@ -79,28 +91,35 @@ export default function Chart({ market, interval, indicatorsHidden, settings, on
       chart.applyOptions({ layout: { fontSize: fontSize() } })
     }
     window.addEventListener('resize', resize)
+    if (type === 'baseline') chart.timeScale().subscribeVisibleLogicalRangeChange(() => { if (parts.current) centerBaseline(parts.current) })
     return () => {
+      place.current = hasOwnPlaces(type) ? null : chart.timeScale().getVisibleLogicalRange()
       window.removeEventListener('resize', resize)
       parts.current = null
       engine.destroy()
       setSelected(null)
       chart.remove()
     }
-  }, [market.price_decimals, interval])
+  }, [market.price_decimals, interval, type])
 
   useEffect(() => {
-    if (parts.current) draw(parts.current, candles)
-  }, [candles, market.price_decimals, interval])
+    if (!parts.current) return
+    const bars = candles.map(chartBar)
+    draw(parts.current, type, priceBars(type, bars, minutesOf(interval) * 60, 10 ** -market.price_decimals))
+    if (type === 'baseline') centerBaseline(parts.current)
+    if (place.current && !hasOwnPlaces(type)) parts.current.chart.timeScale().setVisibleLogicalRange(place.current)
+    place.current = null
+  }, [candles, market.price_decimals, interval, type])
 
   useEffect(() => {
     parts.current?.engine.update(settings)
-  }, [settings, market.price_decimals, interval])
+  }, [settings, market.price_decimals, interval, type])
 
   useEffect(() => {
     // Without the volume, the prices get its room.
     parts.current?.volumes.applyOptions({ visible: !indicatorsHidden })
     parts.current?.prices.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: indicatorsHidden ? 0.05 : 0.25 } })
-  }, [indicatorsHidden, market.price_decimals, interval])
+  }, [indicatorsHidden, market.price_decimals, interval, type])
 
   const drawing = settings.drawings.find((d) => d.id === selected)
 
@@ -108,7 +127,7 @@ export default function Chart({ market, interval, indicatorsHidden, settings, on
   const summary = last ? `The last price is ${formatDecimal(last.close, market.price_decimals)}.` : 'No trades yet.'
   return (
     <div className="relative xl:h-full">
-      <div ref={box} role="img" aria-label={`Price chart of ${market.symbol}, ${interval} candles. ${summary}`} className="h-72 md:h-96 xl:h-full" />
+      <div ref={box} role="img" aria-label={`Price chart of ${market.symbol}, ${interval} candles${type === 'candles' ? '' : ` as ${CHART_TYPES[type]}`}. ${summary}`} className="h-72 md:h-96 xl:h-full" />
       {last && !error && (
         <p aria-hidden="true" className="pointer-events-none absolute top-2 left-3 z-10 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
           {(['open', 'high', 'low', 'close'] as const).map((name) => (
@@ -141,34 +160,82 @@ export default function Chart({ market, interval, indicatorsHidden, settings, on
   )
 }
 
-/** Joined candles are new objects every time. Every trade adds volume, so it tells whether one has changed. */
-const isSame = (a?: Candle, b?: Candle) => a === b || (a?.time === b?.time && a?.volume === b?.volume)
+/** These types don't have one place for each candle. */
+const hasOwnPlaces = (type: ChartType) => ['renko', 'lineBreak', 'kagi', 'pointFigure'].includes(type)
 
-/** Usually only the last candle has changed, and drawing just that is cheap. */
-function draw(parts: Parts, candles: Candle[]) {
-  const { drawn, prices, volumes, engine } = parts
-  let same = 0
-  while (same < drawn.length && isSame(drawn[same], candles[same])) same++
-  const last = drawn.length - 1
-  // Older candles can still arrive. Then the last one has moved.
-  if (last >= 0 && same >= last && candles[last]?.time === drawn[last]?.time) {
-    for (const c of candles.slice(same)) {
-      prices.update(priceBar(c))
-      volumes.update(volumeBar(c))
-    }
-  } else {
-    prices.setData(candles.map(priceBar))
-    volumes.setData(candles.map(volumeBar))
+function addPrices(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
+  // Letters and turns need more room than candles.
+  if (hasOwnPlaces(type)) chart.timeScale().applyOptions({ barSpacing: 12 })
+  switch (type) {
+    case 'bars':
+      return chart.addSeries(BarSeries, { upColor: BUY, downColor: SELL })
+    case 'line':
+      return chart.addSeries(LineSeries, { color: BLUE, lineWidth: 2 })
+    case 'area':
+      return chart.addSeries(AreaSeries, { lineColor: BLUE, topColor: `${BLUE}66`, bottomColor: `${BLUE}00`, lineWidth: 2 })
+    case 'baseline':
+      return chart.addSeries(BaselineSeries, {
+        topLineColor: BUY, topFillColor1: `${BUY}47`, topFillColor2: `${BUY}0d`,
+        bottomLineColor: SELL, bottomFillColor1: `${SELL}0d`, bottomFillColor2: `${SELL}47`, lineWidth: 2,
+      })
+    case 'kagi':
+    case 'pointFigure':
+      return chart.addCustomSeries(new ColumnView(BUY, SELL), { color: MUTED })
+    default:
+      return chart.addSeries(CandlestickSeries, {
+        upColor: BUY, downColor: SELL, wickUpColor: BUY, wickDownColor: SELL, borderUpColor: BUY, borderDownColor: SELL, borderVisible: type === 'hollow',
+      })
   }
-  parts.drawn = candles
-  engine.setBars(candles.map((c) => ({ ...priceBar(c), volume: Number(c.volume) })))
 }
 
-const seconds = (c: Candle) => (Date.parse(c.time) / 1000) as UTCTimestamp
+/** What the chart library wants to know about the bar with this number. */
+function pointOf(type: ChartType, bars: PriceBar[], i: number) {
+  const bar = bars[i]
+  if (!bar) throw new Error('no such bar')
+  const { open, high, low, close, thick, turn, box } = bar
+  const point = { time: bar.time as UTCTimestamp, open, high, low, close, thick, turn, box }
+  if (type === 'line' || type === 'area' || type === 'baseline') return { time: point.time, value: bar.close }
+  if (type !== 'hollow') return point
+  // The body tells whether the price rose within the candle, and the color whether it rose since the one before.
+  const color = bar.close >= (bars[i - 1]?.close ?? bar.open) ? BUY : SELL
+  return { ...point, color: bar.close > bar.open ? 'transparent' : color, borderColor: color, wickColor: color }
+}
+
+const isSame = (a?: PriceBar, b?: PriceBar) =>
+  a === b || (a !== undefined && b !== undefined && (['time', 'open', 'high', 'low', 'close', 'volume', 'thick', 'turn', 'box'] as const).every((key) => a[key] === b[key]))
+
+/** Usually only the last bar has changed, and drawing just that is cheap. */
+function draw(parts: Parts, type: ChartType, bars: PriceBar[]) {
+  const { drawn, prices, volumes, engine } = parts
+  let same = 0
+  while (same < drawn.length && isSame(drawn[same], bars[same])) same++
+  const last = drawn.length - 1
+  // Older candles can still arrive. Then the last one has moved.
+  if (last >= 0 && same >= last && bars[last]?.time === drawn[last]?.time) {
+    bars.slice(same).forEach((bar, i) => {
+      prices.update(pointOf(type, bars, same + i))
+      volumes.update(volumeBar(bar))
+    })
+  } else {
+    prices.setData(bars.map((_, i) => pointOf(type, bars, i)))
+    volumes.setData(bars.map(volumeBar))
+  }
+  parts.drawn = bars
+  engine.setBars(bars)
+}
+
+/** The baseline is in the middle of what is in sight, as on Binance. */
+function centerBaseline({ chart, prices, drawn }: Parts) {
+  const range = chart.timeScale().getVisibleLogicalRange()
+  const closes = drawn.slice(Math.max(0, Math.floor(range?.from ?? 0)), Math.ceil(range?.to ?? drawn.length) + 1).map((b) => b.close)
+  if (closes.length > 0) prices.applyOptions({ baseValue: { type: 'price', price: (Math.min(...closes) + Math.max(...closes)) / 2 } })
+}
 
 // The chart needs numbers. That is fine for drawing, but never for money.
-const priceBar = (c: Candle) => ({ time: seconds(c), open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close) })
-const volumeBar = (c: Candle) => ({ time: seconds(c), value: Number(c.volume), color: Number(c.close) >= Number(c.open) ? `${BUY}66` : `${SELL}66` })
+const chartBar = (c: Candle): Bar => ({
+  time: Date.parse(c.time) / 1000, open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close), volume: Number(c.volume),
+})
+const volumeBar = (b: Bar) => ({ time: b.time as UTCTimestamp, value: b.volume, color: b.close >= b.open ? `${BUY}66` : `${SELL}66` })
 
 /** The same size as the small text around the chart. A canvas doesn't know rem. */
 const fontSize = () => 0.75 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
