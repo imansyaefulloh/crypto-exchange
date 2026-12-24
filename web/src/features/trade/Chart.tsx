@@ -1,6 +1,7 @@
 import {
   CandlestickSeries,
   createChart,
+  CrosshairMode,
   HistogramSeries,
   TickMarkType,
   type IChartApi,
@@ -184,6 +185,8 @@ function chartOptions(interval: Interval) {
     // ChartPanel names TradingView below the chart, where everyone can read it.
     layout: { background: { color: 'transparent' }, textColor: MUTED, attributionLogo: false, fontSize: fontSize() },
     grid: { vertLines: { color: LINE }, horzLines: { color: LINE } },
+    // By default, it jumps to the closing price of a candle.
+    crosshair: { mode: CrosshairMode.Normal },
     rightPriceScale: { borderColor: LINE },
     timeScale: {
       borderColor: LINE,

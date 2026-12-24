@@ -5,12 +5,14 @@ import { fakeApi, renderAt } from '../../test/render'
 import { FakeSocket } from '../../test/socket'
 
 // jsdom has no canvas, so we only look at what the chart is told to draw.
-const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false, volume: true }))
+const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false, volume: true, crosshair: undefined as unknown }))
 vi.mock('lightweight-charts', () => ({
   CandlestickSeries: 'candles',
   HistogramSeries: 'volume',
   TickMarkType: { Time: 3 },
-  createChart: () => ({
+  CrosshairMode: { Normal: 0, Magnet: 1 },
+  createChart: (_: unknown, options: { crosshair?: { mode?: number } }) => ({
+    crosshair: (drawn.crosshair = options.crosshair?.mode),
     addSeries: (type: string) => {
       let last = -Infinity
       return {
@@ -158,6 +160,12 @@ test('a drawing belongs to its market, stays in another interval, and is remembe
   await screen.findByText('The chart starts with the first trade.')
   expect(screen.getByRole('button', { name: /^Delete all drawings/ })).toBeDisabled()
   expect(saved()).toHaveLength(1)
+})
+
+test('the crosshair follows the pointer, and does not jump to the prices of a candle', async () => {
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.crosshair).toBe(0) })
 })
 
 test('indicators can be hidden', async () => {
