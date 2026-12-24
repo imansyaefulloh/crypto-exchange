@@ -38,7 +38,7 @@ Build a futures-only crypto exchange that uses fake money and generates its own 
 | Trader | set a take-profit and a stop-loss | my position closes without me watching it |
 | Trader | see my margin, PnL, and liquidation price update live | I understand my risk |
 | Trader | review orders, fills, fees, funding, and liquidations | I can see where my money went |
-| Admin | start a crash or pump | I can show a liquidation on demand |
+| Trader | pump, dump, or calm the market | I can try what a crash does to my position |
 | Owner | read one working slice at a time | I learn how each Go feature is built |
 
 ## 2. Capability map
@@ -301,7 +301,7 @@ The worker checks these every minute and raises an alert on any mismatch.
 - **Market maker (the liquidity bot):** quotes 19 levels on each side of the index in both markets, refreshing at most twice per second as one replace-quotes command. It shifts its prices to reduce its inventory, but always quotes both sides.
 - **Noise trader:** a second bot that sends about one small market order per second and market, in bursts of the same side, with pauses of up to 4 seconds. It trades up to 3 times as often when the index moves a lot. Without it, the chart would barely move when no visitors are trading. It leans against its own position to keep it small.
 - **Fair play:** both bots are normal accounts with fake deposits and 1x leverage. They pay fees and follow the same margin and liquidation rules. They skip only the rate limiter, the 100-order limit, and the deposit limits.
-- **Scenarios:** `crash` moves the index down 15% over 60 seconds, `pump` moves it up 15%, and `calm` lowers volatility. Only one runs at a time, and each use is logged with the admin's id.
+- **Scenarios:** `crash` moves the index down 15% over 60 seconds, `pump` moves it up 15%, and `calm` lowers volatility. Every verified user can start them, under the names Pump, Dump, and Sideways. Only one runs at a time for the whole site, and each use is logged with the user's id. A pump is refused while a price is above 1.5 times its start, and a crash while one is below 1/1.5 of it. Otherwise, an hour of pumps would multiply the price by 4,000.
 
 ## 7. Accounts and security
 
@@ -353,7 +353,8 @@ If Redis is down, login and trading requests are refused, and public market data
 | `DELETE /orders/{id}`, `DELETE /orders?symbol=` | Cancel one order or all |
 | `PUT /positions/{symbol}/triggers`, `DELETE /positions/{symbol}/triggers` | Set or remove take-profit and stop-loss |
 | `GET /orders`, `/fills`, `/triggers`, `/funding`, `/liquidations`, `/ledger` | History, newest first, with cursor paging |
-| `POST /admin/scenarios`, `GET /admin/status` | Simulation control |
+| `POST /scenarios`, `GET /scenarios` | Start a scenario, and see what is running |
+| `GET /admin/status` | Bots, and who started which scenario, for admins |
 
 All errors have the same shape:
 
@@ -644,7 +645,7 @@ These are excluded from the project, not only from V1: spot trading, real money,
 5. The UI is in English and uses a dark theme.
 6. Take-profit and stop-loss use the mark price and close the whole position.
 7. Unverified users can log in and watch the market, but can't deposit or trade.
-8. Only admins can start a crash or pump. Letting visitors do it was considered and declined.
+8. Every verified user can start a crash or pump. At first, only admins could. The price limits in section 6 keep the market usable.
 
 **Open questions.** None blocks the early work.
 

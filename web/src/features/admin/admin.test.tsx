@@ -5,7 +5,7 @@ import { apiError, fakeApi, renderAt } from '../../test/render'
 
 const ME = 'GET /api/v1/me'
 const STATUS = 'GET /api/v1/admin/status'
-const START = 'POST /api/v1/admin/scenarios'
+const START = 'POST /api/v1/scenarios'
 const root = {
   id: 'a1',
   email: 'root@example.com',
@@ -23,7 +23,7 @@ const crash = {
   actions: [
     {
       id: 1,
-      admin_id: 'a1',
+      user_id: 'a1',
       action: 'crash',
       created_at: '2026-01-02T03:04:05Z',
     },
@@ -41,15 +41,15 @@ test('a crash starts only after a confirmation, and shows its progress', async (
   expect(await screen.findByText('Nothing special is happening.')).toBeInTheDocument()
   expect(screen.getByText('1,200')).toBeInTheDocument()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Crash' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Dump' }))
   expect(calls).toHaveLength(0)
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(calls).toHaveLength(0)
 
-  await userEvent.click(screen.getByRole('button', { name: 'Crash' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Yes, crash the market' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Dump' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, dump the price' }))
   expect(calls[0]?.body).toEqual({ scenario: 'crash' })
-  expect(await screen.findByRole('progressbar', { name: 'Crash' })).toHaveAttribute('value', '15')
+  expect(await screen.findByRole('progressbar', { name: 'Dump' })).toHaveAttribute('value', '15')
   expect(screen.getByRole('button', { name: 'Pump' })).toBeDisabled()
   expect(screen.getByRole('cell', { name: 'a1' })).toBeInTheDocument()
 })

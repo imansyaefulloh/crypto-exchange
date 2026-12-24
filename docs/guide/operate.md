@@ -50,7 +50,7 @@ docker compose -f deploy/compose.yml --profile observability down -v
 
 ## Make someone an admin
 
-An admin can crash, pump, or calm the market under **Admin**. Only this command can grant the role. The website and the API can't, because their database role may not write that column.
+Every verified user can pump, dump, or calm the market on the trade page. An admin also sees under **Admin** what the bots do and who started what. Only this command can grant the role. The website and the API can't, because their database role may not write that column.
 
 1. Start the exchange with `make dev`, and register at http://localhost:3000/register.
 2. Open the link in the email at http://localhost:8025. An account without a verified email can't become an admin.
@@ -68,7 +68,7 @@ An admin can crash, pump, or calm the market under **Admin**. Only this command 
 | `/admin` says that the page doesn't exist | You aren't logged in as an admin. Everybody else sees the same page as for a wrong address |
 | `403 not_an_admin` from the API | The same, for a direct request |
 
-See who is an admin, and what admins have done:
+See who is an admin, and who moved the market. The table is called `admin_actions` because only admins could do that at first:
 
 ```bash
 sql "select id, email from users where is_admin"

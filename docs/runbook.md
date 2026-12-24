@@ -99,7 +99,7 @@ The person registers first. Only this command can grant the role, so nobody can 
 dc run --rm admin ana@example.com
 ```
 
-They then find the crash and pump buttons under **Admin**.
+They then see under **Admin** what the bots do, and who moved the market.
 
 ## Open Grafana
 

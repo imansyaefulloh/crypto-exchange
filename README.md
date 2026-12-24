@@ -14,7 +14,7 @@ A complete futures exchange with its own matching engine, written in Go. You can
 - **Risk:** mark prices, liquidation with an insurance fund, and funding payments every 8 hours
 - **Live data:** order book, trades, and candles over WebSocket
 - **Accounts:** registration with email verification, password reset, sessions, and rate limits
-- **Simulation:** a price generator, a market maker, a noise trader, and an admin page that can crash the market
+- **Simulation:** a price generator, a market maker, a noise trader, and buttons that let every user pump or dump the price
 - **Operations:** metrics, logs, and traces, with dashboards and alerts in Grafana
 
 ## How it works
@@ -73,7 +73,7 @@ make dev
 2. Your verification email is in the local mailbox: http://localhost:8025.
 3. Log in, deposit money under **Wallet**, and open a position under **Trade**.
 
-To crash the market, make yourself an admin and open http://localhost:3000/admin:
+To crash the market, click **Move the market** at the top of the trade page. To see what the bots do and who moved the prices, make yourself an admin and open http://localhost:3000/admin:
 
 ```bash
 make admin EMAIL=you@example.com

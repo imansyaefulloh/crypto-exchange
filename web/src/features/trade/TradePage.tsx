@@ -7,6 +7,7 @@ import { formatDecimal } from '../../lib/format'
 import { useStoredFlag } from '../../lib/useStored'
 import { useSession } from '../auth/useSession'
 import { Fills, Funding, Orders } from '../history/HistoryPage'
+import { MoveMarket } from '../scenarios/MoveMarket'
 import { useBalance } from '../wallet/api'
 import { useMarkets, useOpenOrders, usePlacedOrder, type Market, type Order, type PlacedOrder } from './api'
 import { AccountPanel } from './AccountPanel'
@@ -77,7 +78,7 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
           Live updates are interrupted, so everything here may be old. Reconnecting…
         </p>
       )}
-      <MarketHeader market={market} day={day}>
+      <MarketHeader market={market} day={day} action={<MoveMarket />}>
         {children}
       </MarketHeader>
       {/* On a wide screen, all of it is visible at once. The chart row gets 65% of

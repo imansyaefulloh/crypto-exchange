@@ -498,7 +498,7 @@ The bots have no special power. They use the same engine and the same rules as e
 flowchart TD
   s((Simulator starts)) --> p1["Give the bots fake money and a leverage of 1"]
   p1 --> f1["Price: a random walk that returns to its start"]
-  p1 --> f2["Market maker: every second, replace 19 bids and 19 asks around the index price"]
+  p1 --> f2["Market maker: twice per second, replace 19 bids and 19 asks around the index price"]
   p1 --> f3["Noise trader: about once per second, a market order of random size, more often in a wild market"]
   f1 --> k["Kafka: IndexTick"]
   f2 --> g["API: check that it is a bot, send the command to Kafka"]
@@ -507,8 +507,8 @@ flowchart TD
   k --> n
   n -. "new position" .-> f2
   n -. "new position" .-> f3
-  u["Admin: start a crash, a pump, or a calm phase"] --> a["API: check the admin, write down who did it"]
-  a --> q{"Simulator: is one<br/>already running?"}
+  u["User: start a crash, a pump, or a calm phase"] --> a["API: check that the email is verified, write down who did it"]
+  a --> q{"Simulator: is one already<br/>running, or the<br/>price too far away?"}
   q -->|yes| r["API: refuse, remove the note"]
   q -->|no| f4["Push the price by -15% or +15% in one minute, or calm it for five"]
   f4 --> f1

@@ -59,9 +59,12 @@ func (p *Publisher) Run(ctx context.Context) error {
 		case <-ticker.C:
 		}
 		tick, now := &exchangev1.IndexTick{}, p.scenarios.tick()
+		var lowest, highest float64
 		for i, m := range markets {
 			tick.Prices = append(tick.Prices, &exchangev1.IndexPrice{Symbol: m.GetSymbol(), Price: int64(prices[i].Next(now))})
+			lowest, highest = min(lowest, prices[i].distance), max(highest, prices[i].distance)
 		}
+		p.scenarios.saw(lowest, highest)
 		if err := p.send(ctx, tick); err != nil && ctx.Err() == nil {
 			p.log.WarnContext(ctx, "couldn't send index prices", "error", err)
 			continue

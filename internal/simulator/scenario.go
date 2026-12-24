@@ -10,6 +10,8 @@ import (
 var (
 	// ErrRunning means that another scenario hasn't ended yet.
 	ErrRunning = errors.New("a scenario is already running")
+	// ErrTooFar means that the price is already far away in that direction.
+	ErrTooFar = errors.New("the price is too far from its start")
 	// ErrScenario means that there is no scenario with this name.
 	ErrScenario = errors.New("unknown scenario")
 )
@@ -32,23 +34,36 @@ var scenarios = map[string]struct {
 	"calm":  {5 * time.Minute, 1, 0.2},
 }
 
-// Scenarios lets an admin take over the market for a while. It counts ticks
+// farthest is how far a price may be from its start, as a factor, when a
+// scenario pushes it even further away. Anybody can start one after the other,
+// and an hour of pumps would otherwise multiply the price by 4,000.
+const farthest = 1.5
+
+// Scenarios lets a user take over the market for a while. It counts ticks
 // instead of looking at the clock, so a slow moment can't cut a crash short.
 type Scenarios struct {
 	mu      sync.Mutex
 	name    string
 	elapsed time.Duration
+	// lowest and highest are the latest distances of all markets.
+	lowest, highest float64
 }
 
-// Start begins a scenario, unless one is running.
+// Start begins a scenario, unless one is running or the price is already far
+// away in that direction.
 func (s *Scenarios) Start(name string) error {
-	if _, ok := scenarios[name]; !ok {
+	wanted, ok := scenarios[name]
+	if !ok {
 		return ErrScenario
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.name != "" {
 		return ErrRunning
+	}
+	limit := math.Log(farthest)
+	if (wanted.change > 1 && s.highest > limit) || (wanted.change < 1 && s.lowest < -limit) {
+		return ErrTooFar
 	}
 	s.name, s.elapsed = name, 0
 	return nil
@@ -74,4 +89,12 @@ func (s *Scenarios) tick() effect {
 	}
 	// Equal steps of the logarithm are equal percentages of the price.
 	return effect{push: math.Log(now.change) * float64(TickEvery) / float64(now.length), volatility: now.volatility}
+}
+
+// saw remembers how far the lowest and the highest price are from their start,
+// as logarithms.
+func (s *Scenarios) saw(lowest, highest float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lowest, s.highest = lowest, highest
 }

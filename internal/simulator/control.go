@@ -33,7 +33,7 @@ func (c *Counter) all() map[string]int64 {
 	return maps.Clone(c.counts)
 }
 
-// Control answers the API, which has checked that an admin is asking.
+// Control answers the API, which has checked who is asking.
 type Control struct {
 	exchangev1.UnimplementedSimulatorControlServiceServer
 	Scenarios *Scenarios
@@ -45,6 +45,8 @@ func (c Control) StartScenario(_ context.Context, req *exchangev1.StartScenarioR
 	switch err := c.Scenarios.Start(req.GetScenario()); {
 	case errors.Is(err, ErrRunning):
 		return nil, status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, ErrTooFar):
+		return nil, status.Error(codes.OutOfRange, err.Error())
 	case err != nil:
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}

@@ -5,7 +5,7 @@ import { changeOfDay, type DaySummary } from './candles'
 import { countdown, percent, whoPays } from './funding'
 import { FundingInfo } from './FundingInfo'
 
-export function MarketHeader({ market, day = null, children }: { market: Market; day?: DaySummary; children?: ReactNode }) {
+export function MarketHeader({ market, day = null, action, children }: { market: Market; day?: DaySummary; action?: ReactNode; children?: ReactNode }) {
   const price = (value: string | null | undefined) => (value ? formatDecimal(value, market.price_decimals) : '–')
   const change = changeOfDay(market.last_price, day)
   const color = change?.color ?? ''
@@ -39,7 +39,12 @@ export function MarketHeader({ market, day = null, children }: { market: Market;
           {day ? formatDecimal(day.volume, market.quantity_decimals) : '–'}
         </Item>
       </dl>
-      <FundingInfo market={market} countdown={market.next_funding_at ? <Countdown until={market.next_funding_at} /> : '–'} />
+      {/* Side by side, they would need a second row on a small desktop. The negative
+          margin uses the padding, so that the header doesn't become higher. */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 xl:-my-1 xl:flex-col xl:items-start xl:gap-0">
+        <FundingInfo market={market} countdown={market.next_funding_at ? <Countdown until={market.next_funding_at} /> : '–'} />
+        {action}
+      </div>
     </section>
   )
 }

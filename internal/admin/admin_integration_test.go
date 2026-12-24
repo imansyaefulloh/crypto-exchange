@@ -36,6 +36,16 @@ func addUser(t *testing.T, pool *pgxpool.Pool, email string, verified bool) (id 
 	return id
 }
 
+func TestRunning_AsksTheSimulator(t *testing.T) {
+	t.Parallel()
+	if got, err := New(nil, fakeSimulator{}).Running(t.Context()); err != nil || got.GetScenario() != "crash" {
+		t.Errorf("got %v, %v", got, err)
+	}
+	if _, err := New(nil, fakeSimulator{status.Error(codes.Unavailable, "")}).Running(t.Context()); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("got %v, want ErrUnavailable", err)
+	}
+}
+
 func TestStartScenario_RemembersOnlyWhatStarted(t *testing.T) {
 	t.Parallel()
 	pool := testkit.Postgres(t)
@@ -45,6 +55,7 @@ func TestStartScenario_RemembersOnlyWhatStarted(t *testing.T) {
 	}{
 		{nil, nil},
 		{status.Error(codes.FailedPrecondition, ""), ErrRunning},
+		{status.Error(codes.OutOfRange, ""), ErrTooFar},
 		{status.Error(codes.InvalidArgument, ""), ErrScenario},
 		{status.Error(codes.Unavailable, ""), ErrUnavailable},
 	} {

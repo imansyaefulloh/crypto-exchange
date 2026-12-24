@@ -1,12 +1,13 @@
 syntax = "proto3";
 
-// Control of the simulation, for admins. Reachable only on the internal network.
+// Control of the simulation. Reachable only on the internal network.
 package exchange.v1;
 
 option go_package = "crypto-exchange/gen/exchange/v1;exchangev1";
 
 service SimulatorControlService {
-  // Fails with FAILED_PRECONDITION while another scenario is running.
+  // Fails with FAILED_PRECONDITION while another scenario is running, and with
+  // OUT_OF_RANGE when the price is already far away in that direction.
   rpc StartScenario(StartScenarioRequest) returns (StartScenarioResponse);
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
 }

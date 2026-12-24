@@ -2,13 +2,8 @@ import { useState } from 'react'
 import { Button, ErrorMessage } from '../../components/form'
 import { PageTitle } from '../../components/PageTitle'
 import { Table } from '../../components/table'
-import { useStartScenario, useStatus, type Scenario } from './api'
-
-const NAMES: Record<Scenario, string> = {
-  crash: 'Crash',
-  pump: 'Pump',
-  calm: 'Calm',
-}
+import { NAMES, useStartScenario, type Scenario } from '../scenarios/api'
+import { useStatus } from './api'
 
 const PANEL = 'rounded-lg border border-line bg-panel p-4'
 
@@ -28,12 +23,12 @@ export function AdminPage() {
       <PageTitle>Simulation control</PageTitle>
       <section aria-label="Scenarios" className={`${PANEL} space-y-4`}>
         <p className="text-sm text-muted">
-          A crash moves all prices down 15% in one minute, and a pump moves them up 15%. Calm makes them almost stand
-          still for five minutes. Everybody on the site is affected.
+          A pump moves all prices up 15% in one minute, and a dump moves them down 15%. Sideways makes them almost stand
+          still for five minutes. Everybody on the site is affected, and every user can start these on the trade page.
         </p>
         {confirming ? (
           <div className="flex flex-wrap items-center gap-3">
-            <p>Traders can lose their positions. Really start a crash?</p>
+            <p>Traders can lose their positions. Really start a dump?</p>
             <Button
               type="button"
               disabled={blocked}
@@ -41,7 +36,7 @@ export function AdminPage() {
                 run('crash')
               }}
             >
-              Yes, crash the market
+              Yes, dump the price
             </Button>
             <button
               type="button"
@@ -54,7 +49,7 @@ export function AdminPage() {
           </div>
         ) : (
           <div className="flex gap-3">
-            {(['crash', 'pump', 'calm'] as const).map((scenario) => (
+            {(['pump', 'crash', 'calm'] as const).map((scenario) => (
               <Button
                 key={scenario}
                 type="button"
@@ -99,12 +94,12 @@ export function AdminPage() {
             {status.data.actions.length === 0 ? (
               <p className="text-muted">None yet.</p>
             ) : (
-              <Table columns={['Time', 'Scenario', 'Admin']}>
+              <Table columns={['Time', 'Scenario', 'User']}>
                 {status.data.actions.map((a) => (
                   <tr key={a.id}>
                     <td>{new Date(a.created_at).toLocaleString()}</td>
                     <td>{NAMES[a.action]}</td>
-                    <td>{a.admin_id}</td>
+                    <td>{a.user_id}</td>
                   </tr>
                 ))}
               </Table>

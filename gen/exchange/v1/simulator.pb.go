@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: exchange/v1/simulator.proto
 
-// Control of the simulation, for admins. Reachable only on the internal network.
+// Control of the simulation. Reachable only on the internal network.
 
 package exchangev1
 

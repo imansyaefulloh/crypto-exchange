@@ -4,7 +4,7 @@ import { expectExactLedger, micro, newAdmin, newTrader, orderSide, read } from '
 test('a stop-loss closes a position while its owner does nothing', async ({ browser }) => {
   const [admin, ben] = await Promise.all([newAdmin(browser), newTrader(browser, '1000')])
   const pump = admin.getByRole('button', { name: 'Pump' })
-  await expect(pump).toBeEnabled({ timeout: 90_000 }) // The crash may still be running.
+  await expect(pump).toBeEnabled({ timeout: 90_000 }) // The dump may still be running.
 
   await ben.goto('/trade/ETHUSDT-PERP')
   const { mark_price } = (await read<{ symbol: string; mark_price: string }[]>(ben, '/markets')).find(

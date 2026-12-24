@@ -1,16 +1,22 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { AppRoutes } from '../router'
 
 /** Shows the whole app at one address, as a visitor would see it. */
 export function renderAt(path: string) {
+  return renderWithProviders(<AppRoutes />, path)
+}
+
+/** Shows one part of the app, with everything it needs around it. */
+export function renderWithProviders(children: ReactNode, path = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
+        {children}
       </MemoryRouter>
     </QueryClientProvider>,
   )

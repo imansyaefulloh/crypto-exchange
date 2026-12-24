@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { changeLeverage, expectExactLedger, micro, newAdmin, newTrader, orderSide, read } from './helpers'
+import { changeLeverage, expectExactLedger, micro, newTrader, orderSide, read } from './helpers'
 
 interface Liquidation {
   symbol: string
@@ -11,8 +11,8 @@ interface Liquidation {
   finished: boolean
 }
 
-test('a new user registers, trades, and is liquidated in a crash', async ({ browser }) => {
-  const [admin, ana] = await Promise.all([newAdmin(browser), newTrader(browser, '1000')])
+test('a new user registers, trades, and is liquidated in a dump', async ({ browser }) => {
+  const ana = await newTrader(browser, '1000')
   await ana.goto('/trade/BTCUSDT-PERP')
   await changeLeverage(ana, '50')
   await ana.getByLabel('Market', { exact: true }).check()
@@ -20,11 +20,12 @@ test('a new user registers, trades, and is liquidated in a crash', async ({ brow
   await ana.getByRole('button', { name: 'Buy / Long' }).click()
   await expect(ana.getByRole('region', { name: 'Positions' }).getByText('Long 50x')).toBeVisible()
 
-  // An earlier test may have started something that is still running.
-  await admin.getByRole('button', { name: 'Crash' }).click({ timeout: 90_000 })
-  await admin.getByRole('button', { name: 'Yes, crash the market' }).click()
+  // Every user can move the market. The button may still show what somebody else has started.
+  await ana.getByRole('button', { name: 'Move the market' }).click({ timeout: 90_000 })
+  await ana.getByRole('dialog').getByRole('button', { name: /^Dump/ }).click()
+  await expect(ana.getByRole('button', { name: /^Dump 0:\d\d$/ })).toBeVisible()
 
-  // Ana does nothing. The page tells her.
+  // Now Ana only watches. The page tells her what happens.
   await expect(ana.getByRole('alert').getByText(/was liquidated/)).toBeVisible({ timeout: 90_000 })
   await expect(ana.getByText('You have no open positions.')).toBeVisible()
 

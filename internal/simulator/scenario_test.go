@@ -129,3 +129,45 @@ func TestControl_Answers(t *testing.T) {
 		t.Errorf("status = %v, %v", got, err)
 	}
 }
+
+func TestScenario_StopsBeforeThePriceIsAbsurd(t *testing.T) {
+	t.Parallel()
+	// Everybody can start a pump. Without a limit, sixty of them in one hour
+	// would multiply the price by 4,000.
+	for name, back := range map[string]string{"pump": "crash", "crash": "pump"} {
+		s, p := &Scenarios{}, NewPrice(start, start, 3, "BTC")
+		price, runs := start, 0
+		for ; runs < 60; runs++ {
+			err := s.Start(name)
+			if errors.Is(err, ErrTooFar) {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			for running := true; running; running = s.name != "" {
+				price = p.Next(s.tick())
+				s.saw(p.distance, p.distance)
+			}
+		}
+		if ratio := float64(price) / float64(start); runs < 2 || ratio > 2 || ratio < 0.5 {
+			t.Errorf("%d times %s: the price is %.2f times the start", runs, name, ratio)
+		}
+		if err := s.Start(back); err != nil {
+			t.Errorf("the way back with a %s: %v", back, err)
+		}
+	}
+}
+
+func TestScenario_TheFarthestMarketCounts(t *testing.T) {
+	t.Parallel()
+	s := &Scenarios{}
+	s.saw(-1, 0.1)
+	c := Control{Scenarios: s, Bots: &Counter{}}
+	if _, err := c.StartScenario(t.Context(), &exchangev1.StartScenarioRequest{Scenario: "crash"}); status.Code(err) != codes.OutOfRange {
+		t.Errorf("a crash when one market is very low: %v", err)
+	}
+	if err := s.Start("calm"); err != nil {
+		t.Errorf("a calm phase changes no price, but got %v", err)
+	}
+}

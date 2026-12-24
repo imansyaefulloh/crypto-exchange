@@ -4,7 +4,7 @@
 // - protoc             (unknown)
 // source: exchange/v1/simulator.proto
 
-// Control of the simulation, for admins. Reachable only on the internal network.
+// Control of the simulation. Reachable only on the internal network.
 
 package exchangev1
 
@@ -29,7 +29,8 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type SimulatorControlServiceClient interface {
-	// Fails with FAILED_PRECONDITION while another scenario is running.
+	// Fails with FAILED_PRECONDITION while another scenario is running, and with
+	// OUT_OF_RANGE when the price is already far away in that direction.
 	StartScenario(ctx context.Context, in *StartScenarioRequest, opts ...grpc.CallOption) (*StartScenarioResponse, error)
 	GetStatus(ctx context.Context, in *GetStatusRequest, opts ...grpc.CallOption) (*GetStatusResponse, error)
 }
@@ -66,7 +67,8 @@ func (c *simulatorControlServiceClient) GetStatus(ctx context.Context, in *GetSt
 // All implementations must embed UnimplementedSimulatorControlServiceServer
 // for forward compatibility.
 type SimulatorControlServiceServer interface {
-	// Fails with FAILED_PRECONDITION while another scenario is running.
+	// Fails with FAILED_PRECONDITION while another scenario is running, and with
+	// OUT_OF_RANGE when the price is already far away in that direction.
 	StartScenario(context.Context, *StartScenarioRequest) (*StartScenarioResponse, error)
 	GetStatus(context.Context, *GetStatusRequest) (*GetStatusResponse, error)
 	mustEmbedUnimplementedSimulatorControlServiceServer()

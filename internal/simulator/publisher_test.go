@@ -107,3 +107,23 @@ func TestPublisher_ContinuesAfterAnError(t *testing.T) {
 		}
 	})
 }
+
+func TestPublisher_TellsScenariosHowFarPricesAre(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		// Bitcoin is at 650,000 already.
+		far, scenarios := map[string]fixed.Price{"BTC": 200_000, "ETH": 300_000}, &Scenarios{}
+		publish := func(context.Context, *exchangev1.Command) error { return nil }
+		if err := NewPublisher(slog.New(slog.DiscardHandler), &fakeEngine{}, publish, far, 1, &Board{}, scenarios).Run(ctx); err != nil {
+			t.Error(err)
+		}
+		if err := scenarios.Start("pump"); !errors.Is(err, ErrTooFar) {
+			t.Errorf("a pump at three times the start: %v", err)
+		}
+		if err := scenarios.Start("crash"); err != nil {
+			t.Errorf("a crash back towards the start: %v", err)
+		}
+	})
+}
