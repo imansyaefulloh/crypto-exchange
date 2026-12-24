@@ -1,12 +1,21 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { fakeApi } from '../../test/render'
 import { ChartPanel } from './ChartPanel'
 import type { Market } from './api'
 
 vi.mock('./Chart', () => ({ default: ({ interval }: { interval: string }) => <p>{`chart of ${interval}`}</p> }))
 
-const show = () => render(<ChartPanel market={{ symbol: 'BTC' } as Market} />)
+beforeEach(() => { fakeApi({}) })
+
+const show = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ChartPanel market={{ symbol: 'BTC' } as Market} onPlaced={() => undefined} />
+    </QueryClientProvider>,
+  )
 const bar = () => within(screen.getByRole('group', { name: 'Timeframe' })).getAllByRole('button').map((b) => b.textContent)
 const popup = () => within(screen.getByRole('dialog', { name: 'Timeframes' }))
 const names = (group: string) => within(popup().getByRole('group', { name: group })).queryAllByRole('button').map((b) => b.textContent)

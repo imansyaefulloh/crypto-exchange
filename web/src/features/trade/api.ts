@@ -132,6 +132,10 @@ export interface NewOrder {
 
 export type PlacedOrder = NewOrder & { id: string }
 
+/** The key makes sure that the same order is never placed twice. */
+export const sendOrder = (order: NewOrder, key: string) =>
+  request<{ id: string }>('/orders', { method: 'POST', body: order, headers: { 'Idempotency-Key': key } })
+
 /**
  * Places orders. Sending the same order again after an error uses the same key,
  * so it can't be placed twice.
@@ -139,8 +143,7 @@ export type PlacedOrder = NewOrder & { id: string }
 export function usePlaceOrder(onPlaced: (order: PlacedOrder) => void) {
   const [attempt, setAttempt] = useState({ order: '', key: '' })
   const mutation = useMutation({
-    mutationFn: ({ order, key }: { order: NewOrder; key: string }) =>
-      request<{ id: string }>('/orders', { method: 'POST', body: order, headers: { 'Idempotency-Key': key } }),
+    mutationFn: ({ order, key }: { order: NewOrder; key: string }) => sendOrder(order, key),
     onSuccess: ({ id }, { order }) => {
       setAttempt({ order: '', key: '' })
       onPlaced({ ...order, id })

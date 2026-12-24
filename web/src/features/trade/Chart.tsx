@@ -17,7 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ErrorMessage } from '../../components/form'
 import { formatDecimal } from '../../lib/format'
-import type { Market } from './api'
+import type { Market, PlacedOrder } from './api'
 import { useCandles, type Candle } from './candles'
 import { CHART_TYPES, type ChartType } from './chartTypes'
 import { ColumnView } from './columns'
@@ -29,6 +29,8 @@ import { isOwnChart, type Indicator } from './indicators/catalog'
 import { IndicatorLayer } from './indicators/layer'
 import { Legend } from './indicators/Legend'
 import { minutesOf, type Interval } from './intervals'
+import type { Shown } from './onChart/trades'
+import { TradesOnChart, type Surface } from './onChart/TradesOnChart'
 import { priceBars, type PriceBar } from './priceBars'
 
 // The same colors as in index.css. A canvas can't read them from there.
@@ -55,11 +57,14 @@ interface Props extends Pick<Listener, 'onDrawings' | 'onTool'> {
   onIndicators: (indicators: Indicator[]) => void
   /** The volume counts as one too. */
   indicatorsHidden: boolean
+  /** Null for visitors. */
+  trades: Shown | null
+  onPlaced: (order: PlacedOrder) => void
   settings: Settings
 }
 
 /** Draws one market and interval. Use a key to start again for another one. */
-export default function Chart({ market, interval, type, indicators, onIndicators, indicatorsHidden, settings, onDrawings, onTool }: Props) {
+export default function Chart({ market, interval, type, indicators, onIndicators, indicatorsHidden, trades, onPlaced, settings, onDrawings, onTool }: Props) {
   const { candles, isSuccess, error } = useCandles(market.symbol, interval)
   const box = useRef<HTMLDivElement>(null)
   const parts = useRef<Parts | null>(null)
@@ -70,6 +75,7 @@ export default function Chart({ market, interval, type, indicators, onIndicators
   // The bar under the pointer.
   const [hovered, setHovered] = useState<number | null>(null)
   const [tops, setTops] = useState<number[]>([])
+  const [surface, setSurface] = useState<Surface | null>(null)
   const bars = useMemo(
     () => priceBars(type, candles.map(chartBar), minutesOf(interval) * 60, 10 ** -market.price_decimals),
     [type, candles, interval, market.price_decimals],
@@ -100,6 +106,8 @@ export default function Chart({ market, interval, type, indicators, onIndicators
     )
     prices.attachPrimitive(engine)
     parts.current = { chart, prices, volumes, drawn: [], engine, layer: null }
+    const current: Surface = { chart, series: prices, removed: false }
+    setSurface(current)
     chart.subscribeCrosshairMove(({ logical }) => { setHovered(logical ?? null) })
     const resize = () => {
       chart.applyOptions({ layout: { fontSize: fontSize() } })
@@ -110,6 +118,7 @@ export default function Chart({ market, interval, type, indicators, onIndicators
       place.current = hasOwnPlaces(type) ? null : chart.timeScale().getVisibleLogicalRange()
       window.removeEventListener('resize', resize)
       parts.current = null
+      current.removed = true
       engine.destroy()
       setSelected(null)
       setHovered(null)
@@ -200,6 +209,9 @@ export default function Chart({ market, interval, type, indicators, onIndicators
             />
           )}
         </div>
+      )}
+      {trades && surface && last && !error && (
+        <TradesOnChart surface={surface} market={market} bars={bars} at={at} shown={trades} passive={settings.tool !== null} onPlaced={onPlaced} />
       )}
       {/* While everything is locked, only the toolbar can unlock it. */}
       {drawing && !settings.locked && (

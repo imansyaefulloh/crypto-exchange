@@ -5,13 +5,14 @@ import { fakeApi, renderAt } from '../../test/render'
 import { FakeSocket } from '../../test/socket'
 
 // jsdom has no canvas, so we only look at what the chart is told to draw.
-const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false, volume: true, crosshair: undefined as unknown, series: [] as string[], range: null as unknown, options: null as unknown, base: [] as unknown[], visible: { from: 3, to: 9 }, fontSizes: [] as unknown[], move: (): void => undefined, hover: ((): void => undefined) as (at: { logical?: number }) => void, lines: [] as { type: string; pane: number; data: { time: number; value?: number }[] }[] }))
+const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, prices: [] as number[], broken: false, volume: true, crosshair: undefined as unknown, series: [] as string[], range: null as unknown, options: null as unknown, base: [] as unknown[], visible: { from: 3, to: 9 }, fontSizes: [] as unknown[], move: (): void => undefined, hover: ((): void => undefined) as (at: { logical?: number }) => void, lines: [] as { type: string; pane: number; data: { time: number; value?: number }[] }[] }))
 vi.mock('lightweight-charts', () => ({
   CandlestickSeries: 'candles',
   HistogramSeries: 'volume',
   BarSeries: 'bars',
   LineSeries: 'line',
-  LineStyle: { Dashed: 2 },
+  LineStyle: { Solid: 0, Dashed: 2 },
+  createSeriesMarkers: () => ({ setMarkers: () => undefined, detach: () => undefined }),
   AreaSeries: 'area',
   BaselineSeries: 'baseline',
   customSeriesDefaultOptions: {},
@@ -48,6 +49,9 @@ vi.mock('lightweight-charts', () => ({
           if (options.baseValue) drawn.base.push(options.baseValue.price)
         },
         attachPrimitive: () => undefined,
+        detachPrimitive: () => undefined,
+        createPriceLine: ({ price }: { price: number }) => { drawn.prices.push(price); return { price } },
+        removePriceLine: ({ price }: { price: number }) => { drawn.prices.splice(drawn.prices.indexOf(price), 1) },
         priceToCoordinate: (price: number) => 500 - price,
         coordinateToPrice: (y: number) => 500 - y,
         priceScale: () => ({ applyOptions: () => undefined }),
@@ -76,6 +80,7 @@ beforeAll(() => import('./ChartArea'))
 beforeEach(() => {
   drawn.calls = []
   drawn.removed = 0
+  drawn.prices = []
   drawn.broken = false
   drawn.volume = true
   drawn.series = []
@@ -397,4 +402,49 @@ test('indicators can be added, changed, hidden, and removed on the chart', async
   await userEvent.click(list.getByRole('button', { name: /^Remove MACD/ }))
   expect(drawn.lines).toEqual([])
   expect(localStorage.getItem('indicators')).toBe('[]')
+})
+
+const loggedIn = {
+  ...api,
+  'GET /api/v1/me': [200, { id: '1', email: 'ana@example.com', verified: true }] as [number, unknown],
+  'GET /api/v1/account': [200, {
+    available: '1000.000000', in_orders: '0.000000', in_positions: '10.000000', leverage: {},
+    positions: [{
+      symbol: 'BTC', side: 'short', quantity: '0.100', entry_price: '300.0', mark_price: '290.0', margin: '3.000000', unrealized_pnl: '1.000000',
+      liquidation_price: '330.0', leverage: 10, take_profit: null, stop_loss: null, closing: false,
+    }],
+  }] as [number, unknown],
+  'GET /api/v1/orders?state=open&symbol=BTC': [200, { items: [], next: null }] as [number, unknown],
+  'GET /api/v1/fills?symbol=BTC': [200, { items: [], next: null }] as [number, unknown],
+}
+
+test('checkboxes choose which trades are on the chart, and the browser remembers it', async () => {
+  fakeApi(loggedIn)
+  const { unmount } = renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.prices).toEqual([300, 330]) })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Trades on the chart' }))
+  const menu = within(screen.getByRole('dialog', { name: 'Trades on the chart' }))
+  expect(menu.getAllByRole('checkbox').map((c) => c.closest('label')?.textContent)).toEqual(['Open orders', 'Positions', 'Order history', 'Liquidation price'])
+  await userEvent.click(menu.getByRole('checkbox', { name: 'Liquidation price' }))
+  expect(drawn.prices).toEqual([300])
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Trades on the chart' })).not.toBeInTheDocument()
+
+  // Another interval is a new chart, which needs the same lines.
+  await userEvent.click(screen.getByRole('button', { name: '5m' }))
+  await waitFor(() => { expect(drawn.removed).toBe(1) })
+  await waitFor(() => { expect(drawn.prices.at(-1)).toBe(300) })
+
+  unmount()
+  drawn.prices = []
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.prices).toEqual([300]) })
+})
+
+test('a visitor has no trades to choose', async () => {
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.calls).not.toEqual([]) })
+  expect(screen.queryByRole('button', { name: 'Trades on the chart' })).not.toBeInTheDocument()
 })

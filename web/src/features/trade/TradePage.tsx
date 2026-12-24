@@ -87,7 +87,7 @@ function Market({ market, children }: { market: Market; children: ReactNode }) {
         className={`grid grow gap-1 md:grid-cols-2 ${accountHidden ? 'xl:grid-cols-[1.75rem_minmax(0,1fr)_calc(17rem+var(--extra))_calc(18rem+var(--extra))]' : 'xl:grid-cols-[14rem_minmax(0,1fr)_calc(17rem+var(--extra))_calc(18rem+var(--extra))]'} ${session.data ? 'xl:grid-rows-[minmax(22rem,1fr)_max(17rem,calc((100dvh-8.55rem)*0.35))]' : 'xl:grid-rows-[minmax(22rem,1fr)_auto]'}`}
       >
         <div className="grid min-w-0 md:col-span-2">
-          <ChartPanel market={market} />
+          <ChartPanel market={market} onPlaced={setPlaced} />
         </div>
         <OrderBook market={market} onPick={(price) => { setPrices({ buy: price, sell: price }) }} />
         <RecentTrades market={market} />

@@ -174,7 +174,7 @@ reserve_price for a sell = the higher of the limit price and the best bid
 
 `reserve_price` is the highest price at which the order can fill, so a fill never needs more than was reserved. The unused part is released.
 
-- An order that would close a position also needs a reserve unless it is reduce-only. This is deliberately stricter than large exchanges, and keeps the logic easy to follow. The UI's **Close** button sends a reduce-only market order.
+- An order that would close a position also needs a reserve unless it is reduce-only. This is deliberately stricter than large exchanges, and keeps the logic easy to follow. The UI's **Close** button sends a reduce-only market order. **Flip** sends the same, waits until it is filled, and then opens the other side with a second market order, so the new position can use the margin that the old one returned.
 - When a fill reduces a position, that part of the reserve is released.
 - An order larger than the opposite position closes it and opens a new one with the rest.
 - Total resting reduce-only quantity can't exceed the position. The engine trims the newest orders first.
