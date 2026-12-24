@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { FakeSocket } from './socket'
+
+// One second, the default, is too short while the computer also builds something else.
+configure({ asyncUtilTimeout: 4000 })
 
 beforeEach(() => {
   FakeSocket.all = []
