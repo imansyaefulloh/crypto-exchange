@@ -90,26 +90,28 @@ type Candle = Record<'time' | 'open' | 'high' | 'low' | 'close' | 'volume' | 'bu
  * one, a test could pass on a computer where the exchange has run for days, and
  * fail everywhere else.
  */
-export async function withHistory(page: Page, waves = 0.003) {
-  await page.route(/\/candles\?interval=1m$/, async (route) => {
-    const response = await route.fetch()
-    const newest = ((await response.json()) as Candle[]).at(-1)
-    if (!newest) throw new Error('the exchange has no candle yet')
-    const digits = newest.open.split('.')[1]?.length ?? 0
-    // Waves of 0.3% are calm. They end at the price of the real candle.
-    const price = (ago: number) => Number(newest.open) * (1 + waves * Math.sin(ago / 9))
-    const history = Array.from({ length: 300 }, (_, i): Candle => {
-      const ago = 300 - i
-      const [open, close] = [price(ago), price(ago - 1)]
-      return {
-        time: new Date(Date.parse(newest.time) - ago * 60_000).toISOString().replace('.000', ''),
-        open: open.toFixed(digits), close: close.toFixed(digits),
-        high: (Math.max(open, close) * 1.0004).toFixed(digits), low: (Math.min(open, close) * 0.9996).toFixed(digits),
-        volume: '1.000', buy_volume: ago % 3 ? '0.600' : '0.300',
-      }
-    })
-    await route.fulfill({ response, json: [...history, newest] })
+export async function withHistory(page: Page, symbol: string, waves = 0.003) {
+  // The first test can even be faster than the first trade.
+  let candles: Candle[] = []
+  await expect(async () => {
+    candles = await read<Candle[]>(page, `/markets/${symbol}/candles?interval=1m&limit=1`)
+    expect(candles).toHaveLength(1)
+  }).toPass({ timeout: 30_000 })
+  const newest = candles[0] as Candle
+  const digits = newest.open.split('.')[1]?.length ?? 0
+  // Waves of 0.3% are calm. They end at the price of the real candle.
+  const price = (ago: number) => Number(newest.open) * (1 + waves * Math.sin(ago / 9))
+  const history = Array.from({ length: 300 }, (_, i): Candle => {
+    const ago = 300 - i
+    const [open, close] = [price(ago), price(ago - 1)]
+    return {
+      time: new Date(Date.parse(newest.time) - ago * 60_000).toISOString().replace('.000', ''),
+      open: open.toFixed(digits), close: close.toFixed(digits),
+      high: (Math.max(open, close) * 1.0004).toFixed(digits), low: (Math.min(open, close) * 0.9996).toFixed(digits),
+      volume: '1.000', buy_volume: ago % 3 ? '0.600' : '0.300',
+    }
   })
+  await page.route(`**/markets/${symbol}/candles?interval=1m`, (route) => route.fulfill({ json: [...history, newest] }))
 }
 
 /** One half of the order form. */

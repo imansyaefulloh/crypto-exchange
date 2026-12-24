@@ -156,7 +156,7 @@ test('the outline of a focused field never covers its label', async ({ browser }
 })
 
 test('every indicator has its name on its own part of the chart', async ({ page }) => {
-  await withHistory(page)
+  await withHistory(page, 'BTCUSDT-PERP')
   await page.setViewportSize({ width: 1600, height: 1000 })
   await page.goto('/trade/BTCUSDT-PERP')
   await page.getByRole('button', { name: 'Indicators', exact: true }).click()
