@@ -82,6 +82,36 @@ export async function newAdmin(browser: Browser): Promise<Page> {
   return page
 }
 
+type Candle = Record<'time' | 'open' | 'high' | 'low' | 'close' | 'volume' | 'buy_volume', string>
+
+/**
+ * Shows the newest candle of the exchange after five hours of invented ones. On
+ * GitHub the exchange is only seconds old, so there is no history. With a real
+ * one, a test could pass on a computer where the exchange has run for days, and
+ * fail everywhere else.
+ */
+export async function withHistory(page: Page, waves = 0.003) {
+  await page.route(/\/candles\?interval=1m$/, async (route) => {
+    const response = await route.fetch()
+    const newest = ((await response.json()) as Candle[]).at(-1)
+    if (!newest) throw new Error('the exchange has no candle yet')
+    const digits = newest.open.split('.')[1]?.length ?? 0
+    // Waves of 0.3% are calm. They end at the price of the real candle.
+    const price = (ago: number) => Number(newest.open) * (1 + waves * Math.sin(ago / 9))
+    const history = Array.from({ length: 300 }, (_, i): Candle => {
+      const ago = 300 - i
+      const [open, close] = [price(ago), price(ago - 1)]
+      return {
+        time: new Date(Date.parse(newest.time) - ago * 60_000).toISOString().replace('.000', ''),
+        open: open.toFixed(digits), close: close.toFixed(digits),
+        high: (Math.max(open, close) * 1.0004).toFixed(digits), low: (Math.min(open, close) * 0.9996).toFixed(digits),
+        volume: '1.000', buy_volume: ago % 3 ? '0.600' : '0.300',
+      }
+    })
+    await route.fulfill({ response, json: [...history, newest] })
+  })
+}
+
 /** One half of the order form. */
 export const orderSide = (page: Page, side: 'Buy' | 'Sell') => page.getByRole('group', { name: `${side} order` })
 

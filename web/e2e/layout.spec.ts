@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { findBarriers } from './audit'
-import { newTrader, orderSide } from './helpers'
+import { newTrader, orderSide, withHistory } from './helpers'
 
 test('on a desktop, the trade page fills the screen, and the chart gets 65% of it', async ({ browser }) => {
   const page = await newTrader(browser, '1000')
@@ -156,6 +156,7 @@ test('the outline of a focused field never covers its label', async ({ browser }
 })
 
 test('every indicator has its name on its own part of the chart', async ({ page }) => {
+  await withHistory(page)
   await page.setViewportSize({ width: 1600, height: 1000 })
   await page.goto('/trade/BTCUSDT-PERP')
   await page.getByRole('button', { name: 'Indicators', exact: true }).click()

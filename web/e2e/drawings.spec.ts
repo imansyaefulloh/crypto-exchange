@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { findBarriers } from './audit'
+import { withHistory } from './helpers'
 
 const saved = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('drawings:BTCUSDT-PERP') ?? '[]') as { kind: string; points: { time: number; price: number }[] }[])
@@ -16,6 +17,7 @@ async function mouse(page: Page) {
 }
 
 test('a drawing can be made, moved, locked, and deleted, and it survives a reload', async ({ page }) => {
+  await withHistory(page)
   await page.setViewportSize({ width: 1911, height: 960 })
   await page.goto('/trade/BTCUSDT-PERP')
   let { click, drag } = await mouse(page)
@@ -79,6 +81,7 @@ test('the drawing tools and their menus fit on every screen', async ({ page }) =
 })
 
 test('with the magnet, a line begins and ends at prices of candles', async ({ page }) => {
+  await withHistory(page)
   await page.setViewportSize({ width: 1911, height: 960 })
   const answer = page.waitForResponse(/candles\?interval=1m/)
   await page.goto('/trade/BTCUSDT-PERP')

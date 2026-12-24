@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { newTrader, orderSide } from './helpers'
+import { newTrader, orderSide, withHistory } from './helpers'
 
 const chart = (page: Page) => page.getByRole('img', { name: /^Price chart/ })
 
@@ -14,6 +14,7 @@ async function choose(page: Page, name: string) {
 
 test('the menu of the price scale changes how the chart is drawn', async ({ browser }) => {
   const page = await newTrader(browser, '1000')
+  await withHistory(page, 0.03) // Large ones, so that the liquidation price isn't far outside.
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/trade/ETHUSDT-PERP')
