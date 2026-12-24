@@ -37,7 +37,7 @@ const PageSize = 50
 // next page, and the reader would see them twice.
 func (s *Service) Ledger(ctx context.Context, userID uuid.UUID, before int64) ([]db.ListLedgerEntriesRow, error) {
 	rows, err := db.New(s.db).ListLedgerEntries(ctx, db.ListLedgerEntriesParams{
-		Accounts: []string{"user:" + userID.String() + ":wallet"}, Before: before, PageSize: PageSize,
+		Account: "user:" + userID.String() + ":wallet", Before: before, PageSize: PageSize,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list ledger entries: %w", err)

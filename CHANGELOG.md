@@ -12,6 +12,10 @@ On the `development` branch, not on the live site yet.
 - **Email verification and password reset:** every page says what happens next, how long a link works, and what to do when no email arrives.
 - **New password:** you type it twice when you reset it, so a typing mistake can't lock you out.
 
+### Fixed
+
+- The wallet shows a new deposit at once, instead of after some seconds. Its history no longer gets slower while the bots trade.
+
 ## 2026-12-24
 
 ### Added

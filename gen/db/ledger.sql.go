@@ -61,31 +61,30 @@ func (q *Queries) LedgerBalance(ctx context.Context, name string) (int64, error)
 }
 
 const listLedgerEntries = `-- name: ListLedgerEntries :many
-SELECT e.id, a.name AS account, e.amount, t.reason, t.created_at
-FROM ledger_entries e
-JOIN ledger_accounts a ON a.id = e.account_id
-JOIN ledger_transactions t ON t.id = e.transaction_id
-WHERE a.name = ANY ($1::text[]) AND e.id < $2
+SELECT e.id, e.amount, t.reason, t.created_at
+FROM ledger_entries e JOIN ledger_transactions t ON t.id = e.transaction_id
+WHERE e.account_id = (SELECT a.id FROM ledger_accounts a WHERE a.name = $1) AND e.id < $2
 ORDER BY e.id DESC
 LIMIT $3
 `
 
 type ListLedgerEntriesParams struct {
-	Accounts []string
+	Account  string
 	Before   int64
 	PageSize int32
 }
 
 type ListLedgerEntriesRow struct {
 	ID        int64
-	Account   string
 	Amount    int64
 	Reason    string
 	CreatedAt time.Time
 }
 
+// The account comes first, in its own query. In a join, the database could also
+// go through the entries of everybody until it has found enough of this one.
 func (q *Queries) ListLedgerEntries(ctx context.Context, arg ListLedgerEntriesParams) ([]ListLedgerEntriesRow, error) {
-	rows, err := q.db.Query(ctx, listLedgerEntries, arg.Accounts, arg.Before, arg.PageSize)
+	rows, err := q.db.Query(ctx, listLedgerEntries, arg.Account, arg.Before, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +94,6 @@ func (q *Queries) ListLedgerEntries(ctx context.Context, arg ListLedgerEntriesPa
 		var i ListLedgerEntriesRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.Account,
 			&i.Amount,
 			&i.Reason,
 			&i.CreatedAt,

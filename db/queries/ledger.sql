@@ -20,11 +20,11 @@ FROM input JOIN changed ON changed.name = input.name CROSS JOIN tx;
 SELECT balance FROM ledger_accounts WHERE name = @name;
 
 -- name: ListLedgerEntries :many
-SELECT e.id, a.name AS account, e.amount, t.reason, t.created_at
-FROM ledger_entries e
-JOIN ledger_accounts a ON a.id = e.account_id
-JOIN ledger_transactions t ON t.id = e.transaction_id
-WHERE a.name = ANY (@accounts::text[]) AND e.id < @before
+-- The account comes first, in its own query. In a join, the database could also
+-- go through the entries of everybody until it has found enough of this one.
+SELECT e.id, e.amount, t.reason, t.created_at
+FROM ledger_entries e JOIN ledger_transactions t ON t.id = e.transaction_id
+WHERE e.account_id = (SELECT a.id FROM ledger_accounts a WHERE a.name = @account) AND e.id < @before
 ORDER BY e.id DESC
 LIMIT @page_size;
 
