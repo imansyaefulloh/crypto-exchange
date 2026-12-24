@@ -340,3 +340,26 @@ test('balances arrive live, and lost updates are announced', async () => {
   await waitFor(() => { expect(screen.queryByText(/Live updates are interrupted/)).not.toBeInTheDocument() })
   expect(await screen.findByText('1,000.00 USDT', { selector: '[aria-label="New order"] *' })).toBeInTheDocument()
 })
+
+test('a market that does not exist is explained', async () => {
+  fakeApi(base)
+  renderAt('/trade/DOGE')
+  expect(await screen.findByText('There is no such market')).toBeInTheDocument()
+})
+
+test('on a phone, one side of the form is shown at a time', async () => {
+  fakeApi(base)
+  renderAt('/trade/BTCUSDT-PERP')
+  const isShown = async (name: 'Buy' | 'Sell') => !(await screen.findByRole('group', { name: `${name} order` })).closest('.max-sm\\:hidden')
+  expect([await isShown('Buy'), await isShown('Sell')]).toEqual([true, false])
+  await userEvent.click(screen.getByRole('radio', { name: 'Sell' }))
+  expect([await isShown('Buy'), await isShown('Sell')]).toEqual([false, true])
+})
+
+test('plus adds one to the leverage', async () => {
+  fakeApi(base)
+  renderAt('/trade/BTCUSDT-PERP')
+  await userEvent.click(await screen.findByRole('button', { name: 'Leverage 10x' }))
+  await userEvent.click(screen.getByRole('button', { name: 'More leverage' }))
+  expect(screen.getByLabelText('Leverage in x')).toHaveValue('11')
+})

@@ -143,3 +143,14 @@ test('every chart type draws, and its menu stays on the screen', async ({ page }
   }
   expect(errors).toEqual([])
 })
+
+test('the outline of a focused field never covers its label', async ({ browser }) => {
+  const page = await newTrader(browser, '1000')
+  await page.setViewportSize({ width: 1911, height: 960 })
+  await page.goto('/trade/BTCUSDT-PERP')
+  const buy = orderSide(page, 'Buy')
+  await buy.getByLabel('TP/SL').check()
+  await buy.getByLabel('Stop-loss price').focus()
+  const outline = await buy.getByLabel('Stop-loss price').evaluate((e) => [getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineOffset])
+  expect(outline).toEqual(['solid', '-2px'])
+})

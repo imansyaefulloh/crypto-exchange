@@ -44,12 +44,13 @@ test('Line Break turns around only below the last three lines', () => {
 })
 
 test('Kagi gets thick above the last high and thin below the last low', () => {
-  const lines = draw('kagi', 100, 130, 125, 140, 120, 160, 90)
+  const lines = draw('kagi', 100, 130, 125, 140, 120, 160, 90, 110)
   expect(lines.map((b) => [b.open, b.close, b.thick, b.turn])).toEqual([
     [100, 140, true, undefined],
     [140, 120, true, undefined],
     [120, 160, true, undefined],
     [160, 90, true, 120],
+    [90, 110, false, undefined], // It stays thin until the next high.
   ])
   expect(draw('kagi', 100, 80, 95, 85, 110).map((b) => [b.open, b.close, b.thick, b.turn])).toEqual([
     [100, 80, false, undefined],
@@ -60,7 +61,7 @@ test('Kagi gets thick above the last high and thin below the last low', () => {
 })
 
 test('Point & Figure needs three boxes to turn around', () => {
-  expect(moves('pointFigure', 100, 129, 101)).toEqual([[100, 120]])
+  expect(moves('pointFigure', 100, 129, 100)).toEqual([[100, 120]]) // only two
   expect(moves('pointFigure', 100, 129, 90, 80, 111)).toEqual([[100, 120], [110, 80], [90, 110]])
   expect(moves('pointFigure', 100, 80)).toEqual([[100, 80]])
   expect(draw('pointFigure', 100, 120)[0]?.box).toBe(10)

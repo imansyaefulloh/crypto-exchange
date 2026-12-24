@@ -5,7 +5,7 @@ import { fakeApi, renderAt } from '../../test/render'
 import { FakeSocket } from '../../test/socket'
 
 // jsdom has no canvas, so we only look at what the chart is told to draw.
-const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false, volume: true, crosshair: undefined as unknown, series: [] as string[], range: null as unknown }))
+const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false, volume: true, crosshair: undefined as unknown, series: [] as string[], range: null as unknown, options: null as unknown, base: [] as unknown[], visible: { from: 3, to: 9 }, fontSizes: [] as unknown[], move: (): void => undefined }))
 vi.mock('lightweight-charts', () => ({
   CandlestickSeries: 'candles',
   HistogramSeries: 'volume',
@@ -31,7 +31,10 @@ vi.mock('lightweight-charts', () => ({
           last = data.time
           if (type !== 'volume') drawn.calls.push(['update', data])
         },
-        applyOptions: (options: { visible: boolean }) => { if (type === 'volume') drawn.volume = options.visible },
+        applyOptions: (options: { visible: boolean; baseValue?: { price: number } }) => {
+          if (type === 'volume') drawn.volume = options.visible
+          if (options.baseValue) drawn.base.push(options.baseValue.price)
+        },
         attachPrimitive: () => undefined,
         priceToCoordinate: (price: number) => 500 - price,
         coordinateToPrice: (y: number) => 500 - y,
@@ -39,13 +42,14 @@ vi.mock('lightweight-charts', () => ({
       }
     }
     drawn.crosshair = options.crosshair?.mode
+    drawn.options = options
     return {
       addSeries,
       addCustomSeries: () => addSeries('custom'),
-      applyOptions: () => undefined,
+      applyOptions: (o: { layout?: { fontSize: number } }) => { if (o.layout) drawn.fontSizes.push(o.layout.fontSize) },
       timeScale: () => ({
-        logicalToCoordinate: (i: number) => i * 10, width: () => 500, applyOptions: () => undefined, subscribeVisibleLogicalRangeChange: () => undefined,
-        getVisibleLogicalRange: () => ({ from: 3, to: 9 }), setVisibleLogicalRange: (range: unknown) => { drawn.range = range },
+        logicalToCoordinate: (i: number) => i * 10, width: () => 500, applyOptions: () => undefined, subscribeVisibleLogicalRangeChange: (f: () => void) => { drawn.move = f },
+        getVisibleLogicalRange: () => drawn.visible, setVisibleLogicalRange: (range: unknown) => { drawn.range = range },
       }),
       paneSize: () => ({ height: 400 }),
       remove: () => drawn.removed++,
@@ -61,6 +65,8 @@ beforeEach(() => {
   drawn.volume = true
   drawn.series = []
   drawn.range = null
+  drawn.base = []
+  drawn.visible = { from: 3, to: 9 }
 })
 
 const market = (symbol: string) => ({
@@ -219,9 +225,82 @@ test('another chart type draws the same candles in its own way, and keeps the pl
   await choose('Hollow candles', 'Renko')
   await waitFor(() => { expect(drawn.calls).not.toEqual([]) })
   expect(drawn.range).toBeNull()
-  for (const [from, to] of [['Renko', 'Bars'], ['Bars', 'Area'], ['Area', 'Baseline'], ['Baseline', 'Kagi'], ['Kagi', 'Point & figure']] as const) await choose(from, to)
+  await choose('Renko', 'Bars')
+  await waitFor(() => { expect(drawn.calls).not.toEqual([]) })
+  expect(drawn.range).toBeNull()
+  for (const [from, to] of [['Bars', 'Area'], ['Area', 'Baseline'], ['Baseline', 'Kagi'], ['Kagi', 'Point & figure']] as const) await choose(from, to)
   expect(drawn.series).toEqual(['candles', 'line', 'candles', 'candles', 'bars', 'area', 'baseline', 'custom', 'custom'])
   expect(localStorage.getItem('chartType')).toBe('pointFigure')
+})
+
+test('the baseline stays in the middle of what is in sight', async () => {
+  localStorage.setItem('chartType', 'baseline')
+  drawn.visible = { from: 0, to: 5 }
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.base.at(-1)).toBe(1.5) })
+  drawn.visible = { from: 1, to: 5 }
+  drawn.move()
+  expect(drawn.base.at(-1)).toBe(2)
+})
+
+test('the time axis shows a clock, but only dates when a candle is a day or longer', async () => {
+  localStorage.setItem('timeframe', '1d')
+  fakeApi({ ...api, [history('BTC', '1d')]: [200, [candle(0, '1', '1')]] })
+  type Options = { timeScale: { timeVisible: boolean; tickMarkFormatter: (time: number, type: number) => string }; localization: { timeFormatter: (time: number) => string } }
+  const format = () => {
+    const { timeScale, localization } = drawn.options as Options
+    const midnight = Date.UTC(2026, 0, 2) / 1000
+    return [timeScale.timeVisible, timeScale.tickMarkFormatter(midnight, 2), timeScale.tickMarkFormatter(midnight, 3), localization.timeFormatter(midnight)]
+  }
+  const at = (options: Intl.DateTimeFormatOptions) => new Date(Date.UTC(2026, 0, 2)).toLocaleString(undefined, options)
+  const day = { day: 'numeric', month: 'short' } as const
+  const clock = { hour: '2-digit', minute: '2-digit' } as const
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.calls.at(-1)?.[1]).toHaveLength(1) })
+  // A day begins at midnight in UTC, whatever the time is here.
+  const utc = at({ ...day, timeZone: 'UTC' })
+  const [visible, date, , pointer] = format()
+  expect([visible, date, pointer]).toEqual([false, utc, utc])
+  await userEvent.click(screen.getByRole('button', { name: '1m' }))
+  await waitFor(() => { expect(format()).toEqual([true, at(day), at(clock), at({ ...day, ...clock })]) })
+})
+
+test('the text of the chart grows with the page', async () => {
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await screen.findByRole('img', { name: /The last price is 2.0/ })
+  document.documentElement.style.fontSize = '20px'
+  fireEvent(window, new Event('resize'))
+  document.documentElement.style.fontSize = ''
+  expect(drawn.fontSizes.at(-1)).toBe(15)
+})
+
+test('a chart that cannot load says why', async () => {
+  fakeApi({ ...api, [history('BTC', '1m')]: [400, { error: { code: 'bad_request', message: 'No candles today.' } }] })
+  renderAt('/trade/BTC')
+  expect(await screen.findByText(/No candles today/)).toBeInTheDocument()
+})
+
+test('drawings can be deleted, and choosing a tool shows hidden ones', async () => {
+  const points = [{ time: bar(0, 0).time, price: 200 }, { time: bar(1, 0).time, price: 300 }]
+  localStorage.setItem('drawings:BTC', JSON.stringify(['a', 'b', 'c'].map((id) => ({ id, kind: 'trendline', points }))))
+  localStorage.setItem('drawingsHidden', 'yes')
+  localStorage.setItem('magnet', 'weak')
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  const chart = await screen.findByRole('img', { name: /The last price is 2.0/ })
+  expect(screen.getByRole('button', { name: 'Magnet' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Trendline' }))
+  expect(localStorage.getItem('drawingsHidden')).toBe('no')
+  await userEvent.click(screen.getByRole('button', { name: 'Pointer' }))
+
+  for (const type of ['pointerdown', 'pointerup']) fireEvent(chart, new PointerEvent(type, { clientX: 5, clientY: 250, bubbles: true, isPrimary: true }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete Trendline' }))
+  expect(JSON.parse(localStorage.getItem('drawings:BTC') ?? '')).toHaveLength(2)
+  await userEvent.click(screen.getByRole('button', { name: 'Delete all drawings (2)' }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+  expect(localStorage.getItem('drawings:BTC')).toBe('[]')
 })
 
 test('a broken chart does not take the rest of the page with it', async () => {

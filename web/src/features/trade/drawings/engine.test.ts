@@ -1,5 +1,6 @@
 import type { SeriesAttachedParameter, Time } from 'lightweight-charts'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { fakeCanvas } from '../../../test/canvas'
 import { DrawingEngine, type Settings } from './engine'
 import type { Bar, Drawing } from './types'
 
@@ -12,6 +13,7 @@ const chart = {
   paneSize: () => ({ height: 400 }),
   applyOptions,
   setCrosshairPosition,
+  options: () => ({ layout: { fontSize: 12, fontFamily: 'sans' } }),
 }
 const series = { priceToCoordinate: (p: number) => 500 - p, coordinateToPrice: (y: number) => 500 - y, priceFormatter: () => ({ format: String }) }
 
@@ -214,4 +216,84 @@ test('clicks on the axes are not for us', () => {
   click(100, 450)
   click(200, 200)
   expect(settings.drawings).toEqual([])
+})
+
+/** What the chart library would paint now. */
+function painted() {
+  const canvas = fakeCanvas()
+  for (const view of engine.paneViews()) view.renderer()?.draw({ useMediaCoordinateSpace: (f: (scope: unknown) => void) => { f({ context: canvas.context }) } } as never)
+  return canvas
+}
+const labels = () => engine.priceAxisViews().map((l) => [l.coordinate(), l.text(), l.backColor(), l.textColor()])
+
+test('drawings are painted, with handles only while they are selected', () => {
+  set({ drawings: [line] })
+  expect(painted().named('lineTo').map((c) => c.args)).toEqual([[200, 200]])
+  expect(painted().named('arc')).toEqual([])
+  click(150, 250)
+  expect(painted().named('arc').map((c) => c.args.slice(0, 2))).toEqual([[100, 300], [200, 200]])
+  set({ hidden: true })
+  expect(painted().calls).toEqual([])
+})
+
+test('an unfinished drawing follows the pointer', () => {
+  set({ tool: 'trendline' })
+  click(100, 300)
+  send('pointermove', 200, 200)
+  expect(painted().named('lineTo').map((c) => c.args)).toEqual([[200, 200]])
+  expect(painted().named('arc')).toHaveLength(2)
+  send('pointermove', 300, 200)
+  expect(painted().named('lineTo').map((c) => c.args)).toEqual([[300, 200]])
+})
+
+test('a drawing is painted where it is dragged, and only saved at the end', () => {
+  set({ drawings: [line] })
+  send('pointerdown', 150, 250)
+  send('pointermove', 170, 240)
+  expect(painted().named('lineTo').map((c) => c.args)).toEqual([[220, 190]])
+  expect(points()).toEqual([line.points])
+  // The system takes the pointer away, for example for a gesture.
+  window.dispatchEvent(new PointerEvent('pointercancel'))
+  expect(painted().named('lineTo').map((c) => c.args)).toEqual([[200, 200]])
+  send('pointerup', 170, 240)
+  expect(points()).toEqual([line.points])
+})
+
+test('the price axis marks a selected drawing, and some of them always', () => {
+  set({ drawings: [line, { id: 'h', kind: 'horizontalLine', points: [{ time: 600, price: 150 }] }] })
+  expect(labels()).toEqual([[350, '150', '#2962ff', '#ffffff']])
+  click(150, 250)
+  expect(labels().map((l) => l[1])).toEqual(['200', '300', '150'])
+})
+
+test('the pointer tells what it can do', () => {
+  const cursor = (x: number, y: number) => engine.hitTest(x, y)?.cursorStyle
+  set({ drawings: [line] })
+  expect(cursor(150, 250)).toBe('move')
+  expect(cursor(400, 50)).toBeUndefined()
+  click(150, 250)
+  expect(cursor(100, 300)).toBe('pointer')
+  set({ locked: true })
+  expect(cursor(100, 300)).toBe('default')
+  set({ tool: 'trendline' })
+  expect(cursor(400, 50)).toBe('crosshair')
+})
+
+test('a tool can have its own handles', () => {
+  // A rectangle has 8 of them. The one in the middle of the right edge moves only the time.
+  set({ drawings: [{ id: 'r', kind: 'rectangle', points: line.points }] })
+  click(150, 250)
+  drag([200, 250], [240, 100])
+  expect(points()).toEqual([[{ time: 600, price: 200 }, { time: 1440, price: 300 }]])
+})
+
+test('a chart without candles has nothing to paint or to click', () => {
+  set({ drawings: [line], tool: 'trendline' })
+  engine.setBars([])
+  expect(painted().calls).toEqual([])
+  expect(engine.priceAxisViews()).toEqual([])
+  expect(engine.hitTest(150, 250)).toBeNull()
+  drag([100, 100], [200, 200])
+  expect(settings.drawings).toHaveLength(1)
+  engine.detached()
 })
