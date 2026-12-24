@@ -499,7 +499,7 @@ flowchart TD
   s((Simulator starts)) --> p1["Give the bots fake money and a leverage of 1"]
   p1 --> f1["Price: a random walk that returns to its start"]
   p1 --> f2["Market maker: every second, replace 19 bids and 19 asks around the index price"]
-  p1 --> f3["Noise trader: about every 5 seconds, a market order of random size"]
+  p1 --> f3["Noise trader: about once per second, a market order of random size, more often in a wild market"]
   f1 --> k["Kafka: IndexTick"]
   f2 --> g["API: check that it is a bot, send the command to Kafka"]
   f3 --> g

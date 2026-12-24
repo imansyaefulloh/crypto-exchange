@@ -4,6 +4,7 @@ import (
 	"context"
 	"hash/fnv"
 	"log/slog"
+	"math"
 	"math/rand/v2"
 	"sync"
 	"time"
@@ -32,13 +33,30 @@ type Market struct {
 type Board struct {
 	mu     sync.Mutex
 	prices map[string]fixed.Price
+	// moves holds the recent average size of a move, as a part of the price.
+	moves map[string]float64
 }
+
+const (
+	// usualMove is the average size of a move in a normal market. For a normal
+	// distribution, that is the standard deviation times the root of 2/pi.
+	usualMove = yearlyVolatility * 0.8 / 7942 // The root of all ticks in a year.
+	// moveWeight is how much one move counts in the average: with 0.1, it
+	// remembers about the last five seconds.
+	moveWeight = 0.1
+)
 
 func (b *Board) set(symbol string, price fixed.Price) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.prices == nil {
-		b.prices = map[string]fixed.Price{}
+		b.prices, b.moves = map[string]fixed.Price{}, map[string]float64{}
+	}
+	if last := b.prices[symbol]; last > 0 {
+		move := math.Abs(float64(price-last)) / float64(last)
+		b.moves[symbol] += moveWeight * (move - b.moves[symbol])
+	} else {
+		b.moves[symbol] = usualMove
 	}
 	b.prices[symbol] = price
 }
@@ -48,6 +66,15 @@ func (b *Board) price(symbol string) fixed.Price {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.prices[symbol]
+}
+
+// activity says how wild a market is: 1 is normal, and 2 means that the price
+// moves twice as much. It stays within limits, so that a crash can't flood a
+// small server with orders.
+func (b *Board) activity(symbol string) float64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return min(max(b.moves[symbol]/usualMove, 0.5), 3)
 }
 
 // follower always knows the positions of one bot.

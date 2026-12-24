@@ -103,11 +103,13 @@ func TestQuotes_WorkForVerySmallPrices(t *testing.T) {
 // fakeGateway counts calls. The account stream works or fails as told.
 type fakeGateway struct {
 	exchangev1.OrderGatewayServiceClient
-	mu       sync.Mutex
-	quotes   []time.Time
-	orders   []time.Time
-	streams  int
-	failures int // This many streams and quotes fail first.
+	mu     sync.Mutex
+	quotes []time.Time
+	orders []*exchangev1.PlaceOrder
+	// orderTimes says when each of them arrived.
+	orderTimes []time.Time
+	streams    int
+	failures   int // This many streams and quotes fail first.
 }
 
 func (f *fakeGateway) ReplaceQuotes(context.Context, *exchangev1.ReplaceQuotesRequest, ...grpc.CallOption) (*exchangev1.ReplaceQuotesResponse, error) {
@@ -121,10 +123,10 @@ func (f *fakeGateway) ReplaceQuotes(context.Context, *exchangev1.ReplaceQuotesRe
 	return &exchangev1.ReplaceQuotesResponse{}, nil
 }
 
-func (f *fakeGateway) PlaceOrder(context.Context, *exchangev1.PlaceOrderRequest, ...grpc.CallOption) (*exchangev1.PlaceOrderResponse, error) {
+func (f *fakeGateway) PlaceOrder(_ context.Context, req *exchangev1.PlaceOrderRequest, _ ...grpc.CallOption) (*exchangev1.PlaceOrderResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.orders = append(f.orders, time.Now())
+	f.orders, f.orderTimes = append(f.orders, req.GetOrder()), append(f.orderTimes, time.Now())
 	return &exchangev1.PlaceOrderResponse{}, nil
 }
 
@@ -157,7 +159,7 @@ func (s *fakeStream) Recv() (*exchangev1.StreamAccountResponse, error) {
 	return nil, errors.New("the API was restarted")
 }
 
-func TestMaker_QuotesEverySecondAndSurvivesTheAPI(t *testing.T) {
+func TestMaker_QuotesTwicePerSecondAndSurvivesTheAPI(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		gateway := &fakeGateway{failures: 3}
@@ -168,11 +170,11 @@ func TestMaker_QuotesEverySecondAndSurvivesTheAPI(t *testing.T) {
 			t.Error(err)
 		}
 		for i := 1; i < len(gateway.quotes); i++ {
-			if gap := gateway.quotes[i].Sub(gateway.quotes[i-1]); gap < time.Second {
+			if gap := gateway.quotes[i].Sub(gateway.quotes[i-1]); gap < TickEvery {
 				t.Fatalf("only %s between two sets of quotes", gap)
 			}
 		}
-		if len(gateway.quotes) < 280 {
+		if len(gateway.quotes) < 560 {
 			t.Errorf("quoted %d times in five minutes", len(gateway.quotes))
 		}
 		if gateway.streams < 6 {

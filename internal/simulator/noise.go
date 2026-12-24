@@ -14,8 +14,15 @@ import (
 )
 
 const (
-	// The time between two orders is random, from half to one and a half of this.
-	noiseEvery = 5 * time.Second
+	// Orders come in bursts, as if someone buys or sells in several pieces.
+	// After each order, another piece follows with this chance.
+	burstChance = 0.4
+	// These are the average times to the next piece, and to the next burst in a
+	// normal market. Together, that is about one order per second.
+	pieceEvery = 150 * time.Millisecond
+	burstEvery = 1600 * time.Millisecond
+	// longestPause is the longest time without an order.
+	longestPause = 4 * time.Second
 	// Most orders are worth a few hundred USDT, and a few are much larger.
 	noiseMedianUSDT = 400
 	noiseMaxUSDT    = 10_000
@@ -33,6 +40,19 @@ func noiseOrder(random *rand.Rand, m Market, price fixed.Price, position fixed.Q
 	}
 	usdt := min(noiseMedianUSDT*math.Exp(random.NormFloat64()), noiseMaxUSDT)
 	return &exchangev1.PlaceOrder{Symbol: m.Symbol, Side: side, Type: exchangev1.OrderType_ORDER_TYPE_MARKET, Qty: lots(m, price, usdt)}
+}
+
+// noisePause returns the time to the next order, and whether that order belongs
+// to the same burst as the last one. A wild market has shorter pauses.
+//
+// Most pauses are short and a few are long, like the times between customers in
+// a shop: that is an exponential distribution.
+func noisePause(random *rand.Rand, activity float64) (pause time.Duration, sameBurst bool) {
+	average := float64(burstEvery) / activity
+	if sameBurst = random.Float64() < burstChance; sameBurst {
+		average = float64(pieceEvery)
+	}
+	return min(time.Duration(average*random.ExpFloat64()), longestPause), sameBurst
 }
 
 // Noise is a trader without a plan. It keeps the chart moving when nobody else
@@ -59,9 +79,15 @@ func (n *Noise) Run(ctx context.Context) error {
 	for _, m := range n.markets {
 		random := newRandom(n.seed, "noise "+m.Symbol)
 		group.Go(func() error {
+			var side exchangev1.Side // of the current burst
 			for ctx.Err() == nil {
-				pause(ctx, noiseEvery/2+time.Duration(random.Int64N(int64(noiseEvery))))
-				if err := n.trade(ctx, random, m); err != nil && ctx.Err() == nil {
+				wait, sameBurst := noisePause(random, n.board.activity(m.Symbol))
+				pause(ctx, wait)
+				if !sameBurst {
+					side = exchangev1.Side_SIDE_UNSPECIFIED
+				}
+				var err error
+				if side, err = n.trade(ctx, random, m, side); err != nil && ctx.Err() == nil {
 					n.log.WarnContext(ctx, "couldn't trade", "market", m.Symbol, "error", err)
 				}
 			}
@@ -71,17 +97,23 @@ func (n *Noise) Run(ctx context.Context) error {
 	return group.Wait()
 }
 
-func (n *Noise) trade(ctx context.Context, random *rand.Rand, m Market) error {
+// trade sends one order and returns its side. Without a wanted side, it chooses
+// one.
+func (n *Noise) trade(ctx context.Context, random *rand.Rand, m Market, side exchangev1.Side) (exchangev1.Side, error) {
 	price := n.board.price(m.Symbol)
 	position, known := n.account.position(m.Symbol)
 	if price == 0 || !known || ctx.Err() != nil {
-		return nil
+		return side, nil
+	}
+	order := noiseOrder(random, m, price, position)
+	if side != exchangev1.Side_SIDE_UNSPECIFIED {
+		order.Side = side
 	}
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	_, err := n.gateway.PlaceOrder(ctx, &exchangev1.PlaceOrderRequest{UserId: NoiseID.String(), Order: noiseOrder(random, m, price, position)})
+	_, err := n.gateway.PlaceOrder(ctx, &exchangev1.PlaceOrderRequest{UserId: NoiseID.String(), Order: order})
 	if err == nil {
 		n.counter.add("noise")
 	}
-	return err
+	return order.GetSide(), err
 }

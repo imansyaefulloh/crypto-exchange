@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"math"
-	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -13,7 +12,8 @@ import (
 )
 
 // quoteEvery is the shortest time between two sets of quotes.
-const quoteEvery = time.Second
+// Every index price gets its own quotes, or the order book would lag behind.
+const quoteEvery = TickEvery
 
 const (
 	// The orders on each side are this fraction of the price apart. The nearest
