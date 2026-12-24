@@ -10,6 +10,7 @@ On the `development` branch, not on the live site yet.
 
 - **Drawing tools:** lines, channels, Fibonacci levels, long and short forecasts, measuring tools, brushes, and shapes. A magnet snaps them to the candles.
 - **Chart types:** eleven of them, such as Heikin Ashi, Renko, and Point & Figure.
+- **Indicators:** MA, EMA, Bollinger Bands, SuperTrend, RSI, MACD, ATR, and Cumulative Volume Delta, with your own values and colors.
 - **Timeframes:** seven more, custom ones such as 7 minutes, and a popup to pin your favorites.
 - **"Would you have survived today?":** replays the last 24 hours on the homepage with any leverage.
 - **Account menu:** in a navigation bar that stays at the top.
