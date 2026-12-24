@@ -6,7 +6,7 @@ export function AccountPage() {
   return (
     <FormPage title="Your account">
       <p className="break-words">{user?.email}</p>
-      <p className="text-sm text-muted">{user?.verified ? 'Email verified' : 'Email not verified yet'}</p>
+      <p className={`w-fit rounded-full px-2.5 py-0.5 text-sm ${user?.verified ? 'bg-buy/10 text-buy' : 'bg-accent/10 text-accent'}`}>{user?.verified ? 'Email verified' : 'Email not verified yet'}</p>
     </FormPage>
   )
 }

@@ -29,15 +29,15 @@ export function RequireLogin() {
 function VerifyReminder({ email }: { email: string }) {
   const resend = useMutation({ mutationFn: resendVerification })
   return (
-    <div role="status" className="mx-auto mt-4 max-w-2xl rounded-md border border-accent p-3 text-sm">
+    <div role="status" className="mx-auto mt-4 max-w-2xl rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm">
       {resend.isSuccess ? (
         <p>We have sent a new link to {email}.</p>
       ) : (
-        <p>
-          Verify your email to deposit and trade.{' '}
+        <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          Verify your email to deposit and trade.
           <button
             type="button"
-            className="text-accent underline"
+            className="font-medium text-accent underline underline-offset-2 hover:no-underline disabled:opacity-60"
             disabled={resend.isPending}
             onClick={() => {
               resend.mutate(email)

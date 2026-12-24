@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button, ErrorMessage, FormPage, TextField } from '../../components/form'
+import { Button, ButtonLink, ErrorMessage, FormPage, TextField } from '../../components/form'
 import { checkPassword, resetPassword } from './api'
+import { BackToLogin } from './BackToLogin'
 import { useLinkToken } from './useLinkToken'
 
 export function ResetPasswordPage() {
@@ -20,26 +21,22 @@ export function ResetPasswordPage() {
 
   if (submit.isSuccess) {
     return (
-      <FormPage title="Password changed">
-        <p>
-          You have been logged out everywhere.{' '}
-          <Link to="/login" className="text-accent underline">
-            Log in with your new password
-          </Link>
-          .
-        </p>
+      <FormPage title="Password changed" icon="done" intro="You have been logged out everywhere. Log in with your new password.">
+        <ButtonLink to="/login">Log in</ButtonLink>
       </FormPage>
     )
   }
 
-  const newLink = (
-    <Link to="/forgot-password" className="text-accent underline">
-      Request a new link
-    </Link>
-  )
-  if (!token) return <FormPage title="This link is incomplete">{newLink}</FormPage>
+  if (!token) {
+    return (
+      <FormPage title="This link is incomplete" icon="broken" intro="A part of it is missing. Copy the whole address from the email, or get a new one.">
+        <ButtonLink to="/forgot-password">Request a new link</ButtonLink>
+        <BackToLogin />
+      </FormPage>
+    )
+  }
   return (
-    <FormPage title="Choose a new password">
+    <FormPage title="Choose a new password" icon="key" intro="Afterwards, you will be logged out everywhere.">
       <form
         noValidate
         className="space-y-4"
@@ -61,11 +58,17 @@ export function ResetPasswordPage() {
             setPassword(e.target.value)
           }}
         />
-        <Button busy={submit.isPending} className="w-full">
+        <Button busy={submit.isPending} className="h-11 w-full">
           Change password
         </Button>
       </form>
-      {submit.isError && newLink}
+      {submit.isError && (
+        <p className="text-center text-sm">
+          <Link to="/forgot-password" className="text-accent underline underline-offset-2 hover:no-underline">
+            Request a new link
+          </Link>
+        </p>
+      )}
     </FormPage>
   )
 }

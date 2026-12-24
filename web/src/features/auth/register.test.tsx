@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { apiError, fakeApi, renderAt } from '../../test/render'
@@ -21,6 +21,8 @@ test('registering asks the visitor to check their email', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
   expect(calls[0]?.body).toEqual({ email: 'ana@example.com', password: 'a long password' })
+  // Registering again wouldn't send another one.
+  expect(screen.getByRole('link', { name: 'Request a new link' })).toHaveAttribute('href', '/verify-email')
 })
 
 test('a short password is caught before anything is sent', async () => {
@@ -56,11 +58,13 @@ test('the email link verifies the account after a click', async () => {
   const calls = fakeApi({ [VERIFY]: [200, { status: 'verified' }] })
   renderAt('/verify-email#token=SECRET')
 
+  expect(screen.getByRole('main')).toHaveTextContent('Then you can deposit play money and start trading.')
   // Some mail programs open links by themselves, so opening isn't enough.
   expect(calls).toHaveLength(0)
   await userEvent.click(screen.getByRole('button', { name: 'Verify my email' }))
 
   expect(await screen.findByRole('heading', { name: 'Your email is verified' })).toBeInTheDocument()
+  expect(within(screen.getByRole('main')).getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
   expect(calls[0]?.body).toEqual({ token: 'SECRET' })
 })
 
@@ -76,7 +80,9 @@ test('an expired link offers a new one', async () => {
   await userEvent.type(screen.getByLabelText('Email'), 'ana@example.com')
   await userEvent.click(screen.getByRole('button', { name: 'Send a new link' }))
 
-  expect(await screen.findByText(/we have sent a new link/)).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+  expect(screen.getByRole('main')).toHaveTextContent('If ana@example.com still needs to be verified, we have sent a new link to it.')
+  expect(screen.getByRole('button', { name: 'Use a different email' })).toBeInTheDocument()
   expect(calls.at(-1)?.body).toEqual({ email: 'ana@example.com' })
 })
 

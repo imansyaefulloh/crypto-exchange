@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Button, ErrorMessage, FormPage, TextField } from '../../components/form'
 import { checkPassword, register } from './api'
+import { Address, CheckEmail } from './CheckEmail'
 
 export function RegisterPage() {
   const [email, setEmail] = useState('')
@@ -19,16 +20,9 @@ export function RegisterPage() {
 
   if (submit.isSuccess) {
     return (
-      <FormPage title="Check your email">
-        <p>We have sent a link to {email}. Open it to verify your account.</p>
-        <p className="text-sm text-muted">
-          Nothing there? Look in your spam folder, or{' '}
-          <Link to="/verify-email" className="text-accent underline">
-            request a new link
-          </Link>
-          .
-        </p>
-      </FormPage>
+      <CheckEmail onChange={submit.reset} newLink="/verify-email">
+        We have sent a link to <Address>{email}</Address>. Open it to verify your account. It works for 24 hours.
+      </CheckEmail>
     )
   }
 
@@ -55,7 +49,7 @@ export function RegisterPage() {
             setPassword(e.target.value)
           }}
         />
-        <Button busy={submit.isPending} className="w-full">
+        <Button busy={submit.isPending} className="h-11 w-full">
           Create account
         </Button>
       </form>

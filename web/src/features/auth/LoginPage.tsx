@@ -44,7 +44,7 @@ export function LoginPage() {
             setPassword(e.target.value)
           }}
         />
-        <Button busy={login.isPending} className="w-full">
+        <Button busy={login.isPending} className="h-11 w-full">
           Log in
         </Button>
       </form>

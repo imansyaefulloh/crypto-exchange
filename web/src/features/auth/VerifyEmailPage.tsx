@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { Button, ErrorMessage, FormPage, TextField } from '../../components/form'
+import { Button, ButtonLink, ErrorMessage, FormPage, TextField } from '../../components/form'
 import { resendVerification, verifyEmail } from './api'
+import { BackToLogin } from './BackToLogin'
+import { Address, CheckEmail } from './CheckEmail'
 import { useLinkToken } from './useLinkToken'
 
 export function VerifyEmailPage() {
@@ -11,27 +12,21 @@ export function VerifyEmailPage() {
 
   if (verify.isSuccess) {
     return (
-      <FormPage title="Your email is verified">
-        <p>
-          You can now{' '}
-          <Link to="/login" className="text-accent underline">
-            log in
-          </Link>{' '}
-          and start trading.
-        </p>
+      <FormPage title="Your email is verified" icon="done" intro="Everything is ready. Log in, deposit play money, and open your first position.">
+        <ButtonLink to="/login">Log in</ButtonLink>
       </FormPage>
     )
   }
   if (!token || verify.isError) return <ResendForm error={verify.error?.message} />
   return (
-    <FormPage title="Verify your email">
+    <FormPage title="Verify your email" icon="mail" intro="One click to go. Then you can deposit play money and start trading.">
       <Button
         type="button"
         busy={verify.isPending}
         onClick={() => {
           verify.mutate(token)
         }}
-        className="w-full"
+        className="h-11 w-full"
       >
         Verify my email
       </Button>
@@ -45,13 +40,13 @@ function ResendForm({ error }: { error?: string }) {
 
   if (resend.isSuccess) {
     return (
-      <FormPage title="Check your email">
-        <p>If {email} still needs to be verified, we have sent a new link to it.</p>
-      </FormPage>
+      <CheckEmail onChange={resend.reset}>
+        If <Address>{email}</Address> still needs to be verified, we have sent a new link to it. It works for 24 hours.
+      </CheckEmail>
     )
   }
   return (
-    <FormPage title="Get a new link">
+    <FormPage title="Get a new link" icon="mail" intro="Enter the email that you registered with. We will send you a new link to verify it.">
       <form
         noValidate
         className="space-y-4"
@@ -70,10 +65,11 @@ function ResendForm({ error }: { error?: string }) {
             setEmail(e.target.value)
           }}
         />
-        <Button busy={resend.isPending} className="w-full">
+        <Button busy={resend.isPending} className="h-11 w-full">
           Send a new link
         </Button>
       </form>
+      <BackToLogin />
     </FormPage>
   )
 }
