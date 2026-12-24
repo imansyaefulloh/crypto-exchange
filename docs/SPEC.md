@@ -272,6 +272,7 @@ The engine decides balances in memory. The ledger is the permanent double-entry 
 
 - Every movement is one transaction with two or more entries that **sum to zero**. PostgreSQL checks this at commit.
 - Entries are append-only. The application's database role can't update or delete them; corrections are new entries.
+- The one exception is a job inside the database. Every hour, it joins transactions between bots and the house that are older than 24 hours into one per reason. All balances stay equal to the sum of their entries. A transaction with a user in it is never changed.
 - Each transaction stores the command offset and event index that caused it, with a unique constraint.
 - Order reserves are not ledger entries, because no money moves. They are engine state shown as "in orders".
 
@@ -388,8 +389,8 @@ Commands that change engine state always go through Kafka, because replay depend
 
 | Data | Storage | Kept for |
 |---|---|---|
-| Users, email tokens and jobs, deposits, orders, take-profit and stop-loss history, fills, funding, liquidations, ledger | PostgreSQL tables | No automatic deletion |
-| Public trades | TimescaleDB hypertable | 30 days |
+| Users, email tokens and jobs, deposits, orders, take-profit and stop-loss history, fills, funding, liquidations, ledger | PostgreSQL tables | No automatic deletion for users. Orders, fills, and ledger entries of bots: 24 hours |
+| Public trades | TimescaleDB hypertable, compressed after 1 day | 30 days, because the candles are made from them |
 | Candles: 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 1w | TimescaleDB continuous aggregates. Other lengths are joined from these | 1 year |
 | Sessions, rate limits, idempotency keys | Redis | Until they expire |
 

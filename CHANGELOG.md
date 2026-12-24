@@ -26,6 +26,7 @@ On the `development` branch, not on the live site yet.
 - **Order form:** buying and selling are side by side, each with its own size and triggers.
 - **Leverage:** a slider in a popup shows the largest position and the price move that would liquidate it.
 - **Funding:** explained in a popup.
+- **Smaller database:** orders, fills, and ledger entries of bots are deleted after 24 hours, and old trades are compressed. Everything of users stays.
 - **Livelier market:** the bots trade about once per second instead of every 5 seconds, in bursts, and more often when prices move a lot.
 - **Order book:** the market maker offers 19 prices on each side instead of 5.
 - **Wallet:** shows where your money is, your open positions, and what is left of the daily deposit limit.

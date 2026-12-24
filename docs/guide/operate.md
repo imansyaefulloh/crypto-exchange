@@ -197,6 +197,16 @@ sql "select pid, state, now() - query_start as age, left(query, 80) as query fro
 sql "select max(version_id) from goose_db_version"                      # the last migration
 ```
 
+Two jobs inside the database keep it small: `clean_up_bot_records` deletes what bots did more than 24 hours ago, and `policy_compression` compresses old trades. Check that both work:
+
+```bash
+sql "select j.proc_name, s.last_run_status, s.last_successful_finish, s.total_failures
+     from timescaledb_information.jobs j join timescaledb_information.job_stats s using (job_id)
+     where j.proc_name in ('clean_up_bot_records', 'policy_compression')"
+```
+
+Deleted rows leave free space inside the files, which new rows use. So the files stop growing, but don't become smaller.
+
 ### Kafka
 
 ```bash

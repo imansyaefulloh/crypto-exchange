@@ -85,6 +85,8 @@ sql "select t.reason, a.name, e.amount / 1e6 as usdt from ledger_transactions t
      where t.command_offset = 379710"
 ```
 
+Trades between two bots are only there for 24 hours. After that, the ledger has just their sum.
+
 The order was filled, 201.247 USDT moved from the wallet to the margin, and 1.006235 was the fee. Every service agrees. If one of them had not, the bug would be between that one and the one before it. That is the whole idea of this page.
 
 ## 1. Start with the logs
