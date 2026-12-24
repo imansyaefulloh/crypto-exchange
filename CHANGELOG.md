@@ -36,6 +36,7 @@ On the `development` branch, not on the live site yet.
 ### Fixed
 
 - The crosshair follows the pointer instead of jumping to closing prices.
+- The keyboard keeps its place in the order book when prices change.
 - The focus outline no longer covers the labels of take-profit and stop-loss.
 
 ## 1.0.0 – 2026-12-23

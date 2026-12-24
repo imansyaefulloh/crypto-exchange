@@ -47,12 +47,14 @@ export function OrderBook({ market, onPick }: { market: Market; onPick: (price: 
   const size = (value: string) => formatDecimal(value, market.quantity_decimals)
 
   const rows = (levels: typeof asks, label: string, color: 'buy' | 'sell') =>
-    levels.map((level) => {
+    levels.map((level, i) => {
       // The bar behind a row shows how much is offered up to this price.
       const share = `${((100 * Number(level.sum)) / Math.max(sell, buy)).toFixed(1)}%`
       const shade = `color-mix(in srgb, var(--color-${color}) 14%, transparent)`
       return (
-        <tr key={level.price} className="xl:h-6" style={{ backgroundImage: `linear-gradient(to left, ${shade} ${share}, transparent ${share})` }}>
+        // The place is the key, not the price. Otherwise, a new price would be a new
+        // button, and the keyboard would lose its place several times per second.
+        <tr key={i} className="xl:h-6" style={{ backgroundImage: `linear-gradient(to left, ${shade} ${share}, transparent ${share})` }}>
           <td className="p-0">
             <button
               type="button"
