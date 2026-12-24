@@ -1,4 +1,4 @@
-import type { IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, PrimitiveHoveredItem, SeriesAttachedParameter, Time } from 'lightweight-charts'
+import type { IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, PrimitiveHoveredItem, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts'
 import { WHITE } from './colors'
 import { isHit } from './hit'
 import { pull } from './magnet'
@@ -66,6 +66,8 @@ export class DrawingEngine implements ISeriesPrimitive<Time> {
     // The chart listens to the same box. We must decide first whether it may move.
     box.addEventListener('pointerdown', (e) => { this.down(e) }, { signal, capture: true })
     window.addEventListener('pointermove', (e) => { this.move(e) }, { signal })
+    // The chart moves its crosshair with this event, and we come after it.
+    window.addEventListener('mousemove', (e) => { this.showPull(e) }, { signal })
     window.addEventListener('pointerup', (e) => { this.up(e) }, { signal })
     window.addEventListener('pointercancel', () => { this.cancelAction() }, { signal })
     window.addEventListener('keydown', (e) => { this.key(e) }, { signal })
@@ -163,6 +165,8 @@ export class DrawingEngine implements ISeriesPrimitive<Time> {
     const { fontSize, fontFamily } = this.parts.chart.options().layout
     for (const { tool, points, locked, state } of this.visible()) {
       paint(ctx, tool.shapes(points, view, state), { width: view.width, height: view.height, fontSize, fontFamily })
+      // Small circles show where the next click will put a point.
+      if (state.drafting && tool.clicks !== 'freehand') paintHandles(ctx, points.map((q) => ({ x: view.x(q.time), y: view.y(q.price) })), false)
       if (state.selected) paintHandles(ctx, this.handles(tool, points, view), locked)
     }
   }
@@ -190,7 +194,23 @@ export class DrawingEngine implements ISeriesPrimitive<Time> {
     return drawing ? { drawing, handle: null } : null
   }
 
-  private pixel(e: PointerEvent): Pixel {
+  /** Moves the crosshair to where the magnet pulls, so that everybody sees it before the click. */
+  private showPull(e: MouseEvent) {
+    // While the chart or a whole drawing moves, nothing is pulled.
+    if (this.settings.magnet === 'off' || this.draft?.tool.clicks === 'freehand') return
+    if (e.buttons !== 0 && this.action?.type !== 'handle' && this.action?.type !== 'draw') return
+    const view = this.view()
+    const p = this.pixel(e)
+    if (!view || !(e.target instanceof Node && this.box.contains(e.target)) || !this.isInside(view, p)) return
+    const point = pull(this.settings.magnet, view, p)
+    if (point) this.parts.chart.setCrosshairPosition(point.price, point.time as UTCTimestamp, this.parts.series)
+  }
+
+  private isInside(view: ChartView, p: Pixel) {
+    return p.x >= 0 && p.y >= 0 && p.x <= view.width && p.y <= view.height
+  }
+
+  private pixel(e: MouseEvent): Pixel {
     const { left, top } = this.box.getBoundingClientRect()
     return { x: e.clientX - left, y: e.clientY - top }
   }
@@ -198,9 +218,12 @@ export class DrawingEngine implements ISeriesPrimitive<Time> {
   /** Points lie on bars and on possible prices. A freehand line doesn't. */
   private point(view: ChartView, p: Pixel, free = false): Point {
     if (free) return { time: view.timeAt(p.x), price: view.priceAt(p.y) }
-    const index = Math.round(view.indexAt(p.x))
-    const price = pull(this.settings.magnet, this.bars[index], p, view.y)
-    return { time: view.timeOf(index), price: price ?? Math.max(view.tick, Math.round(view.priceAt(p.y) / view.tick) * view.tick) }
+    return (
+      pull(this.settings.magnet, view, p) ?? {
+        time: view.timeOf(Math.round(view.indexAt(p.x))),
+        price: Math.max(view.tick, Math.round(view.priceAt(p.y) / view.tick) * view.tick),
+      }
+    )
   }
 
   /** Two points at the same place would draw nothing. A double click or the magnet could do that. */
@@ -213,7 +236,7 @@ export class DrawingEngine implements ISeriesPrimitive<Time> {
     if (e.button !== 0 || !e.isPrimary) return
     const view = this.view()
     const p = this.pixel(e)
-    if (!view || p.x < 0 || p.y < 0 || p.x > view.width || p.y > view.height) return
+    if (!view || !this.isInside(view, p)) return
     this.measured = null
     if (!this.draft && e.shiftKey) this.draft = { tool: TOOLS.measure, placed: [], pointer: null }
     if (this.draft) {
@@ -243,8 +266,7 @@ export class DrawingEngine implements ISeriesPrimitive<Time> {
     if (this.draft) {
       const { tool, placed } = this.draft
       if (tool.clicks !== 'freehand') {
-        const inside = p.x >= 0 && p.y >= 0 && p.x <= view.width && p.y <= view.height
-        this.draft.pointer = inside || placed.length > 0 ? this.point(view, p) : null
+        this.draft.pointer = this.isInside(view, p) || placed.length > 0 ? this.point(view, p) : null
       } else if (this.action && placed.length < MAX_FREEHAND) {
         placed.push(this.point(view, p, true))
       }

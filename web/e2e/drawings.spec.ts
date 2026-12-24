@@ -77,3 +77,21 @@ test('the drawing tools and their menus fit on every screen', async ({ page }) =
   await page.setViewportSize({ width: 375, height: 800 })
   await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toBeHidden()
 })
+
+test('with the magnet, a line begins and ends at prices of candles', async ({ page }) => {
+  await page.setViewportSize({ width: 1911, height: 960 })
+  const answer = page.waitForResponse(/candles\?interval=1m/)
+  await page.goto('/trade/BTCUSDT-PERP')
+  const candles = (await (await answer).json()) as Record<'time' | 'open' | 'high' | 'low' | 'close', string>[]
+  const { click } = await mouse(page)
+  await page.getByRole('button', { name: 'Magnet', exact: true }).click()
+  await page.getByRole('button', { name: 'Trendline', exact: true }).click()
+  await click(0.4, 0.2)
+  await click(0.6, 0.7)
+  const [line] = await saved(page)
+  expect(line?.points).toHaveLength(2)
+  for (const point of line?.points ?? []) {
+    const candle = candles.find((c) => Date.parse(c.time) / 1000 === point.time)
+    expect([candle?.open, candle?.high, candle?.low, candle?.close].map(Number)).toContain(point.price)
+  }
+})

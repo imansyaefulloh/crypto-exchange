@@ -6,10 +6,12 @@ import type { Bar, Drawing } from './types'
 // A bar every 10 pixels and 60 seconds. One pixel is one USDT, and 500 is at the top.
 const bars: Bar[] = Array.from({ length: 50 }, (_, i) => ({ time: i * 60, open: 200, high: 240, low: 180, close: 220, volume: 1 }))
 const applyOptions = vi.fn()
+const setCrosshairPosition = vi.fn()
 const chart = {
   timeScale: () => ({ logicalToCoordinate: (i: number) => i * 10, width: () => 500 }),
   paneSize: () => ({ height: 400 }),
   applyOptions,
+  setCrosshairPosition,
 }
 const series = { priceToCoordinate: (p: number) => 500 - p, coordinateToPrice: (y: number) => 500 - y, priceFormatter: () => ({ format: String }) }
 
@@ -27,6 +29,7 @@ beforeEach(() => {
   settings = { drawings: [], tool: null, magnet: 'off', locked: false, hidden: false }
   document.body.append(box)
   selected.mockClear()
+  setCrosshairPosition.mockClear()
   engine = new DrawingEngine({ chart, series, length: 60, tick: 0.1, formatPrice: String } as never, box, {
     onDrawings: (drawings) => { set({ drawings }) },
     onTool: (tool) => { set({ tool }) },
@@ -153,9 +156,33 @@ test('the magnet pulls to the prices of a bar', () => {
   expect(place('strong', 50)).toBe(240)
 })
 
+test('the magnet also finds the candle beside the pointer', () => {
+  // Only the candle at x 100 goes up to 400, and the pointer is one candle further.
+  engine.setBars(bars.map((b, i) => (i === 10 ? { ...b, high: 400 } : b)))
+  set({ magnet: 'weak', tool: 'trendline' })
+  drag([111, 112], [300, 300])
+  expect(points()[0]?.[0]).toEqual({ time: 600, price: 400 })
+})
+
+test('the crosshair shows where the magnet pulls, before the click', () => {
+  const move = (x: number, y: number, buttons = 0) => box.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, buttons, bubbles: true }))
+  move(100, 265)
+  expect(setCrosshairPosition).not.toHaveBeenCalled()
+  set({ magnet: 'weak' })
+  move(100, 60) // too far away
+  move(100, 265, 1) // the chart moves
+  move(550, 270) // the price axis
+  expect(setCrosshairPosition).not.toHaveBeenCalled()
+  move(100, 265)
+  expect(setCrosshairPosition).toHaveBeenCalledExactlyOnceWith(240, 600, series)
+  set({ tool: 'brush' })
+  move(100, 265)
+  expect(setCrosshairPosition).toHaveBeenCalledOnce()
+})
+
 test('the magnet cannot put both ends at the same place', () => {
   set({ magnet: 'strong', tool: 'trendline' })
-  drag([96, 270], [104, 262])
+  drag([96, 266], [104, 262])
   expect(settings.drawings).toEqual([])
   expect(settings.tool).toBe('trendline')
 })

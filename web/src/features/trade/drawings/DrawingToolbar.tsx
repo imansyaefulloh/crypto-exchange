@@ -36,7 +36,8 @@ const parseUsed = (text: string | null) => {
 const writeUsed = (used: ToolKind[]) => used.join(',')
 
 type MagnetMode = Exclude<Magnet, 'off'>
-const parseMode = (text: string | null): MagnetMode => (text === 'strong' ? 'strong' : 'weak')
+// People who turn it on expect that it always pulls.
+const parseMode = (text: string | null): MagnetMode => (text === 'weak' ? 'weak' : 'strong')
 const writeMode = (mode: MagnetMode) => mode
 
 /** The bar at the left of the chart. */
