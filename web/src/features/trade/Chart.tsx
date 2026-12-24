@@ -7,12 +7,15 @@ import {
   type ISeriesApi,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ErrorMessage } from '../../components/form'
 import { formatDecimal } from '../../lib/format'
 import type { Market } from './api'
 import { useCandles, type Candle } from './candles'
-import type { Interval } from './intervals'
+import { DrawingEngine, type Listener, type Settings } from './drawings/engine'
+import { SelectionBar } from './drawings/SelectionBar'
+import { TOOLS } from './drawings/tools'
+import { minutesOf, type Interval } from './intervals'
 
 // The same colors as in index.css. A canvas can't read them from there.
 const BUY = '#2ebd85'
@@ -20,18 +23,33 @@ const SELL = '#f6637a'
 const LINE = '#2b3139'
 const MUTED = '#929aa5'
 
-interface Drawing {
+interface Parts {
   chart: IChartApi
   prices: ISeriesApi<'Candlestick'>
   volumes: ISeriesApi<'Histogram'>
   drawn: Candle[]
+  engine: DrawingEngine
+}
+
+interface Props extends Pick<Listener, 'onDrawings' | 'onTool'> {
+  market: Market
+  interval: Interval
+  /** The volume is the only indicator so far. */
+  indicatorsHidden: boolean
+  settings: Settings
 }
 
 /** Draws one market and interval. Use a key to start again for another one. */
-export default function Chart({ market, interval }: { market: Market; interval: Interval }) {
+export default function Chart({ market, interval, indicatorsHidden, settings, onDrawings, onTool }: Props) {
   const { candles, isSuccess, error } = useCandles(market.symbol, interval)
   const box = useRef<HTMLDivElement>(null)
-  const drawing = useRef<Drawing | null>(null)
+  const parts = useRef<Parts | null>(null)
+  const listener = useRef({ onDrawings, onTool })
+  const [selected, setSelected] = useState<string | null>(null)
+
+  useEffect(() => {
+    listener.current = { onDrawings, onTool }
+  })
 
   useEffect(() => {
     if (!box.current) return
@@ -41,23 +59,49 @@ export default function Chart({ market, interval }: { market: Market; interval: 
       priceFormat: { type: 'price', precision: market.price_decimals, minMove: 10 ** -market.price_decimals },
     })
     const volumes = chart.addSeries(HistogramSeries, { priceScaleId: '', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false })
-    prices.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.25 } })
     volumes.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } })
-    drawing.current = { chart, prices, volumes, drawn: [] }
+    const engine = new DrawingEngine(
+      {
+        chart, series: prices, length: minutesOf(interval) * 60, tick: 10 ** -market.price_decimals,
+        formatPrice: (price) => formatDecimal(price.toFixed(market.price_decimals), market.price_decimals),
+      },
+      box.current,
+      {
+        onDrawings: (drawings) => { listener.current.onDrawings(drawings) },
+        onTool: (tool) => { listener.current.onTool(tool) },
+        onSelect: setSelected,
+      },
+    )
+    prices.attachPrimitive(engine)
+    parts.current = { chart, prices, volumes, drawn: [], engine }
     const resize = () => {
       chart.applyOptions({ layout: { fontSize: fontSize() } })
     }
     window.addEventListener('resize', resize)
     return () => {
       window.removeEventListener('resize', resize)
-      drawing.current = null
+      parts.current = null
+      engine.destroy()
+      setSelected(null)
       chart.remove()
     }
   }, [market.price_decimals, interval])
 
   useEffect(() => {
-    if (drawing.current) draw(drawing.current, candles)
+    if (parts.current) draw(parts.current, candles)
   }, [candles, market.price_decimals, interval])
+
+  useEffect(() => {
+    parts.current?.engine.update(settings)
+  }, [settings, market.price_decimals, interval])
+
+  useEffect(() => {
+    // Without the volume, the prices get its room.
+    parts.current?.volumes.applyOptions({ visible: !indicatorsHidden })
+    parts.current?.prices.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: indicatorsHidden ? 0.05 : 0.25 } })
+  }, [indicatorsHidden, market.price_decimals, interval])
+
+  const drawing = settings.drawings.find((d) => d.id === selected)
 
   const last = candles.at(-1)
   const summary = last ? `The last price is ${formatDecimal(last.close, market.price_decimals)}.` : 'No trades yet.'
@@ -76,6 +120,17 @@ export default function Chart({ market, interval }: { market: Market; interval: 
           ))}
         </p>
       )}
+      {/* While everything is locked, only the toolbar can unlock it. */}
+      {drawing && !settings.locked && (
+        <div className="absolute top-8 left-1/2 z-10 -translate-x-1/2">
+          <SelectionBar
+            name={TOOLS[drawing.kind].name}
+            locked={drawing.locked === true}
+            onLocked={(locked) => { onDrawings(settings.drawings.map((d) => (d === drawing ? { ...d, locked } : d))) }}
+            onDelete={() => { onDrawings(settings.drawings.filter((d) => d !== drawing)) }}
+          />
+        </div>
+      )}
       {(!last || error) && (
         <div className="absolute inset-0 grid place-items-center bg-panel text-sm text-muted">
           {error ? <ErrorMessage error={error.message} /> : <p>{isSuccess ? 'The chart starts with the first trade.' : 'Loading…'}</p>}
@@ -89,8 +144,8 @@ export default function Chart({ market, interval }: { market: Market; interval: 
 const isSame = (a?: Candle, b?: Candle) => a === b || (a?.time === b?.time && a?.volume === b?.volume)
 
 /** Usually only the last candle has changed, and drawing just that is cheap. */
-function draw(drawing: Drawing, candles: Candle[]) {
-  const { drawn, prices, volumes } = drawing
+function draw(parts: Parts, candles: Candle[]) {
+  const { drawn, prices, volumes, engine } = parts
   let same = 0
   while (same < drawn.length && isSame(drawn[same], candles[same])) same++
   const last = drawn.length - 1
@@ -104,7 +159,8 @@ function draw(drawing: Drawing, candles: Candle[]) {
     prices.setData(candles.map(priceBar))
     volumes.setData(candles.map(volumeBar))
   }
-  drawing.drawn = candles
+  parts.drawn = candles
+  engine.setBars(candles.map((c) => ({ ...priceBar(c), volume: Number(c.volume) })))
 }
 
 const seconds = (c: Candle) => (Date.parse(c.time) / 1000) as UTCTimestamp

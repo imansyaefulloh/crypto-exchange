@@ -6,7 +6,7 @@ import { isInterval, type Interval } from './intervals'
 import { Timeframes } from './Timeframes'
 
 // The chart library is large. Loading it later lets the rest appear sooner.
-const Chart = lazy(() => import('./Chart'))
+const ChartArea = lazy(() => import('./ChartArea'))
 
 export function ChartPanel({ market }: { market: Market }) {
   const [interval, setInterval] = useStored<Interval>('timeframe', (text) => (text && isInterval(text) ? text : '1m'), String)
@@ -16,9 +16,9 @@ export function ChartPanel({ market }: { market: Market }) {
       <div className="relative flex-1">
       {/* On a wide screen, the chart is as tall as the book, whatever that needs. */}
       <div className="xl:absolute xl:inset-0">
-      <ErrorBoundary key={interval} fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96 xl:h-full">The chart can't be shown.</p>}>
+      <ErrorBoundary fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96 xl:h-full">The chart can't be shown.</p>}>
         <Suspense fallback={<p className="grid h-72 place-items-center text-sm text-muted md:h-96 xl:h-full">Loading…</p>}>
-          <Chart market={market} interval={interval} />
+          <ChartArea market={market} interval={interval} />
         </Suspense>
       </ErrorBoundary>
       </div>

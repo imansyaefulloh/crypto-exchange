@@ -1,11 +1,11 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { fakeApi, renderAt } from '../../test/render'
 import { FakeSocket } from '../../test/socket'
 
 // jsdom has no canvas, so we only look at what the chart is told to draw.
-const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false }))
+const drawn = vi.hoisted(() => ({ calls: [] as [kind: string, data: unknown][], removed: 0, broken: false, volume: true }))
 vi.mock('lightweight-charts', () => ({
   CandlestickSeries: 'candles',
   HistogramSeries: 'volume',
@@ -24,16 +24,26 @@ vi.mock('lightweight-charts', () => ({
           last = data.time
           if (type === 'candles') drawn.calls.push(['update', data])
         },
+        applyOptions: (options: { visible: boolean }) => { if (type === 'volume') drawn.volume = options.visible },
+        attachPrimitive: () => undefined,
+        priceToCoordinate: (price: number) => 500 - price,
+        coordinateToPrice: (y: number) => 500 - y,
         priceScale: () => ({ applyOptions: () => undefined }),
       }
     },
+    applyOptions: () => undefined,
+    timeScale: () => ({ logicalToCoordinate: (i: number) => i * 10, width: () => 500 }),
+    paneSize: () => ({ height: 400 }),
     remove: () => drawn.removed++,
   }),
 }))
+// The page loads it later. On a busy computer, the first time can take longer than a test waits.
+beforeAll(() => import('./ChartArea'))
 beforeEach(() => {
   drawn.calls = []
   drawn.removed = 0
   drawn.broken = false
+  drawn.volume = true
 })
 
 const market = (symbol: string) => ({
@@ -122,6 +132,39 @@ test('a live candle can arrive before the history', async () => {
   await waitFor(() => { expect(drawn.calls.at(-1)?.[1]).toEqual([bar(1, 3)]) })
   answer?.()
   await waitFor(() => { expect(drawn.calls.at(-1)).toEqual(['set', [bar(0, 1), bar(1, 3)]]) })
+})
+
+test('a drawing belongs to its market, stays in another interval, and is remembered', async () => {
+  const saved = () => JSON.parse(localStorage.getItem('drawings:BTC') ?? '[]') as { points: unknown }[]
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  const chart = await screen.findByRole('img', { name: /The last price is 2.0/ })
+  await userEvent.click(screen.getByRole('button', { name: 'Trendline' }))
+  for (const [type, x, y] of [['pointerdown', 0, 300], ['pointermove', 10, 200], ['pointerup', 10, 200]] as const) {
+    fireEvent(chart, new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, isPrimary: true }))
+  }
+  expect(saved().map((d) => d.points)).toEqual([[{ time: bar(0, 0).time, price: 200 }, { time: bar(1, 0).time, price: 300 }]])
+  expect(screen.getByRole('button', { name: 'Trendline' })).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(screen.getByRole('button', { name: 'Lock Trendline' }))
+  expect(saved()).toEqual([expect.objectContaining({ locked: true })])
+  await userEvent.click(screen.getByRole('button', { name: 'Unlock Trendline' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Lock all drawings' }))
+  expect(screen.queryByRole('toolbar', { name: 'Trendline' })).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: '5m' }))
+  await waitFor(() => { expect(drawn.calls.at(-1)).toEqual(['set', [bar(5, 500)]]) })
+  expect(screen.getByRole('button', { name: /^Delete all drawings/ })).toBeEnabled()
+  await userEvent.click(screen.getByRole('link', { name: 'ETH' }))
+  await screen.findByText('The chart starts with the first trade.')
+  expect(screen.getByRole('button', { name: /^Delete all drawings/ })).toBeDisabled()
+  expect(saved()).toHaveLength(1)
+})
+
+test('indicators can be hidden', async () => {
+  localStorage.setItem('indicatorsHidden', 'yes')
+  fakeApi(api)
+  renderAt('/trade/BTC')
+  await waitFor(() => { expect(drawn.volume).toBe(false) })
 })
 
 test('a broken chart does not take the rest of the page with it', async () => {
