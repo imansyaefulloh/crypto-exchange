@@ -311,7 +311,7 @@ The worker checks these every minute and raises an alert on any mismatch.
 - **Cross-site requests:** state-changing requests and WebSocket connections must come from an allowed origin.
 - **Email verification:** registering sends a single-use link valid for 24 hours. Until it is used, the user can log in and look around, but can't deposit or trade. The user can request a new link.
 - **Password reset:** an emailed single-use link valid for 30 minutes. A completed reset also verifies the address, because it proves access to the inbox. It ends all of that user's sessions.
-- **Sending email:** the API saves an email job in the same database transaction as the change that caused it. The worker creates the token, stores only its hash, sends the email, and retries failures. Email problems therefore never block a request.
+- **Sending email:** the API saves an email job in the same database transaction as the change that caused it. The worker creates the token, stores only its hash, sends the email, and retries failures. Email problems therefore never block a request. Every email has a designed form and a plain text one with the same content, and loads nothing from the internet.
 - **No account discovery:** registration, resend, and reset requests get the same answer whether or not the email exists. Registering an existing address emails its owner a notice instead. Login errors don't say which field was wrong.
 - **Admin role:** granted only from the command line on the server.
 - **Fake deposits:** up to 10,000 USDT each and 50,000 USDT per user per day.

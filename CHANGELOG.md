@@ -6,6 +6,12 @@ What changed for people who use or run the exchange, newest first. One line per 
 
 On the `development` branch, not on the live site yet.
 
+### Changed
+
+- **Emails:** designed, with a button, instead of plain text. They contain no pictures that a mail program could block.
+
+## 2026-12-24
+
 ### Added
 
 - **Drawing tools:** lines, channels, Fibonacci levels, long and short forecasts, measuring tools, brushes, and shapes. A magnet snaps them to the candles.

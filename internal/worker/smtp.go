@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strings"
 	"time"
 )
@@ -27,9 +29,9 @@ type SMTP struct {
 	Username, Password string
 }
 
-// Send delivers one plain text email.
-func (s SMTP) Send(ctx context.Context, to, subject, body string) error {
-	msg, err := formatEmail(s.From, to, subject, body, time.Now())
+// Send delivers one email.
+func (s SMTP) Send(ctx context.Context, to string, m Message) error {
+	msg, err := formatEmail(s.From, to, m, time.Now())
 	if err != nil {
 		return err
 	}
@@ -88,7 +90,7 @@ func (s SMTP) Send(ctx context.Context, to, subject, body string) error {
 	return nil
 }
 
-func formatEmail(from, to, subject, body string, now time.Time) ([]byte, error) {
+func formatEmail(from, to string, m Message, now time.Time) ([]byte, error) {
 	sender, err := mail.ParseAddress(from)
 	if err != nil {
 		return nil, fmt.Errorf("sender address: %w", err)
@@ -101,23 +103,36 @@ func formatEmail(from, to, subject, body string, now time.Time) ([]byte, error) 
 	_, domain, _ := strings.Cut(sender.Address, "@")
 
 	var b bytes.Buffer
+	parts := multipart.NewWriter(&b)
 	for _, h := range [][2]string{
 		{"From", sender.String()},
 		{"To", receiver.String()},
-		{"Subject", mime.QEncoding.Encode("utf-8", subject)},
+		{"Subject", mime.QEncoding.Encode("utf-8", m.Subject)},
 		{"Date", now.Format(time.RFC1123Z)},
 		{"Message-ID", "<" + rand.Text() + "@" + domain + ">"},
 		{"MIME-Version", "1.0"},
-		{"Content-Type", "text/plain; charset=utf-8"},
-		{"Content-Transfer-Encoding", "quoted-printable"},
+		{"Content-Type", "multipart/alternative;\r\n boundary=" + parts.Boundary()},
 	} {
 		fmt.Fprintf(&b, "%s: %s\r\n", h[0], h[1])
 	}
 	b.WriteString("\r\n")
-	qp := quotedprintable.NewWriter(&b)
-	_, err1 := qp.Write([]byte(strings.ReplaceAll(body, "\n", "\r\n")))
-	// Close writes the last line, so it must come before b.Bytes.
-	if err := errors.Join(err1, qp.Close()); err != nil {
+	// The best form comes last: mail programs show the last one they understand.
+	for _, part := range [][2]string{{"text/plain", m.Text}, {"text/html", m.HTML}} {
+		w, err := parts.CreatePart(textproto.MIMEHeader{
+			"Content-Type":              {part[0] + "; charset=utf-8"},
+			"Content-Transfer-Encoding": {"quoted-printable"},
+		})
+		if err != nil {
+			return nil, err
+		}
+		qp := quotedprintable.NewWriter(w)
+		_, err = qp.Write([]byte(strings.ReplaceAll(part[1], "\n", "\r\n")))
+		// Close writes the last line, so it must come before the next part.
+		if err := errors.Join(err, qp.Close()); err != nil {
+			return nil, err
+		}
+	}
+	if err := parts.Close(); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil

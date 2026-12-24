@@ -16,7 +16,10 @@ import (
 	"crypto-exchange/internal/testkit"
 )
 
-type sentEmail struct{ to, subject, body string }
+type sentEmail struct {
+	to string
+	Message
+}
 
 // fakeMail records emails, and fails for addresses listed in broken.
 type fakeMail struct {
@@ -24,11 +27,11 @@ type fakeMail struct {
 	broken map[string]bool
 }
 
-func (m *fakeMail) Send(_ context.Context, to, subject, body string) error {
+func (m *fakeMail) Send(_ context.Context, to string, msg Message) error {
 	if m.broken[to] {
 		return errors.New("mailbox on fire")
 	}
-	m.sent = append(m.sent, sentEmail{to, subject, body})
+	m.sent = append(m.sent, sentEmail{to, msg})
 	return nil
 }
 
@@ -57,9 +60,9 @@ func TestSendWaiting_SendsTheVerificationLinkOnce(t *testing.T) {
 	if len(mail.sent) != 1 || mail.sent[0].to != "ana@example.com" {
 		t.Fatalf("sent %v, want one email to ana", mail.sent)
 	}
-	_, token, found := strings.Cut(mail.sent[0].body, "https://exchange.test/verify-email#token=")
+	_, token, found := strings.Cut(mail.sent[0].Text, "https://exchange.test/verify-email#token=")
 	if !found {
-		t.Fatalf("the email has no link: %s", mail.sent[0].body)
+		t.Fatalf("the email has no link: %s", mail.sent[0].Text)
 	}
 	token, _, _ = strings.Cut(token, "\n")
 	var plain int
@@ -115,8 +118,8 @@ func TestSendWaiting_ExistingOwnerGetsNoLink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(mail.sent) != 2 || !strings.Contains(mail.sent[1].body, "already have an account") ||
-		strings.Contains(mail.sent[1].body, "token=") {
+	if len(mail.sent) != 2 || !strings.Contains(mail.sent[1].Text, "already have an account") ||
+		strings.Contains(mail.sent[1].Text, "token=") {
 		t.Errorf("unexpected notice: %+v", mail.sent)
 	}
 }

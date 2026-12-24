@@ -2,8 +2,14 @@ package worker
 
 import (
 	"bufio"
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net"
+	"net/mail"
 	"strings"
 	"testing"
 	"time"
@@ -12,24 +18,50 @@ import (
 func TestFormatEmail_CannotBeUsedToAddHeaders(t *testing.T) {
 	t.Parallel()
 	for _, to := range []string{"a@b.c\r\nBcc: x@y.z", "a@b.c\nBcc: x@y.z"} {
-		if _, err := formatEmail("from@b.c", to, "Hi", "Body", time.Now()); err == nil {
+		if _, err := formatEmail("from@b.c", to, Message{Subject: "Hi", Text: "Body"}, time.Now()); err == nil {
 			t.Errorf("formatEmail to %q: error = nil, want an error", to)
 		}
 	}
 }
 
-func TestFormatEmail_EncodesTextSafely(t *testing.T) {
+func TestFormatEmail_CarriesTheTextAndTheDesign(t *testing.T) {
 	t.Parallel()
-	msg, err := formatEmail("Exchange <from@b.c>", "to@b.c", "Prüfung", "line one\nlíne two", time.Now())
+	html := "<p>líne " + strings.Repeat("long ", 300) + "</p>"
+	raw, err := formatEmail("Exchange <from@b.c>", "to@b.c", Message{Subject: "Prüfung", Text: "line one\nlíne two", HTML: html}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	head, body, ok := strings.Cut(string(msg), "\r\n\r\n")
-	if !ok || strings.Contains(head, "ü") || !strings.Contains(head, "To: <to@b.c>") {
-		t.Errorf("unexpected headers: %q", head)
+	for line := range strings.SplitSeq(string(raw), "\r\n") {
+		if len(line) > 78 || strings.ContainsFunc(line, func(r rune) bool { return r > 126 }) {
+			t.Errorf("a mail server may refuse this line: %q", line)
+		}
 	}
-	if !strings.Contains(body, "line one\r\nl=C3=ADne two") {
-		t.Errorf("unexpected body: %q", body)
+
+	msg, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := msg.Header.Get("To"); got != "<to@b.c>" {
+		t.Errorf("To = %q", got)
+	}
+	kind, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	if err != nil || kind != "multipart/alternative" {
+		t.Fatalf("content type %q, error %v", kind, err)
+	}
+	parts := multipart.NewReader(msg.Body, params["boundary"])
+	// Mail programs show the last part that they understand, so the design comes last.
+	for _, want := range [][2]string{{"text/plain; charset=utf-8", "line one\r\nlíne two"}, {"text/html; charset=utf-8", html}} {
+		part, err := parts.NextPart()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(part) // This decodes quoted-printable too.
+		if got := part.Header.Get("Content-Type"); err != nil || got != want[0] || string(body) != want[1] {
+			t.Errorf("part %q is %q (error %v), want %q", got, body, err, want)
+		}
+	}
+	if _, err := parts.NextPart(); !errors.Is(err, io.EOF) {
+		t.Errorf("after two parts: %v, want the end", err)
 	}
 }
 
@@ -77,7 +109,7 @@ func TestSMTP_DeliversAnEmail(t *testing.T) {
 	t.Parallel()
 	addr, said := mailServer(t, "")
 
-	if err := (SMTP{Addr: addr, From: "Exchange <from@b.c>"}).Send(t.Context(), "ana@b.c", "Hello", "The text"); err != nil {
+	if err := (SMTP{Addr: addr, From: "Exchange <from@b.c>"}).Send(t.Context(), "ana@b.c", Message{Subject: "Hello", Text: "The text"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,11 +125,11 @@ func TestSMTP_ReportsFailures(t *testing.T) {
 	t.Parallel()
 	for _, refuse := range []string{"RCPT", "DATA", "."} {
 		addr, _ := mailServer(t, refuse)
-		if err := (SMTP{Addr: addr, From: "from@b.c"}).Send(t.Context(), "ana@b.c", "Hello", "The text"); err == nil {
+		if err := (SMTP{Addr: addr, From: "from@b.c"}).Send(t.Context(), "ana@b.c", Message{Subject: "Hello", Text: "The text"}); err == nil {
 			t.Errorf("the server refused %q, but Send returned no error", refuse)
 		}
 	}
-	if err := (SMTP{Addr: "127.0.0.1:1", From: "from@b.c"}).Send(t.Context(), "ana@b.c", "Hello", "The text"); err == nil {
+	if err := (SMTP{Addr: "127.0.0.1:1", From: "from@b.c"}).Send(t.Context(), "ana@b.c", Message{Subject: "Hello", Text: "The text"}); err == nil {
 		t.Error("nobody listens there, but Send returned no error")
 	}
 }
@@ -106,7 +138,7 @@ func TestSMTP_NeverSendsThePasswordWithoutEncryption(t *testing.T) {
 	t.Parallel()
 	addr, said := mailServer(t, "STARTTLS")
 
-	err := (SMTP{Addr: addr, From: "from@b.c", Username: "me", Password: "pw"}).Send(t.Context(), "ana@b.c", "Hello", "The text")
+	err := (SMTP{Addr: addr, From: "from@b.c", Username: "me", Password: "pw"}).Send(t.Context(), "ana@b.c", Message{Subject: "Hello", Text: "The text"})
 	if err == nil {
 		t.Error("error = nil, want a refusal")
 	}

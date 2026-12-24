@@ -5,7 +5,6 @@ package worker
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -20,7 +19,7 @@ import (
 
 // Mailer delivers one email.
 type Mailer interface {
-	Send(ctx context.Context, to, subject, body string) error
+	Send(ctx context.Context, to string, msg Message) error
 }
 
 // EmailSender sends the emails waiting in the email_jobs table.
@@ -86,11 +85,11 @@ func (s *EmailSender) sendNext(ctx context.Context) (found bool, err error) {
 		// This inner transaction undoes only the new token when sending
 		// fails. The failed attempt itself must still be saved.
 		sendErr := pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
-			subject, body, err := s.compose(ctx, db.New(tx), job)
+			msg, err := s.compose(ctx, db.New(tx), job)
 			if err != nil {
 				return err
 			}
-			return s.mail.Send(ctx, job.Email, subject, body)
+			return s.mail.Send(ctx, job.Email, msg)
 		})
 		if sendErr != nil {
 			s.failed.Inc()
@@ -104,29 +103,15 @@ func (s *EmailSender) sendNext(ctx context.Context) (found bool, err error) {
 	return found, err
 }
 
-func (s *EmailSender) compose(ctx context.Context, q *db.Queries, job db.LockNextEmailJobRow) (subject, body string, err error) {
-	// Browsers don't send the part after # to servers, so tokens never reach
-	// an access log.
-	link := func(page string) (string, error) {
-		token, err := identity.CreateToken(ctx, q, job.UserID, job.Kind)
-		return s.publicURL + page + "#token=" + token, err
+func (s *EmailSender) compose(ctx context.Context, q *db.Queries, job db.LockNextEmailJobRow) (Message, error) {
+	var token string
+	if job.Kind == identity.EmailVerify || job.Kind == identity.EmailReset {
+		var err error
+		if token, err = identity.CreateToken(ctx, q, job.UserID, job.Kind); err != nil {
+			return Message{}, err
+		}
 	}
-	switch job.Kind {
-	case identity.EmailVerify:
-		url, err := link("/verify-email")
-		return "Verify your email", "Welcome to the crypto exchange simulation.\n\n" +
-			"Open this link within 24 hours to verify your email:\n\n" + url +
-			"\n\nIf you didn't create an account, you can ignore this email.\n", err
-	case identity.EmailReset:
-		url, err := link("/reset-password")
-		return "Reset your password", "Open this link within 30 minutes to choose a new password:\n\n" + url +
-			"\n\nIf you didn't ask for this, you can ignore this email. Your password hasn't changed.\n", err
-	case identity.EmailAlreadyRegistered:
-		return "You already have an account", "Someone tried to register with this email, but you already have an account.\n\n" +
-			"You can log in here:\n\n" + s.publicURL + "/login\n\nIf this wasn't you, there is nothing you need to do.\n", nil
-	default:
-		return "", "", fmt.Errorf("unknown email kind %q", job.Kind)
-	}
+	return newMessage(job.Kind, s.publicURL, token)
 }
 
 // retryDelay doubles after each failure, from 5 seconds up to an hour. That

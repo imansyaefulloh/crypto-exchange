@@ -1,0 +1,40 @@
+<!doctype html>
+{{- /* Mail programs know little CSS. So the layout is made of tables, every style
+is on its element, and even the logo is two colored cells: nothing is loaded. */ -}}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{.Subject}}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef0f3;">
+{{/* Shown next to the subject in the inbox. */ -}}
+<div style="display:none;max-height:0;overflow:hidden;">{{.Note}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef0f3">
+<tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<tr><td bgcolor="#181a20" style="padding:20px 32px;border-radius:12px 12px 0 0;border-bottom:3px solid #f0b429;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="bottom"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="6" height="12" bgcolor="#f0b429" style="font-size:0;line-height:0;">&nbsp;</td></tr></table></td>
+<td width="4" style="font-size:0;line-height:0;">&nbsp;</td>
+<td valign="bottom"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="6" height="20" bgcolor="#f0b429" style="font-size:0;line-height:0;">&nbsp;</td></tr></table></td>
+<td style="padding-left:12px;font-size:17px;line-height:20px;font-weight:600;color:#f1f5f9;">Crypto Exchange <span style="font-weight:400;color:#929aa5;">Simulation</span></td>
+</tr></table>
+</td></tr>
+<tr><td bgcolor="#ffffff" style="padding:32px;border-radius:0 0 12px 12px;color:#334155;font-size:16px;line-height:24px;">
+<h1 style="margin:0 0 12px;font-size:24px;line-height:30px;font-weight:700;color:#0b0e11;">{{.Subject}}</h1>
+<p style="margin:0 0 24px;">{{.Intro}}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#f0b429" style="border-radius:8px;">
+<a href="{{.Link}}" style="display:inline-block;padding:13px 28px;font-size:16px;line-height:20px;font-weight:600;color:#000000;text-decoration:none;border-radius:8px;">{{.Button}}</a>
+</td></tr></table>
+<p style="margin:24px 0 0;">{{.Note}}</p>
+<p style="margin:24px 0 0;padding-top:20px;border-top:1px solid #e2e8f0;font-size:13px;line-height:20px;color:#56616f;">The button doesn't work? Copy this address into your browser:<br><a href="{{.Link}}" style="color:#8a5a00;word-break:break-all;">{{.Link}}</a></p>
+</td></tr>
+<tr><td align="center" style="padding:20px 0 0;font-size:12px;line-height:18px;color:#56616f;">{{.Ignore}}<br>{{.Disclaimer}}</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
